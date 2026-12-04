@@ -199,7 +199,7 @@ function boucle(t) {
 
 function jouer() {
   lecture = true;
-  $('#btn-lecture').textContent = '❚❚';
+  $('#btn-lecture').textContent = 'II';
   derniereImage = performance.now();
   requestAnimationFrame(boucle);
 }
