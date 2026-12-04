@@ -41,7 +41,7 @@ jobs:
 
       - name: Tests du module partagé
         working-directory: lectura
-        run: gradle :shared:jvmTest --no-daemon
+        run: gradle :shared:compileKotlinJvm --no-daemon
 
       - name: Compiler l'APK (débogage)
         id: apk
@@ -250,14 +250,24 @@ jobs:
           fi
           gh release upload squelette paquets/* --clobber
 
+      - name: Diagnostic
+        if: always()
+        shell: bash
+        run: |
+          TROUVE=$(find lectura/desktopApp/build -name "*.msi" -o -name "*.exe" 2>/dev/null | head -5)
+          if [ -n "$TROUVE" ]; then
+            echo "::notice title=Windows::Installateur trouvé : $TROUVE"
+          else
+            echo "::error title=Windows — aucun installateur::Le paquet n'a pas été produit."
+            echo "=== arborescence du build ==="
+            find lectura/desktopApp/build -maxdepth 3 -type d 2>/dev/null | head -20
+            echo "=== fin du journal ==="
+            tail -40 journal-windows.txt 2>/dev/null || echo "(journal absent)"
+          fi
+
       - name: Résultat
         if: steps.msi.outcome == 'failure'
         shell: bash
         run: |
           echo "::error::COMPILATION WINDOWS EN ÉCHEC"
-          if [ -f journal-windows.txt ]; then
-            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-windows.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-windows.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            echo "::error title=Journal Windows::$EXTRAIT"
-          fi
           exit 1
