@@ -106,11 +106,14 @@ export function dessinerAtelier(ctx, o) {
     const hautContenu = H * (enPaysage ? 0.06 : 0.10);
     const basContenu = H * (enPaysage ? comp.sol - 0.04 : 0.74);
     // Le personnage occupe la gauche : on lui réserve franchement sa bande.
-    const xContenu = Math.max(d.contenuX, d.persoX === null ? 0 : d.persoX + d.persoLargeurMax + 0.03) * W;
+    // En paysage, on réserve la bande du personnage et on laisse une vraie marge à droite.
+    const margeDroite = enPaysage ? 0.06 : 0.05;
+    const xContenu = Math.max(d.contenuX, d.persoX === null ? 0 : d.persoX + d.persoLargeurMax + 0.02) * W;
+    const largeurContenu = W * (1 - margeDroite) - xContenu;
     dessinerContenu(ctx, contenu, {
       W, H, decor,
       x: xContenu,
-      largeur: W * 0.92 - xContenu,
+      largeur: largeurContenu,
       haut: hautContenu,
       bas: basContenu,
       tSec: tSecContenu,

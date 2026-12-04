@@ -112,6 +112,17 @@ test('le personnage pose les pieds sur le sol, quelle que soit sa forme', () => 
   }
 });
 
+test('aucun grand vide sous les pieds du personnage, dans aucun format', () => {
+  // Défaut vu à l'écran le 4 décembre 2026 : une bande noire de la hauteur d'un
+  // tiers de l'image en bas du cadre, parce que le sol restait à 72 %.
+  const cas = [[1080, 1920, 0.20], [1080, 1080, 0.12], [1920, 1080, 0.08]];
+  for (const [l, h, videMax] of cas) {
+    const place = placerPersonnage('gauche', l, h, 240 / 600);
+    const vide = (h - (place.y + place.hauteur)) / h;
+    assert.ok(vide <= videMax, `${l}x${h} : ${Math.round(vide * 100)} % de vide en bas, max ${Math.round(videMax * 100)} %`);
+  }
+});
+
 test("la composition s'adapte à la forme : le sol descend en paysage", () => {
   // Défaut vu à l'écran : en 16:9 le sol restait à 72 % de la hauteur, laissant
   // un cadre presque carré et vide en bas.

@@ -111,8 +111,16 @@
     background:#0e0c16;
   }
   /* L'aperçu prend toute la place libre : marges réduites au strict nécessaire. */
-  .scene-apercu { flex:1; display:grid; place-items:center; min-height:0; padding:4px 6px; }
-  #apercu { border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.55); background:#000; display:block; }
+  .scene-apercu {
+    flex:1; min-height:0; padding:0; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    /* Le canevas porte lui-même sa taille : le conteneur ne doit rien imposer. */
+  }
+  #apercu {
+    max-width:100%; max-height:100%; display:block;
+    background:#000; border-radius:4px;
+    box-shadow:0 10px 34px rgba(0,0,0,.6);
+  }
   /* Barre compacte : chaque pixel pris ici est un pixel retiré à l'aperçu. */
   .lecture-barre {
     display:flex; align-items:center; gap:10px; padding:4px 12px;
@@ -219,7 +227,6 @@
   </aside>
 
   <main class="apercu-zone">
-    <div class="zone-titre">Aperçu</div>
     <div class="scene-apercu"><canvas id="apercu" width="1080" height="1920"></canvas></div>
     <div class="lecture-barre">
       <button id="btn-lecture" class="rond" type="button" aria-label="Lecture">▶</button>

@@ -34,9 +34,9 @@ export const DISPOSITIONS_CONNUES = Object.keys(DISPOSITIONS);
  */
 export function compositionPour(largeur, hauteur) {
   const r = largeur / hauteur;
-  if (r <= 0.75) return { sol: 0.78, persoH: 0.58, persoY: 0.20 };  // portrait 9:16
-  if (r <= 1.15) return { sol: 0.84, persoH: 0.66, persoY: 0.18 };  // carré
-  return { sol: 0.88, persoH: 0.80, persoY: 0.08 };                 // paysage 16:9
+  if (r <= 0.75) return { sol: 0.82, persoH: 0.62, persoY: 0.20 };  // portrait 9:16
+  if (r <= 1.15) return { sol: 0.90, persoH: 0.74, persoY: 0.16 };  // carré 1:1
+  return { sol: 0.97, persoH: 0.80, persoY: 0.10 };                 // paysage 16:9
 }
 
 /** La ligne du sol, en fraction de la hauteur. Le personnage doit poser les pieds dessus. */
@@ -59,8 +59,11 @@ export function placerPersonnage(disposition, largeurImage, hauteurImage, ratio)
   const d = lireDisposition(disposition);
   const comp = compositionPour(largeurImage, hauteurImage);
   const largeurMax = largeurImage * d.persoLargeurMax;
-  const hauteurMax = hauteurImage * comp.persoH;
-  // La contrainte la plus serrée gagne, pour que les deux tiennent ensemble.
+  // Le dessin du personnage est étroit et haut (240 x 600). En le bornant à sa hauteur
+  // on le rend minuscule dans un cadre large : en 16:9 il ne faisait que 22 % de la
+  // largeur. On élargit donc la bande utile en proportion de la hauteur, sans jamais
+  // franchir la réserve de contenu.
+  const hauteurMax = Math.min(hauteurImage * comp.persoH, hauteurImage * 0.92);
   const largeur = Math.min(hauteurMax * ratio, largeurMax);
   const hauteur = largeur / ratio;
   // Les pieds reposent sur le sol, qui dépend lui aussi de la forme du cadre.
