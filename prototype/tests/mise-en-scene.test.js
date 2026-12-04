@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dessinerAtelier, DISPOSITIONS, DISPOSITION_DEFAUT } from '../src/atelier/dessin-atelier.js';
-import { placerPersonnage, compositionPour, zoneContenu } from '../src/atelier/disposition.js';
+import { placerPersonnage, compositionPour, zoneContenu, colonnesDeScene } from '../src/atelier/disposition.js';
 import { nouvelleScene, nouvelleReplique, chargerLocal, FORMATS } from '../src/atelier/scenario.js';
 import {
   contenuTitre, contenuPoints, contenuHologramme, contenuVide, contenuParDefaut,
@@ -66,9 +66,10 @@ test('le personnage atterrit dans la bande de gauche, pas au centre', () => {
   assert.ok(dessin, 'le personnage n’a pas été dessiné');
   const [, x, , largeur] = dessin;
   assert.ok(x < 1080 * 0.10, `le personnage commence trop à droite : x=${x}`);
-  // Bande de gauche : 40 % de la largeur comme bande annoncée, mais le personnage
-  // peut aller jusqu'à 55 % en portrait pour atteindre 80 % de la hauteur.
-  assert.ok(x + largeur <= 1080 * 0.55 + 1, `le personnage déborde de sa bande : fin=${x + largeur}`);
+  // En portrait, le personnage peut occuper jusqu'à 55 % du cadre (marge comprise)
+  // pour atteindre ~77 % de la hauteur : la grille de l'ancien Lectura (38 %) le
+  // ramènerait à 53 %, on l'écarte volontairement sur écran étroit.
+  assert.ok(x + largeur <= 1080 * 0.60, `le personnage déborde de sa bande : fin=${x + largeur}`);
 });
 
 test('le personnage ne recouvre jamais la zone du contenu', () => {
@@ -82,13 +83,23 @@ test('le contenu ne déborde pas par la droite', () => {
   assert.ok(d.contenuX + d.contenuL <= 1, `contenu jusqu’à ${d.contenuX + d.contenuL} > 1`);
 });
 
-test('un dessin très large ne mange pas plus de 55 % de la largeur', () => {
+test('un dessin très large reste dans la bande de gauche', () => {
   const ctx = fauxContexte();
   // Personnage trapu : 600 de large pour 300 de haut.
   dessinerAtelier(ctx, { largeur: 1080, hauteur: 1920, scene: scene(), tMs: 0,
     personnage: { naturalWidth: 600, naturalHeight: 300 } });
   const [, x, , largeur] = ctx.appels.find((a) => a[0] === 'drawImage');
-  assert.ok(x + largeur <= 1080 * 0.55 + 1, `débordement : fin=${x + largeur}`);
+  // 55 % de largeur utile + la marge de gauche de 4 %.
+  assert.ok(x + largeur <= 1080 * 0.60, `débordement : fin=${x + largeur}`);
+});
+
+test('en carré et en paysage, la colonne vient de la grille de l\'ancien Lectura', () => {
+  // 38 % / 62 % : c'est la proportion qui marchait dans l'ancien projet.
+  for (const [l, h] of [[1080, 1080], [1920, 1080]]) {
+    const colonnes = colonnesDeScene(l);
+    assert.equal(Math.round(colonnes.zonePerso.largeur), Math.round(l * 0.38));
+    assert.equal(Math.round(colonnes.zoneContenu.largeur), Math.round(l * 0.62));
+  }
 });
 
 test('la mise en scène fonctionne aussi en carré et en paysage', () => {

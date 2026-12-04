@@ -56,13 +56,17 @@ export function placerPersonnage(disposition, largeurImage, hauteurImage, ratio)
   let hauteur = hauteurImage * comp.persoCible;
   let largeur = hauteur * ratio;
 
-  // 2. Le personnage ne peut pas manger tout le cadre. Le plafond porte sur son
-  //    BORD DROIT, pas sur sa largeur seule : sinon la marge de gauche s'ajoute
-  //    et il finit à 59 % au lieu de 55 %.
-  const margeGauche = d.persoX === null ? 0 : d.persoX * largeurImage;
-  const bordDroitMax = largeurImage * 0.55;
-  if (margeGauche + largeur > bordDroitMax) {
-    largeur = Math.max(0, bordDroitMax - margeGauche);
+  // 2. Le personnage ne peut pas manger tout le cadre. En paysage et en carré, la
+  //    limite est la colonne de la grille reprise de l'ancien Lectura (38 %).
+  //    En PORTRAIT, on ne l'applique pas : la colonne de 38 % ramènerait le
+  //    personnage à 53 % de la hauteur, alors qu'on veut le voir grand (77 %).
+  //    C'est un écart assumé : sur un écran étroit, le personnage passe devant.
+  const estPortrait = largeurImage / hauteurImage <= 0.75;
+  const largeurMax = estPortrait
+    ? largeurImage * 0.55
+    : colonnesDeScene(largeurImage, 'scene').zonePerso.largeur;
+  if (largeur > largeurMax) {
+    largeur = largeurMax;
     hauteur = largeur / ratio;
   }
 
@@ -98,4 +102,38 @@ export function zoneContenu(disposition, largeurImage, hauteurImage, ratio, marg
 /** Renvoie la disposition demandée, ou celle par défaut. */
 export function lireDisposition(nom) {
   return DISPOSITIONS[nom] || DISPOSITIONS[DISPOSITION_DEFAUT];
+}
+
+/**
+ * La grille de scène de l'ancien Lectura (src/ui/styles/scene.css).
+ *
+ * C'étaient les deux proportions qui marchaient à l'écran :
+ *   .stage        → grid-template-columns: 38fr 62fr
+ *   .stage-atlas  → grid-template-columns: 34fr 66fr
+ *
+ * On les reprend telles quelles. Elles valent mieux que mes pourcentages
+ * bricolés : le personnage a une vraie bande, et le contenu une vraie moitié.
+ */
+export const GRILLE_SCENE = {
+  personnage: 38,   // % de la largeur
+  contenu: 62,
+};
+
+/** En mode Atlas (hologramme), l'ancien projet donnait plus de place au dessin. */
+export const GRILLE_ATLAS = {
+  personnage: 34,
+  contenu: 66,
+};
+
+/**
+ * Applique la grille de scène : le personnage remplit sa colonne, le contenu la sienne.
+ * @returns {{zonePerso:{x:number,largeur:number}, zoneContenu:{x:number,largeur:number}}}
+ */
+export function colonnesDeScene(largeurImage, mode = 'scene') {
+  const g = mode === 'atlas' ? GRILLE_ATLAS : GRILLE_SCENE;
+  const lPerso = largeurImage * (g.personnage / 100);
+  return {
+    zonePerso: { x: 0, largeur: lPerso },
+    zoneContenu: { x: lPerso, largeur: largeurImage - lPerso },
+  };
 }

@@ -6,18 +6,36 @@
 <meta name="color-scheme" content="dark">
 <title>Lectura Studio — atelier</title>
 <style>
+  /* ---------------------------------------------------------------------
+     Jetons de design repris de l'ancien Lectura (src/ui/styles/tokens.css).
+     Mêmes couleurs, mêmes rayons, même règle : interface sombre, police à
+     chasse fixe. On ne copie que ça — pas l'application, juste sa peau.
+     --------------------------------------------------------------------- */
   :root {
-    --fond:#0a0a10; --panneau:#12111c; --carte:#171327; --bord:#272139; --bord-clair:#332b4a;
-    --texte:#f4f1ff; --sourdine:#8f8aa3; --accent:#9b45e0; --accent-clair:#c08cf5;
-    --ok:#3ddc84; --ko:#ff5b5b; --attention:#ffb020;
+    --bg:#0d0d12; --surface:#13131a; --surface-2:#1a1a23; --border:#2a2a35;
+    --violet:#9b45e0; --violet-fill:#a04be3;
+    --text:#b0b0b8; --text-strong:#ffffff; --muted:#6b6b78; --muted-text:#8a8a98;
+    --accent-text:#c08cf5; --accent-2:#a76bff;
+    --ok:#3ddc84; --warn:#ff9f43; --danger:#ff4d4d;
+    --radius:16px; --radius-lg:20px;
+    --t-fast:150ms; --t-med:250ms;
+    --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+    --tap:44px;
+
+    /* Alias : le reste de l'atelier garde ses anciens noms. */
+    --fond:var(--bg); --panneau:var(--surface); --carte:var(--surface-2);
+    --bord:var(--border); --bord-clair:#3a3a47;
+    --texte:var(--text-strong); --sourdine:var(--muted-text);
+    --accent:var(--violet); --accent-clair:var(--accent-text);
+    --ko:var(--danger); --attention:var(--warn);
   }
   * { box-sizing:border-box; }
   html, body { height:100%; }
   body {
     margin:0; background:var(--fond); color:var(--texte); overflow:hidden;
-    font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif; font-size:14px;
+    font-family:var(--font-mono); font-size:13px; letter-spacing:-.01em;
   }
-  button { font:inherit; color:inherit; cursor:pointer; }
+  button { font:inherit; color:inherit; cursor:pointer; transition:background var(--t-fast), color var(--t-fast); }
   button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible {
     outline:2px solid var(--accent-clair); outline-offset:2px;
   }
