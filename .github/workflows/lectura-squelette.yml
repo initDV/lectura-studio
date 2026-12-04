@@ -87,7 +87,12 @@ jobs:
       - name: Résultat
         if: steps.apk.outcome == 'failure'
         run: |
-          echo "::error::COMPILATION ANDROID EN ÉCHEC — voir le journal dans les étapes."
+          echo "::error::COMPILATION ANDROID EN ÉCHEC"
+          if [ -f journal-android.txt ]; then
+            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-android.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-android.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            echo "::error title=Journal Android::$EXTRAIT"
+          fi
           exit 1
 
   # ------------------------------------------------------------------ Linux
@@ -156,7 +161,14 @@ jobs:
       - name: Résultat
         if: steps.deb.outcome == 'failure'
         run: |
-          echo "::error::COMPILATION LINUX EN ÉCHEC — voir le journal dans les étapes."
+          echo "::error::COMPILATION LINUX EN ÉCHEC"
+          if [ -f journal-linux.txt ]; then
+            # Les 12 dernières lignes utiles, remontées en annotation :
+            # c'est la seule voie lisible quand le journal n'est pas téléchargeable.
+            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-linux.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-linux.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            echo "::error title=Journal Linux::$EXTRAIT"
+          fi
           exit 1
 
   # ---------------------------------------------------------------- Windows
@@ -230,5 +242,10 @@ jobs:
         if: steps.msi.outcome == 'failure'
         shell: bash
         run: |
-          echo "::error::COMPILATION WINDOWS EN ÉCHEC — voir le journal dans les étapes."
+          echo "::error::COMPILATION WINDOWS EN ÉCHEC"
+          if [ -f journal-windows.txt ]; then
+            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-windows.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-windows.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
+            echo "::error title=Journal Windows::$EXTRAIT"
+          fi
           exit 1
