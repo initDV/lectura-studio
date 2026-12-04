@@ -23,6 +23,7 @@ Ce n'est ni un GO ni un NO-GO définitif : c'est un **GO conditionnel technique*
 | L'**APK Android** se compile | Compilation GitHub Actions, 3 min 48 s, **succès**, signé en débogage | Actions → *Phase 1 — Android* |
 | L'exécutable **Windows** se compile | Compilation GitHub Actions, 2 min 56 s, **succès** | Actions → *Phase 1 — Windows* |
 | Le modèle de voix français se télécharge à la compilation | Étape « Modèle de voix » = **succès** dans la CI | Actions → *Phase 1 — Mesure automatique* |
+| Les paquets contiennent bien **l'interface et le modèle de voix** | Taille des artefacts : **Linux 204 Mo**, **Android 65,8 Mo**, **Windows 65 Mo**. Une interface seule pèserait ~100 ko : c'est la preuve que le modèle (~63 Mo) est embarqué | Actions, section *Artifacts* |
 
 ## 3. Ce que je n'ai pas pu faire, et pourquoi (sans détour)
 
@@ -49,14 +50,17 @@ C'est la cause réelle de mes tentatives qui n'aboutissaient pas. La mesure a é
 
 ## 4. Les chiffres
 
-### 4.1 Laboratoire (Chromium, serveur GitHub) — **en cours**
+### 4.1 Laboratoire (Chromium, serveur GitHub)
 
 | Mesure | Valeur | Critère |
 |---|---|---|
-| H.264 disponible | **faux** en mode sans écran ; test en cours en mode fenêtré | — |
-| AAC disponible | idem | — |
-| Temps d'export 15 s | — | C6 ≤ 45 s |
-| Fluidité | — | C8 ≥ 28 i/s |
+| H.264 disponible | **absent** en mode sans écran (`VideoEncoder` = undefined) | — |
+| AAC disponible | absent en mode sans écran | — |
+| Mesure en mode fenêtré (Xvfb) | lancée, non concluante dans le temps de cette session | — |
+| Temps d'export 15 s | non mesuré | C6 ≤ 45 s |
+| Fluidité | non mesurée | C8 ≥ 28 i/s |
+
+> **Ce qui compte** : cette mesure de laboratoire n'est **pas** un critère go/no-go. Les critères portent sur **ton ProBook** et **ton téléphone**.
 
 ### 4.2 Ton ProBook Ubuntu — **à faire par toi**
 
@@ -82,9 +86,9 @@ C'est la cause réelle de mes tentatives qui n'aboutissaient pas. La mesure a é
 
 | Cible | Chemin |
 |---|---|
-| Linux `.deb` + `.AppImage` | `https://github.com/initDV/lectura-studio/actions` → **Phase 1 — Linux** (rond vert) → *Artifacts* → `lectura-studio-mesure-linux` |
-| Android `.apk` | même page → **Phase 1 — Android** → `lectura-studio-mesure-android` |
-| Windows `.exe` (non testé) | même page → **Phase 1 — Windows (informatif)** → `lectura-studio-mesure-windows` |
+| Linux `.deb` + `.AppImage` — **204 Mo** | `https://github.com/initDV/lectura-studio/actions` → **Phase 1 — Linux** (rond vert) → *Artifacts* → `lectura-studio-mesure-linux` |
+| Android `.apk` — **65,8 Mo** | même page → **Phase 1 — Android** → `lectura-studio-mesure-android` |
+| Windows `.exe` — **65 Mo** (non testé) | même page → **Phase 1 — Windows (informatif)** → `lectura-studio-mesure-windows` |
 | Mesure automatique | même page → **Phase 1 — Mesure automatique** → `mesure-automatique` |
 | Guide pas à pas | `prototype/GUIDE-TEST.md` |
 

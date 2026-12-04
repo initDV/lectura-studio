@@ -12,7 +12,7 @@
 1. Ouvrir dans un navigateur : **https://github.com/initDV/lectura-studio/actions**
 2. Cliquer sur la ligne **« Phase 1 — Linux »** la plus récente, avec le rond vert.
 3. Descendre jusqu'à la section **Artifacts** (en bas de page).
-4. Télécharger **`lectura-studio-mesure-linux`**.
+4. Télécharger **`lectura-studio-mesure-linux`** (**204 Mo** : l'archive contient le modèle de voix de 63 Mo ; c'est normal).
 5. Le fichier arrive dans `~/Téléchargements` sous forme de `.zip`. L'extraire :
 
 **Fichier `.deb` (recommandé, installation propre)**
@@ -38,6 +38,10 @@ chmod +x *.AppImage
 - Ou en ligne de commande : `lectura-studio-mesure`
 
 La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 »**, trois boutons et un journal.
+
+> **Si la fenêtre reste blanche ou se ferme aussitôt** : lance-la depuis un terminal
+> (`lectura-studio-mesure 2>&1 | head -40`) et envoie-moi les 40 lignes. C'est un défaut à corriger,
+> pas une erreur de ta part.
 
 ### A3. Les trois clics
 
@@ -82,7 +86,7 @@ Copie-moi les 40 lignes. C'est le message d'erreur exact qui permet de corriger.
 
 1. Ouvrir **https://github.com/initDV/lectura-studio/actions** sur l'ordinateur.
 2. Cliquer sur **« Phase 1 — Android »** (la plus récente, rond vert).
-3. Télécharger l'artefact **`lectura-studio-mesure-android`**, l'extraire.
+3. Télécharger l'artefact **`lectura-studio-mesure-android`** (**65,8 Mo**), l'extraire.
 4. Dans le dossier extrait, repérer le fichier `.apk` (chemin après extraction : généralement
    `app/outputs/apk/universal/release/app-universal-release.apk` ou `…/aarch64/release/app-aarch64-release.apk`).
 
