@@ -203,16 +203,37 @@ jobs:
         run: |
           TAG="phase1-mesure"
           FICHIERS=$(find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \))
-          echo "Fichiers joints :"; echo "$FICHIERS"
-          if [ -z "$FICHIERS" ]; then echo "::error::Aucun fichier à publier"; exit 1; fi
-          if gh release view "$TAG" -R "${{ github.repository }}" > /dev/null 2>&1; then
-            echo "La version existe déjà : mise à jour des fichiers."
-            gh release upload "$TAG" $FICHIERS -R "${{ github.repository }}" --clobber
-            gh release edit "$TAG" -R "${{ github.repository }}" --notes-file NOTES.md
-          else
-            gh release create "$TAG" $FICHIERS -R "${{ github.repository }}" \
-              --title "Phase 1 — fichiers de mesure (version de test)" \
-              --notes-file NOTES.md
+          echo "Fichiers à joindre :"
+          echo "$FICHIERS"
+          if [ -z "$FICHIERS" ]; then
+            echo "::error title=Archivage::Aucun fichier trouvé dans depot/ : rien à publier."
+            exit 1
           fi
+
+          # Essai 1 : créer la version (sans fichier), pour isoler un problème de droit.
+          echo "--- Essai 1 : création de la version ---"
+          if gh release view "$TAG" -R "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "La version $TAG existe déjà."
+          else
+            if ! SORTIE=$(gh release create "$TAG" -R "${{ github.repository }}" \
+                 --title "Phase 1 — fichiers de mesure (version de test)" \
+                 --notes-file NOTES.md 2>&1); then
+              MESSAGE=$(echo "$SORTIE" | tr '\n' '|' | cut -c1-4000)
+              echo "::error title=Droit de publier refuse::$MESSAGE"
+              exit 1
+            fi
+          fi
+          echo "Version $TAG disponible."
+
+          # Essai 2 : joindre les fichiers. Sortie complète dans une annotation si échec.
+          echo "--- Essai 2 : envoi des fichiers ---"
+          if ! SORTIE=$(gh release upload "$TAG" $FICHIERS -R "${{ github.repository }}" --clobber 2>&1); then
+            MESSAGE=$(echo "$SORTIE" | tr '\n' '|' | cut -c1-4000)
+            echo "::error title=Envoi des fichiers refuse::$MESSAGE"
+            exit 1
+          fi
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file NOTES.md || true
+
+          echo "--- Contenu final de la version ---"
           gh release view "$TAG" -R "${{ github.repository }}" --json url,assets \
             --jq '"Version : " + .url, (.assets[] | "  " + .name + " — " + ((.size/1048576*10|floor)/10|tostring) + " Mo")'
