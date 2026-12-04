@@ -89,6 +89,12 @@ jobs:
       - name: Résultat
         if: steps.tauri.outcome == 'failure'
         run: |
-          echo "La compilation Tauri a échoué. Journal (fin) :"
-          tail -40 journal-tauri.txt 2>/dev/null || echo "(journal absent)"
+          echo "::error::COMPILATION TAURI EN ECHEC"
+          if [ -f journal-tauri.txt ]; then
+            # Les 25 dernières lignes du journal, publiées dans une annotation lisible à distance.
+            EXTRAIT=$(tail -25 journal-tauri.txt | tr '\n' '|' | tr -d '\r' | cut -c1-60000)
+            echo "::error title=Journal Tauri (fin)::$EXTRAIT"
+          else
+            echo "::error::Aucun journal produit"
+          fi
           exit 1
