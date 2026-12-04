@@ -1,9 +1,6 @@
-// main.rs — coquille Tauri minimale. Elle ne fait qu'ouvrir la page web localement.
-// Aucune commande, aucun accès fichier : pendant la mesure, on ne veut qu'une seule variable, le WebView.
+// main.rs — lancement sur ordinateur (Windows, Linux). Sur Android, c'est lib.rs qui est appelé.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("échec du démarrage de Lectura Studio");
+    lectura_studio_mesure_lib::run();
 }
