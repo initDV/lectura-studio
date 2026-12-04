@@ -110,14 +110,16 @@
     grid-area:apercu; display:flex; flex-direction:column; min-height:0; min-width:0;
     background:#0e0c16;
   }
-  .scene-apercu { flex:1; display:grid; place-items:center; min-height:0; padding:10px; }
+  /* L'aperçu prend toute la place libre : marges réduites au strict nécessaire. */
+  .scene-apercu { flex:1; display:grid; place-items:center; min-height:0; padding:4px 6px; }
   #apercu { border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.55); background:#000; display:block; }
+  /* Barre compacte : chaque pixel pris ici est un pixel retiré à l'aperçu. */
   .lecture-barre {
-    display:flex; align-items:center; gap:12px; padding:10px 16px;
+    display:flex; align-items:center; gap:10px; padding:4px 12px;
     border-top:1px solid var(--bord); background:var(--panneau);
   }
   .rond {
-    width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
     border:1px solid var(--bord-clair); background:#241c38; font-size:12px;
   }
   .rond:hover { background:#2f2547; }

@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dessinerAtelier, DISPOSITIONS, DISPOSITION_DEFAUT } from '../src/atelier/dessin-atelier.js';
-import { placerPersonnage, LIGNE_SOL } from '../src/atelier/disposition.js';
+import { placerPersonnage, LIGNE_SOL, compositionPour } from '../src/atelier/disposition.js';
 import { nouvelleScene, nouvelleReplique, chargerLocal, FORMATS } from '../src/atelier/scenario.js';
 import {
   contenuTitre, contenuPoints, contenuHologramme, contenuVide, contenuParDefaut,
@@ -100,13 +100,40 @@ test('la mise en scène fonctionne aussi en carré et en paysage', () => {
 
 test('le personnage pose les pieds sur le sol, quelle que soit sa forme', () => {
   // Piège vécu : un dessin trapu rétréci en largeur flottait au-dessus du sol.
-  for (const ratio of [0.1, 0.4, 0.75, 2, 5]) {
-    const place = placerPersonnage('gauche', 1080, 1920, ratio);
-    assert.ok(Math.abs(place.y + place.hauteur - 1920 * LIGNE_SOL) < 1,
-      `ratio ${ratio} : pieds à ${(place.y + place.hauteur).toFixed(0)} au lieu de ${1920 * LIGNE_SOL}`);
-    assert.ok(place.x >= 0 && place.x + place.largeur <= 1080 * 0.40,
-      `ratio ${ratio} : le personnage sort de sa bande`);
+  for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+    const sol = compositionPour(l, h).sol;
+    for (const ratio of [0.1, 0.4, 0.75, 2, 5]) {
+      const place = placerPersonnage('gauche', l, h, ratio);
+      assert.ok(Math.abs(place.y + place.hauteur - h * sol) < 1,
+        `${l}x${h} ratio ${ratio} : pieds à ${(place.y + place.hauteur).toFixed(0)} au lieu de ${h * sol}`);
+      assert.ok(place.x >= 0 && place.x + place.largeur <= l * 0.40,
+        `${l}x${h} ratio ${ratio} : le personnage sort de sa bande`);
+    }
   }
+});
+
+test("la composition s'adapte à la forme : le sol descend en paysage", () => {
+  // Défaut vu à l'écran : en 16:9 le sol restait à 72 % de la hauteur, laissant
+  // un cadre presque carré et vide en bas.
+  const portrait = compositionPour(1080, 1920);
+  const carre = compositionPour(1080, 1080);
+  const paysage = compositionPour(1920, 1080);
+  assert.ok(portrait.sol < carre.sol, 'le carré devrait poser son sol plus bas que le portrait');
+  assert.ok(carre.sol < paysage.sol, 'le paysage devrait poser son sol plus bas que le carré');
+  // Et le personnage doit occuper franchement le cadre en paysage.
+  assert.ok(paysage.persoH > portrait.persoH, 'le personnage devrait être plus grand en paysage');
+});
+
+test('en paysage, le personnage reste dans sa bande et le contenu ne le recouvre pas', () => {
+  const ctx = fauxContexte();
+  const s = nouvelleScene({ contenu: contenuTitre('Un titre assez long pour tenir sur une ligne') });
+  s.format = 'paysage';
+  dessinerAtelier(ctx, { largeur: 1920, hauteur: 1080, scene: s, tMs: 0, personnage: image, sousTitres: false });
+  const [, x, , largeur] = ctx.appels.find((a) => a[0] === 'drawImage');
+  assert.ok(x + largeur <= 1920 * 0.40, `personnage hors bande en paysage : fin=${x + largeur}`);
+  const textes = ctx.appels.filter((a) => a[0] === 'fillText');
+  assert.ok(textes.length > 0, 'le titre ne s’affiche pas en paysage');
+  assert.ok(textes.every((t) => t[2] >= 1920 * 0.40 - 1), 'le texte empiète sur le personnage');
 });
 
 test('la disposition « centre » reste disponible pour comparer', () => {

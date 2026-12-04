@@ -8,7 +8,7 @@
 
 import { DECORS, repliqueA } from './scenario.js';
 import { contenuVisible } from './contenu.js';
-import { DISPOSITIONS, DISPOSITION_DEFAUT, LIGNE_SOL, lireDisposition, placerPersonnage } from './disposition.js';
+import { DISPOSITIONS, DISPOSITION_DEFAUT, LIGNE_SOL, compositionPour, lireDisposition, placerPersonnage } from './disposition.js';
 
 // On réexporte : les tests et l'interface importent d'ici depuis le début.
 export { DISPOSITIONS, DISPOSITION_DEFAUT };
@@ -56,6 +56,7 @@ export function dessinerAtelier(ctx, o) {
   const { largeur: W, hauteur: H, scene, tMs } = o;
   const decor = DECORS[scene?.decor] || DECORS.nuit;
   const d = lireDisposition(o.disposition);
+  const comp = compositionPour(W, H);
 
   // --- Fond en dégradé : trois arrêts, du haut vers le bas
   const fond = ctx.createLinearGradient(0, 0, 0, H);
@@ -67,8 +68,9 @@ export function dessinerAtelier(ctx, o) {
 
   // --- Halo derrière le personnage (il suit sa position depuis qu'il est à gauche)
   const haloX = d.persoX === null ? W / 2 : (d.persoX + d.persoLargeurMax / 2) * W;
-  const haloY = H * (d.persoY + d.persoH * 0.45);
-  const haloR = W * (d.persoX === null ? 0.48 : 0.30);
+  const haloY = H * (comp.sol - comp.persoH * 0.45);
+  // Le halo se mesure à la plus petite dimension : sinon il déborde en paysage.
+  const haloR = Math.min(W, H) * (d.persoX === null ? 0.72 : 0.46);
   const halo = ctx.createRadialGradient(haloX, haloY, W * 0.04, haloX, haloY, haloR);
   halo.addColorStop(0, teinter(decor.accent, 0.28));
   halo.addColorStop(1, teinter(decor.accent, 0));
@@ -77,12 +79,12 @@ export function dessinerAtelier(ctx, o) {
 
   // --- Sol
   ctx.fillStyle = decor.sol;
-  ctx.fillRect(0, H * LIGNE_SOL, W, H * (1 - LIGNE_SOL));
+  ctx.fillRect(0, H * comp.sol, W, H * (1 - comp.sol));
   ctx.strokeStyle = teinter(decor.accent, 0.35);
   ctx.lineWidth = Math.max(1, W * 0.002);
   ctx.beginPath();
-  ctx.moveTo(0, H * LIGNE_SOL);
-  ctx.lineTo(W, H * LIGNE_SOL);
+  ctx.moveTo(0, H * comp.sol);
+  ctx.lineTo(W, H * comp.sol);
   ctx.stroke();
 
   // --- Le personnage, rangé à gauche (ou au centre si on le demande)
@@ -93,17 +95,24 @@ export function dessinerAtelier(ctx, o) {
     o._zonePerso = place;
   }
 
+  const enPaysage = W / H > 1.15;
+
   // --- Le contenu pédagogique : titre, points ou hologramme
   // Il vient de la scène ; o.contenu ne sert qu'à le remplacer (aperçu d'un brouillon).
   const contenu = o.contenu !== undefined ? o.contenu : scene?.contenu;
   const tSecContenu = tMs / 1000;
   if (contenuVisible(contenu)) {
+    // En paysage le cadre est bas : on resserre le contenu au-dessus du sol.
+    const hautContenu = H * (enPaysage ? 0.06 : 0.10);
+    const basContenu = H * (enPaysage ? comp.sol - 0.04 : 0.74);
+    // Le personnage occupe la gauche : on lui réserve franchement sa bande.
+    const xContenu = Math.max(d.contenuX, d.persoX === null ? 0 : d.persoX + d.persoLargeurMax + 0.03) * W;
     dessinerContenu(ctx, contenu, {
       W, H, decor,
-      x: d.contenuX * W,
-      largeur: d.contenuL * W,
-      haut: H * 0.10,
-      bas: H * 0.74,
+      x: xContenu,
+      largeur: W * 0.92 - xContenu,
+      haut: hautContenu,
+      bas: basContenu,
       tSec: tSecContenu,
     });
   }
@@ -112,7 +121,7 @@ export function dessinerAtelier(ctx, o) {
   const tSec = tMs / 1000;
   const enCours = repliqueA(scene, tSec);
   if (o.sousTitres !== false && enCours?.replique?.texte) {
-    dessinerSousTitre(ctx, enCours.replique.texte, W, H, decor);
+    dessinerSousTitre(ctx, enCours.replique.texte, W, H, decor, enPaysage);
   }
 
   // --- Repères de sécurité (zones que TikTok et les interfaces recouvrent)
@@ -135,10 +144,16 @@ export function dessinerAtelier(ctx, o) {
   // signaler un désaccord qui n'existe plus, et il encombrait l'aperçu.
 }
 
-function dessinerSousTitre(ctx, texte, W, H, decor) {
+/** Dessine le sous-titre. `zoneLibre` = hauteur (en fraction) que le personnage occupe à gauche. */
+function dessinerSousTitre(ctx, texte, W, H, decor, enPaysage = false) {
   const marge = W * 0.07;
-  const largeurMax = W - marge * 2;
-  const taille = Math.round(W * 0.055);
+  // En paysage, le sous-titre commence APRÈS le personnage : sinon la boîte noire
+  // lui mange les jambes (défaut vu le 4 décembre 2026).
+  const decalageGauche = enPaysage ? W * 0.30 : marge;
+  const largeurMax = W - marge - decalageGauche;
+  // Une police relative à la largeur est énorme sur une image large : on la borne
+  // par la hauteur, sinon le sous-titre occupe la moitié de l'écran.
+  const taille = Math.round(Math.min(W * (enPaysage ? 0.030 : 0.055), H * 0.070));
   ctx.font = `600 ${taille}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
@@ -146,22 +161,24 @@ function dessinerSousTitre(ctx, texte, W, H, decor) {
   const lignes = couperEnLignes(ctx, texte, largeurMax, 3);
   const interligne = Math.round(taille * 1.28);
   const hauteurBloc = lignes.length * interligne;
-  const haut = H * 0.82 - hauteurBloc;
+  const basBloc = H * (enPaysage ? 0.96 : 0.90);
+  const haut = basBloc - hauteurBloc;
 
   const largeurTexte = Math.max(...lignes.map((l) => ctx.measureText(l).width)) + marge * 0.7;
+  const centreX = decalageGauche + largeurMax / 2;
   ctx.fillStyle = 'rgba(13,13,18,0.72)';
-  arrondi(ctx, W / 2 - largeurTexte / 2, haut - taille * 0.35, largeurTexte, hauteurBloc + taille * 0.5, taille * 0.3);
+  arrondi(ctx, centreX - largeurTexte / 2, haut - taille * 0.35, largeurTexte, hauteurBloc + taille * 0.5, taille * 0.3);
   ctx.fill();
 
   ctx.fillStyle = decor.nom === 'Studio clair' ? '#1b1030' : '#f4f1ff';
   // Sur fond clair, le texte blanc serait illisible : on inverse.
   if (decor.nom === 'Studio clair') {
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    arrondi(ctx, W / 2 - largeurTexte / 2, haut - taille * 0.35, largeurTexte, hauteurBloc + taille * 0.5, taille * 0.3);
+    arrondi(ctx, centreX - largeurTexte / 2, haut - taille * 0.35, largeurTexte, hauteurBloc + taille * 0.5, taille * 0.3);
     ctx.fill();
     ctx.fillStyle = '#1b1030';
   }
-  lignes.forEach((l, i) => ctx.fillText(l, W / 2, haut + i * interligne));
+  lignes.forEach((l, i) => ctx.fillText(l, centreX, haut + i * interligne));
 }
 
 function arrondi(ctx, x, y, w, h, r) {
@@ -416,6 +433,7 @@ function dessinerHologramme(ctx, contenu, zone) {
     ctx.fillStyle = decor.nom === 'Studio clair' ? '#3b1a6b' : '#d9f7ff';
     // Jamais plus bas que la zone : sinon la légende se perd sous le sous-titre.
     const yLegende = Math.min(bas - taille * 1.6, cy + r * 1.35);
+    ctx.globalAlpha = 1;
     ctx.fillText(legende, cx, yLegende);
   }
   ctx.restore();

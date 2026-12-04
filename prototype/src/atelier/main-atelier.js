@@ -174,8 +174,8 @@ function redimensionnerApercu() {
   canevas.width = lImg;
   canevas.height = hImg;
   const ratio = lImg / hImg;
-  const hauteurMax = Math.max(240, dispo.height - 8);
-  const largeurMax = Math.max(140, dispo.width - 8);
+  const hauteurMax = Math.max(240, dispo.height - 4);
+  const largeurMax = Math.max(140, dispo.width - 4);
   let h = hauteurMax;
   let l = h * ratio;
   if (l > largeurMax) { l = largeurMax; h = l / ratio; }
