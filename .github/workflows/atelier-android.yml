@@ -17,6 +17,11 @@ on:
       - '.github/workflows/atelier-android.yml'
   workflow_dispatch:
 
+# Le jeton par défaut est en lecture seule : sans cette autorisation,
+# le fichier compilé ne peut pas être déposé dans la version publique.
+permissions:
+  contents: write
+
 jobs:
   android:
     name: APK atelier (débogage)
@@ -163,7 +168,11 @@ jobs:
             echo "::warning title=Version publique absente::Le tag « atelier » n'existe pas encore."
             exit 0
           fi
-          gh release upload atelier apk-signes/*.apk --clobber
+          if ! gh release upload atelier apk-signes/*.apk --clobber; then
+            echo "::error title=Envoi refuse::Le depot dans la version publique a echoue (droits ou reseau)."
+            exit 1
+          fi
+          echo "::notice title=Publie::APK deposes dans la version « atelier »."
 
       - name: Résultat
         if: steps.init.outcome == 'failure' || steps.apk.outcome == 'failure'

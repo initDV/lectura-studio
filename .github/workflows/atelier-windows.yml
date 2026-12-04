@@ -16,6 +16,11 @@ on:
       - '.github/workflows/atelier-windows.yml'
   workflow_dispatch:
 
+# Le jeton par défaut est en lecture seule : sans cette autorisation,
+# le fichier compilé ne peut pas être déposé dans la version publique.
+permissions:
+  contents: write
+
 jobs:
   windows:
     name: Paquet Windows
@@ -96,7 +101,11 @@ jobs:
             echo "::warning title=Version publique absente::Le tag « atelier » n'existe pas encore."
             exit 0
           fi
-          gh release upload atelier paquets/* --clobber
+          if ! gh release upload atelier paquets/* --clobber; then
+            echo "::error title=Envoi refuse::Le depot dans la version publique a echoue (droits ou reseau)."
+            exit 1
+          fi
+          echo "::notice title=Publie::Fichiers deposes dans la version « atelier »."
 
       - name: Résultat
         if: steps.app.outcome == 'failure'
