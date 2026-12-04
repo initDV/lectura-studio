@@ -30,7 +30,6 @@
 | 2 | Critères de réussite approuvés (`PHASE-1-CRITERES.md`) | ☐ en attente |
 | 3 | Plan de la Phase 1 approuvé (`PLAN-PHASE-1.md`) | ☐ en attente |
 
-
 > Règle : aucun code de Phase 1 avant les cases 2 et 3.
 
 ---
