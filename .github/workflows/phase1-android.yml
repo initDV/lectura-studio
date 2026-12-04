@@ -67,6 +67,34 @@ jobs:
         continue-on-error: true
         run: npx tauri android build --apk --split-per-abi > ../journal-apk.txt 2>&1
 
+      - name: Signer les APK (clé de débogage éphémère, créée ici)
+        id: signature
+        if: always()
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          KS="$RUNNER_TEMP/debug.keystore"
+          # Clé de débogage jetable : elle n'existe que le temps de ce run, n'est jamais publiée,
+          # et ne protège rien. Sans elle, Android refuse d'installer l'APK (« non signé »).
+          keytool -genkeypair -noprompt -keystore "$KS" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+          mkdir -p apk-signes
+          declare -A NOM=( [arm]=armeabi-v7a [arm64]=arm64-v8a [x86]=x86 [x86_64]=x86_64 )
+          for apk in $(find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | sort); do
+            ABI=$(basename "$apk" | sed -E 's/^app-(.*)-release-unsigned\.apk$/\1/')
+            SORTIE="apk-signes/Lectura-Studio-Mesure-${NOM[$ABI]:-$ABI}.apk"
+            "$BT/zipalign" -p -f 4 "$apk" "$SORTIE"
+            "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+              --ks-key-alias androiddebugkey --min-sdk-version 24 "$SORTIE"
+            echo "signé : $SORTIE"
+          done
+          echo "=== APK signés ==="
+          ls -lh apk-signes/ || true
+          if [ -z "$(ls -A apk-signes 2>/dev/null)" ]; then
+            echo "::error::Aucun APK à signer (compilation en échec ?)"
+          fi
+
       - name: Publier journaux
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,10 +112,10 @@ jobs:
         run: |
           BT="$ANDROID_HOME/build-tools/34.0.0"
           {
-            echo "=== APK produits ==="
-            find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*.apk" -printf "%s\t%p\n" 2>/dev/null | sort -rn
+            echo "=== APK signés (ce sont eux qu'il faut installer) ==="
+            find apk-signes -name "*.apk" -printf "%s\t%p\n" 2>/dev/null | sort -rn
             echo
-            for APK in $(find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*.apk" 2>/dev/null); do
+            for APK in $(find apk-signes -name "*.apk" 2>/dev/null | sort); do
               echo "--- $APK ---"
               echo "architecture(s) :"
               unzip -l "$APK" | grep -o "lib/[^/]*/" | sort -u
@@ -105,7 +133,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lectura-studio-mesure-android
-          path: prototype/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: apk-signes/*.apk
           if-no-files-found: warn
 
       - name: Résumé des APK dans les annotations
