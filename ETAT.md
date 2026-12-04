@@ -7,7 +7,7 @@
 
 **Dernière mise à jour** : 4 décembre 2026
 **Phase en cours** : **Phase 1 — Prototype technique**, démarrée le 4 décembre 2026
-**Statut** : **Phase 0 validée et fusionnée (PR #1)** ; prototype compilé sur les trois systèmes ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
+**Statut** : **Phase 0 validée** ; prototype compilé sur les trois systèmes ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
 **Consigne notée** : ne pas passer à la Phase 2 avant la décision GO / NO-GO prise ensemble.
 
 ---
@@ -167,7 +167,7 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | # | Décision | Date | Statut |
 |---|---|---|---|
 | D1 | Vision validée, corrections à venir si besoin | 2026-12-04 | validée |
-| — | **PR #1 fusionnée par l'utilisateur : Phase 0 officiellement validée** | 2026-12-04 | fait |
+| — | **Phase 0 validée par l'utilisateur** (la PR #1 reste ouverte sur GitHub : la fusion n'a pas été enregistrée) | 2026-12-04 | validée |
 | D2 | Famille A (web + Tauri) retenue **comme hypothèse à tester** | 2026-12-04 | hypothèse, décision différée après Phase 1 |
 | D3 | **Linux d'abord**, Android juste après ; les deux restent obligatoires pour le go/no-go | 2026-12-04 | décidée |
 | D4 | **Licence reportée** : le dépôt reste sans licence ; seuls des composants à licence permissive sont intégrés | 2026-12-04 | décidée |
