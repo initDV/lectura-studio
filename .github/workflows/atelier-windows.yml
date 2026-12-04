@@ -65,9 +65,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p paquets
-          find prototype/src-tauri/target/release/bundle -type f \
-            \( -name "*.msi" -o -name "*.exe" \) \
-            -exec cp -v {} paquets/ \; 2>/dev/null || true
+          # Noms fixes : les liens de téléchargement doivent rester stables.
+          find prototype/src-tauri/target/release/bundle/nsis -name "*.exe" | head -1 | xargs -r -I{} cp -v {} paquets/Lectura-Studio-Atelier-Windows.exe
+          find prototype/src-tauri/target/release/bundle/msi -name "*.msi" | head -1 | xargs -r -I{} cp -v {} paquets/Lectura-Studio-Atelier-Windows.msi
           ls -lh paquets/ || true
 
       - name: Publier journaux
@@ -85,6 +85,18 @@ jobs:
           name: lectura-studio-atelier-windows
           path: paquets/*
           if-no-files-found: warn
+
+      - name: Publier dans la version publique
+        if: steps.app.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view atelier > /dev/null 2>&1; then
+            echo "::warning title=Version publique absente::Le tag « atelier » n'existe pas encore."
+            exit 0
+          fi
+          gh release upload atelier paquets/* --clobber
 
       - name: Résultat
         if: steps.app.outcome == 'failure'

@@ -75,9 +75,12 @@ jobs:
         if: always()
         run: |
           mkdir -p paquets
-          find prototype/src-tauri/target/release/bundle -type f \
-            \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" \) \
-            -exec cp -v {} paquets/ \; 2>/dev/null || true
+          # Noms fixes et lisibles : les liens de téléchargement doivent rester
+          # les mêmes d'une compilation à l'autre.
+          DEB=$(find prototype/src-tauri/target/release/bundle/deb -name "*.deb" | head -1)
+          APPIMAGE=$(find prototype/src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -1)
+          [ -n "$DEB" ] && cp -v "$DEB" paquets/Lectura-Studio-Atelier-Linux.deb
+          [ -n "$APPIMAGE" ] && cp -v "$APPIMAGE" paquets/Lectura-Studio-Atelier-Linux.AppImage
           ls -lh paquets/ || true
 
       - name: Publier journaux
@@ -97,6 +100,19 @@ jobs:
           name: lectura-studio-atelier-linux
           path: paquets/*
           if-no-files-found: warn
+
+      # Les artefacts GitHub demandent un compte. La version publique donne
+      # un lien direct, que le navigateur télécharge sans rien installer.
+      - name: Publier dans la version publique
+        if: steps.app.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view atelier > /dev/null 2>&1; then
+            echo "::warning title=Version publique absente::Le tag « atelier » n'existe pas encore."
+            exit 0
+          fi
+          gh release upload atelier paquets/* --clobber
 
       - name: Résultat
         if: steps.app.outcome == 'failure'
