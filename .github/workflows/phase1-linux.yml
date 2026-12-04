@@ -8,6 +8,17 @@ on:
     branches: [phase-1-prototype]
     paths: ['prototype/**', '.github/workflows/phase1-linux.yml']
   workflow_dispatch:
+    inputs:
+      archiver:
+        description: "Créer une version publique téléchargeable (release) après compilation"
+        type: boolean
+        default: false
+      run_android:
+        description: "Numéro du run Android à joindre (optionnel)"
+        required: false
+      run_windows:
+        description: "Numéro du run Windows à joindre (optionnel)"
+        required: false
 
 jobs:
   linux:
@@ -98,3 +109,72 @@ jobs:
             echo "::error::Aucun journal produit"
           fi
           exit 1
+
+  archiver:
+    name: Archiver en version publique
+    # Uniquement en lancement manuel avec la case cochée. Transforme les artefacts
+    # — qui expirent — en fichiers de version stables, téléchargeables sans compte GitHub.
+    if: github.event_name == 'workflow_dispatch' && inputs.archiver
+    needs: linux
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Télécharger Linux (ce run) et Android (run indiqué)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p depot
+          cp -r "$GITHUB_WORKSPACE/../artefacts" depot/linux 2>/dev/null || true
+          if [ -n "${{ inputs.run_android }}" ]; then
+            gh run download "${{ inputs.run_android }}" -R "${{ github.repository }}" -n lectura-studio-mesure-android -D depot/android || true
+          fi
+          if [ -n "${{ inputs.run_windows }}" ]; then
+            gh run download "${{ inputs.run_windows }}" -R "${{ github.repository }}" -n lectura-studio-mesure-windows -D depot/windows || true
+          fi
+          find depot -type f | head -20
+
+      - name: Notes et empreintes
+        run: |
+          {
+            echo "# Fichiers de test — Phase 1"
+            echo
+            echo "Téléchargeables directement, sans compte GitHub."
+            echo
+            echo "| Fichier | Taille | SHA-256 |"
+            echo "|---|---|---|"
+            find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
+              echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
+            done
+            echo
+            echo "## Android"
+            echo "- Prendre \`app-universal-release.apk\` (toutes architectures) s'il existe."
+            echo "- Signé en débogage : Play Protect peut demander « Installer quand même »."
+            echo
+            echo "## Linux"
+            echo '```bash'
+            echo 'sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb'
+            echo '```'
+            echo "ou sans installation :"
+            echo '```bash'
+            echo 'chmod +x lectura-studio-mesure_0.1.0_amd64.AppImage && ./lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo '```'
+          } > NOTES.md
+          cat NOTES.md
+
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="phase1-mesure"
+          gh release delete "$TAG" --yes -R "${{ github.repository }}" --cleanup-tag 2>/dev/null || true
+          FICHIERS=$(find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \))
+          echo "Fichiers joints :"; echo "$FICHIERS"
+          if [ -z "$FICHIERS" ]; then echo "::error::Aucun fichier à publier"; exit 1; fi
+          gh release create "$TAG" $FICHIERS -R "${{ github.repository }}" \
+            --title "Phase 1 — fichiers de mesure (version de test)" \
+            --notes-file NOTES.md
+          gh release view "$TAG" -R "${{ github.repository }}" --json url,assets \
+            --jq '"Version : " + .url, (.assets[] | "  " + .name + " — " + ((.size/1048576*10|floor)/10|tostring) + " Mo")'
