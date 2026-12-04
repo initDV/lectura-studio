@@ -35,7 +35,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+            "platform-tools" "platforms;android-37.1" "build-tools;36.0.0"
           echo "=== plateformes installées ==="
           ls "$ANDROID_HOME/platforms"
 
@@ -47,7 +47,15 @@ jobs:
         id: apk
         working-directory: lectura
         continue-on-error: true
-        run: gradle :androidApp:assembleDebug --no-daemon --stacktrace 2>&1 | tail -60
+        run: gradle :androidApp:assembleDebug --no-daemon --stacktrace > ../journal-${{ github.job }}.txt 2>&1 || cat ../journal-${{ github.job }}.txt
+
+      - name: Publier le journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-android
+          path: journal-*.txt
+          if-no-files-found: warn
 
       - name: Rassembler l'APK
         if: always()
@@ -102,13 +110,13 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+            "platform-tools" "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Compiler le paquet Debian
         id: deb
         working-directory: lectura
         continue-on-error: true
-        run: gradle :desktopApp:packageDeb --no-daemon --stacktrace 2>&1 | tail -60
+        run: gradle :desktopApp:packageDeb --no-daemon --stacktrace > ../journal-${{ github.job }}.txt 2>&1 || cat ../journal-${{ github.job }}.txt
 
       - name: Rassembler le .deb
         if: always()
@@ -117,6 +125,14 @@ jobs:
           find lectura/desktopApp/build -name "*.deb" \
             -exec cp -v {} paquets/Lectura-Studio-Linux.deb \; 2>/dev/null || true
           ls -lh paquets/ || true
+
+      - name: Publier le journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-linux
+          path: journal-*.txt
+          if-no-files-found: warn
 
       - name: Publier le .deb
         if: always()
@@ -164,14 +180,14 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+            "platform-tools" "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Compiler les installateurs Windows
         id: msi
         working-directory: lectura
         continue-on-error: true
         shell: bash
-        run: gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon --stacktrace 2>&1 | tail -60
+        run: gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon --stacktrace > ../journal-${{ github.job }}.txt 2>&1 || cat ../journal-${{ github.job }}.txt
 
       - name: Rassembler les installateurs
         if: always()
@@ -181,6 +197,14 @@ jobs:
           find lectura/desktopApp/build -name "*.msi" -exec cp -v {} paquets/Lectura-Studio-Windows.msi \; 2>/dev/null || true
           find lectura/desktopApp/build -name "*.exe" -exec cp -v {} paquets/Lectura-Studio-Windows.exe \; 2>/dev/null || true
           ls -lh paquets/ || true
+
+      - name: Publier le journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-windows
+          path: journal-*.txt
+          if-no-files-found: warn
 
       - name: Publier les installateurs
         if: always()
