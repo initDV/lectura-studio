@@ -41,8 +41,10 @@ export function compositionPour(largeur, hauteur) {
   // forme du cadre : en portrait la marge sous les pieds porte les sous-titres, en
   // paysage le cadre est bas et doit être rempli.
   if (r <= 0.75) return { sol: 0.85, persoCible: 0.80 };  // portrait 9:16
-  if (r <= 1.15) return { sol: 0.87, persoCible: 0.78 };  // carré 1:1
-  return { sol: 0.85, persoCible: 0.78 };                 // paysage 16:9
+  if (r <= 1.15) return { sol: 0.88, persoCible: 0.82 };  // carré 1:1
+  // Paysage : un cadre large avale un personnage étroit. On le pousse plus haut et
+  // on descend le sol, sinon il paraît perdu au milieu (vu le 4 décembre 2026).
+  return { sol: 0.94, persoCible: 0.88 };                 // paysage 16:9
 }
 
 export function placerPersonnage(disposition, largeurImage, hauteurImage, ratio) {

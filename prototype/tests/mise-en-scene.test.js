@@ -109,11 +109,13 @@ test('le personnage occupe 75 à 80 % de la hauteur, sauf en portrait où le con
   // au texte. On plafonne donc son bord droit à 55 % et il atteint ~72 %.
   // Ce n'est pas un oubli : c'est le meilleur compromis entre ta consigne 1
   // (personnage plus grand) et la place du contenu.
-  for (const [l, h, mini] of [[1080, 1920, 0.70], [1080, 1080, 0.74], [1920, 1080, 0.74]]) {
+  // En paysage on monte plus haut encore (88 %) : dans un cadre large, un
+  // personnage à 78 % paraissait perdu au milieu.
+  for (const [l, h, mini, maxi] of [[1080, 1920, 0.70, 0.82], [1080, 1080, 0.76, 0.86], [1920, 1080, 0.82, 0.92]]) {
     const place = placerPersonnage('gauche', l, h, 240 / 600);
     const part = place.hauteur / h;
-    assert.ok(part >= mini && part <= 0.82,
-      `${l}x${h} : le personnage occupe ${(part * 100).toFixed(0)} % de la hauteur, attendu au moins ${(mini * 100).toFixed(0)} %`);
+    assert.ok(part >= mini && part <= maxi,
+      `${l}x${h} : le personnage occupe ${(part * 100).toFixed(0)} % de la hauteur, attendu entre ${(mini * 100).toFixed(0)} et ${(maxi * 100).toFixed(0)} %`);
   }
 });
 
@@ -128,10 +130,15 @@ test('les pieds touchent la ligne du sol, dans les trois formats', () => {
   }
 });
 
-test('la ligne du sol est vers le bas du cadre (environ 85 %)', () => {
+test('la ligne du sol est vers le bas du cadre, plus basse en paysage', () => {
+  // Consigne : ~85 %. En paysage on descend jusqu'à 94 % pour que le personnage
+  // remplisse la hauteur d'un cadre large, au lieu de flotter au milieu.
+  const attendus = { '1080x1920': 0.85, '1080x1080': 0.88, '1920x1080': 0.94 };
   for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
     const sol = compositionPour(l, h).sol;
-    assert.ok(sol >= 0.84 && sol <= 0.88, `${l}x${h} : sol à ${(sol * 100).toFixed(0)} %, attendu ~85 %`);
+    assert.ok(sol >= 0.84 && sol <= 0.95, `${l}x${h} : sol à ${(sol * 100).toFixed(0)} %`);
+    assert.equal(Math.round(sol * 100), Math.round(attendus[`${l}x${h}`] * 100),
+      `${l}x${h} : sol à ${(sol * 100).toFixed(0)} % au lieu de ${(attendus[`${l}x${h}`] * 100).toFixed(0)} %`);
   }
 });
 
