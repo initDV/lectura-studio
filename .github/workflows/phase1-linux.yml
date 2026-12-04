@@ -66,21 +66,25 @@ jobs:
       - name: Vérifier que la voix est bien dans le paquet
         run: |
           MODELE="prototype/dist/modele/siwis.onnx"
+          echo "=== contenu de prototype/dist/modele ==="
+          ls -la prototype/dist/modele 2>/dev/null || echo "(dossier prototype/dist/modele absent)"
+          echo "=== contenu de prototype/dist/assets/personnages ==="
+          ls -la prototype/dist/assets/personnages 2>/dev/null || echo "(dossier personnages absent)"
           if [ ! -f "$MODELE" ]; then
-            echo "::error title=Voix absente::Le modèle $MODELE n'est PAS dans le paquet. La voix ne fonctionnerait pas."
-            echo "Contenu de dist/modele :"; ls -la prototype/dist/modele 2>/dev/null || echo "(dossier absent)"
+            echo "::error title=Voix absente::Le modèle n'est PAS dans le paquet : la voix ne fonctionnerait pas."
             exit 1
           fi
-          TAILLE=$(stat -c%s "$MODELE")
-          MO=$((TAILLE / 1048576))
+          MO=$(du -m "$MODELE" | cut -f1)
           echo "Modèle présent : ${MO} Mo"
           if [ "$MO" -lt 20 ]; then
-            echo "::error title=Voix tronquée::Le modèle ne pèse que ${MO} Mo (attendu ~63 Mo). Téléchargement incomplet."
+            echo "::error title=Voix tronquee::Le modele ne pese que ${MO} Mo (attendu environ 63). Telechargement incomplet."
             exit 1
           fi
-          echo "=== contenu du paquet ==="
-          ls -la dist/modele dist/assets/personnages
-          echo "::notice title=Voix embarquée::Modèle ${MO} Mo et personnage présents dans le paquet."
+          if [ ! -f "prototype/dist/assets/personnages/robot_lectura.json" ]; then
+            echo "::error title=Personnage absent::Le personnage n'est pas dans le paquet."
+            exit 1
+          fi
+          echo "::notice title=Paquet complet::Voix ${MO} Mo et personnage presents dans le paquet."
 
       - name: Compiler Tauri
         id: tauri
