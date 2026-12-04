@@ -200,10 +200,10 @@ jobs:
           find depot -type f | sort
           # Les artefacts gardent leurs sous-dossiers (deb/, appimage/, apk/, ...) :
           # on aplatit pour que les fichiers soient faciles à trouver.
-          find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) \
+          find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" -o -name "atelier.html" \) \
             -exec cp -v {} depot/ \;
           echo "Fichiers à publier :"
-          find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort
+          find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" -o -name "atelier.html" \) | sort
 
       - name: Notes et empreintes
         run: |
@@ -214,7 +214,7 @@ jobs:
             echo
             echo "| Fichier | Taille | SHA-256 |"
             echo "|---|---|---|"
-            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
+            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" -o -name "atelier.html" \) | sort | while read -r f; do
               echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
             done
             echo
@@ -231,6 +231,11 @@ jobs:
             echo "(\`armeabi-v7a\`) : c'est le signe d'un téléphone plus ancien."
             echo
             echo "Signé en débogage : Play Protect demandera « Installer quand même »."
+            echo
+            echo "## L'atelier — à essayer en premier, rien à installer"
+            echo
+            echo "\`atelier.html\` : double-clic, il s'ouvre dans ton navigateur. Version de travail de la Phase 2 :"
+            echo "scénario, aperçu 9:16, ligne de temps. L'export vidéo n'y est pas encore branché."
             echo
             echo "## Linux — deux façons"
             echo
@@ -257,7 +262,7 @@ jobs:
           # Tableau : les noms contiennent des espaces (« Lectura Studio »).
           FICHIERS=()
           while IFS= read -r f; do FICHIERS+=("$f"); done < <(
-            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort
+            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" -o -name "atelier.html" \) | sort
           )
           echo "Fichiers à joindre :"
           printf '%s\n' "${FICHIERS[@]}"
