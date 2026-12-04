@@ -26,6 +26,11 @@ import {
   problemesContenu, contenuVisible,
 } from './contenu.js';
 
+// L'export vidéo et la voix ne sont pas encore branchés. Tant que ce drapeau
+// est faux, le bouton reste inerte : il ne promet rien qu'il ne puisse tenir.
+// Le jour où le moteur vidéo est relié, passer à true suffit.
+const EXPORT_BRANCHE = false;
+
 const $ = (s) => document.querySelector(s);
 const el = (balise, classe, texte) => {
   const n = document.createElement(balise);
@@ -84,7 +89,9 @@ function appliquer(nouveau, { garderReplique = false } = {}) {
 function dessinerScenario() {
   const zone = $('#liste-scenario');
   zone.innerHTML = '';
-  $('#titre-projet').textContent = scenario.titre;
+  // Saisie directe, sans prompt() : la WebView Android ne l'implémente pas.
+  const champTitre = $('#titre-projet');
+  if (document.activeElement !== champTitre) champTitre.value = scenario.titre;
 
   scenario.scenes.forEach((scene, i) => {
     const bloc = el('section', 'scene');
@@ -106,9 +113,20 @@ function dessinerScenario() {
       retirer.title = 'Supprimer cette scène';
       retirer.setAttribute('aria-label', `Supprimer la scène ${i + 1}`);
       retirer.onclick = () => {
-        if (confirm(`Supprimer la scène ${i + 1} et ses ${scene.repliques.length} réplique(s) ?`)) {
-          appliquer(supprimerScene(scenario, scene.id));
+        // Confirmation en deux temps : premier clic = armé, second = suppression.
+        // Aucune boîte système (la WebView Android ne les affiche pas).
+        if (!retirer.classList.contains('arme')) {
+          retirer.classList.add('arme');
+          retirer.textContent = '?';
+          retirer.title = 'Cliquer une deuxième fois pour supprimer';
+          setTimeout(() => {
+            retirer.classList.remove('arme');
+            retirer.textContent = '×';
+            retirer.title = 'Supprimer cette scène';
+          }, 3000);
+          return;
         }
+        appliquer(supprimerScene(scenario, scene.id));
       };
       entete.append(retirer);
     }
@@ -505,8 +523,12 @@ function dessinerEntete() {
   const pbs = problemes(scenario);
   const bloquants = pbs.filter((p) => p.gravite === 'bloquant');
   const bouton = $('#btn-exporter');
-  bouton.disabled = bloquants.length > 0;
-  bouton.title = bloquants.length ? `À corriger : ${bloquants[0].message}` : 'Exporter la vidéo';
+  bouton.disabled = !EXPORT_BRANCHE || bloquants.length > 0;
+  bouton.title = !EXPORT_BRANCHE
+    ? 'Export pas encore branché'
+    : bloquants.length
+      ? `À corriger : ${bloquants[0].message}`
+      : 'Exporter la vidéo';
   const zonePb = $('#problemes');
   zonePb.innerHTML = '';
   if (bloquants.length) {
@@ -515,20 +537,25 @@ function dessinerEntete() {
 }
 
 $('#btn-exporter').onclick = () => {
+  // Inerte tant que le moteur vidéo n'est pas relié (voir EXPORT_BRANCHE).
+  if (!EXPORT_BRANCHE) return;
   const pbs = problemes(scenario).filter((p) => p.gravite === 'bloquant');
   if (pbs.length) { alert('Impossible d’exporter :\n\n' + pbs.map((p) => '• ' + p.message).join('\n')); return; }
-  alert(
-    'L’export n’est pas encore branché dans cette version.\n\n' +
-    'Le dessin de l’aperçu est déjà celui de l’export : il reste à appeler le moteur vidéo ' +
-    'qui a été mesuré en Phase 1.\n\n' +
-    `Durée du scénario : ${dureeTotale(scenario)} s, en ${FORMATS[sceneCourante().format].nom}.`
-  );
 };
 
-$('#titre-projet').onclick = () => {
-  const t = prompt('Nom du projet :', scenario.titre);
-  if (t != null) appliquer(renommer(scenario, t));
+// Le titre se renomme sur place : on tape dans le champ, on valide avec Entrée
+// ou en sortant du champ. Aucune boîte de dialogue système.
+const champTitre = $('#titre-projet');
+const validerTitre = () => {
+  const t = champTitre.value.trim();
+  if (!t) { champTitre.value = scenario.titre; return; }
+  if (t !== scenario.titre) appliquer(renommer(scenario, t));
 };
+champTitre.addEventListener('change', validerTitre);
+champTitre.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); champTitre.blur(); }
+  if (e.key === 'Escape') { champTitre.value = scenario.titre; champTitre.blur(); }
+});
 
 $('#btn-nouvelle-scene').onclick = () => appliquer(ajouterScene(scenario));
 

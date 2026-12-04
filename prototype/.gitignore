@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-atelier/
+dist-app/
 public/modele/
 src/vendor/
 src-tauri/target/

@@ -65,6 +65,7 @@
     padding:6px 12px; font-weight:600; color:var(--texte); max-width:380px; margin:0 auto;
   }
   .titre-projet:hover { border-color:var(--bord-clair); }
+  .titre-projet:focus { border-color:var(--accent); outline:none; }
   .actions-entete { display:flex; align-items:center; gap:8px; }
   .pastille-info {
     display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--bord);
@@ -101,6 +102,8 @@
   .mini + .mini { margin-left:4px; }
   .mini:hover { background:#2a2040; }
   .mini.danger:hover { background:#4a1520; border-color:#7a2030; color:#ff9a9a; }
+  /* Premier clic : le bouton demande confirmation. Second clic : il supprime. */
+  .mini.danger.arme { background:#4a1520; border-color:#a03040; color:#ff9a9a; }
 
   .replique {
     position:relative; display:grid; grid-template-columns:22px 1fr; gap:2px 8px;
@@ -224,7 +227,8 @@
 
   <header class="entete">
     <div class="logo"><span class="logo-marque">▶</span> Lectura Studio</div>
-    <button id="titre-projet" class="titre-projet" type="button" title="Cliquer pour renommer le projet"></button>
+    <input id="titre-projet" class="titre-projet" type="text" maxlength="60"
+           aria-label="Nom du projet" title="Nom du projet" />
     <div id="problemes"></div>
     <div class="actions-entete">
       <span class="pastille-info"><span class="point-vert"></span> Hors ligne</span>
