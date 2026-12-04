@@ -57,10 +57,10 @@ jobs:
 
       - name: Vérifier que la voix est bien dans le paquet
         run: |
-          MODELE="dist/modele/siwis.onnx"
+          MODELE="prototype/dist/modele/siwis.onnx"
           if [ ! -f "$MODELE" ]; then
             echo "::error title=Voix absente::Le modèle $MODELE n'est PAS dans le paquet. La voix ne fonctionnerait pas."
-            echo "Contenu de dist/modele :"; ls -la dist/modele 2>/dev/null || echo "(dossier absent)"
+            echo "Contenu de dist/modele :"; ls -la prototype/dist/modele 2>/dev/null || echo "(dossier absent)"
             exit 1
           fi
           TAILLE=$(stat -c%s "$MODELE")
