@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Lectura Studio — mesure Phase 1</title>
+<style>
+  :root { --fond:#0d0d12; --carte:#171327; --bord:#2a2340; --texte:#f4f1ff; --sourdine:#8a8a98;
+          --accent:#9b45e0; --accent-texte:#c08cf5; --ok:#3ddc84; --ko:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte);
+         font-family:'JetBrains Mono','DejaVu Sans Mono',monospace; font-size:15px; line-height:1.5;
+         padding:16px 16px 48px; max-width:760px; margin:0 auto; }
+  h1 { font-size:19px; margin:0 0 4px; }
+  h2 { font-size:15px; color:var(--accent-texte); margin:24px 0 8px; text-transform:uppercase; letter-spacing:.08em; }
+  p.sous { color:var(--sourdine); margin:0 0 20px; font-size:13px; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px; margin-bottom:12px; }
+  button { font:inherit; font-weight:600; width:100%; padding:14px; border-radius:8px; border:1px solid var(--bord);
+           background:#221a38; color:var(--texte); margin-bottom:8px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.principal { background:var(--accent); border-color:#b06af0; }
+  button:focus-visible { outline:2px solid var(--accent-texte); outline-offset:2px; }
+  #barre-cadre { height:8px; background:#221a38; border-radius:4px; overflow:hidden; margin:12px 0 6px; }
+  #barre { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--ok)); transition:width .15s; }
+  #etape { font-size:13px; color:var(--accent-texte); min-height:20px; }
+  #journal { margin:0; max-height:240px; overflow:auto; font-size:12.5px; }
+  .ligne { margin:0 0 4px; padding-left:14px; position:relative; }
+  .ligne::before { content:'·'; position:absolute; left:2px; }
+  .ligne.ok::before { content:'✓'; color:var(--ok); }
+  .ligne.ko::before { content:'✗'; color:var(--ko); }
+  .ligne.ko { color:#ffb3b3; }
+  #bilan ul { list-style:none; padding:0; margin:0; }
+  #bilan li { padding:6px 0; border-bottom:1px solid var(--bord); font-size:13px; }
+  #bilan li.ok { color:var(--ok); } #bilan li.ko { color:var(--ko); }
+  .avert { border-left:3px solid var(--accent); padding-left:12px; color:var(--sourdine); font-size:13px; }
+  #scene-svg { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
+  code { background:#221a38; padding:1px 5px; border-radius:4px; font-size:13px; }
+</style>
+</head>
+<body>
+  <h1>Lectura Studio — mesure de la Phase 1</h1>
+  <p class="sous">15 secondes · 9:16 · MP4 H.264 + AAC · hors ligne</p>
+
+  <div class="carte">
+    <h2 style="margin-top:0">1 · Diagnostic</h2>
+    <p class="avert">Vérifie que cette machine sait encoder du H.264 et de l’AAC. Aucun export, 1 seconde.</p>
+    <button id="btn-diag">Lancer le diagnostic</button>
+  </div>
+
+  <div class="carte">
+    <h2 style="margin-top:0">2 · Mesure complète</h2>
+    <p class="avert">Voix hors ligne, 10 s de fluidité mesurée, export de 15 s, vérification du fichier.
+      Compte 30 à 90 secondes. Télécharge 4 fichiers à la fin.</p>
+    <button id="btn-mesure" class="principal">Lancer la mesure</button>
+    <div id="barre-cadre"><div id="barre"></div></div>
+    <div id="etape">Prêt.</div>
+  </div>
+
+  <div class="carte">
+    <h2 style="margin-top:0">3 · Export seul</h2>
+    <p class="avert">Refait seulement la vidéo (utile pour un second essai, la voix reste en mémoire).</p>
+    <button id="btn-export">Exporter la vidéo</button>
+  </div>
+
+  <div class="carte">
+    <h2 style="margin-top:0">Bilan</h2>
+    <div id="bilan"><p class="avert" style="border:0;padding:0">Aucune mesure encore.</p></div>
+  </div>
+
+  <div class="carte">
+    <h2 style="margin-top:0">Journal</h2>
+    <div id="journal"></div>
+  </div>
+
+  <div id="scene-svg" aria-hidden="true"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

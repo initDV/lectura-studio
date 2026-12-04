@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Lectura Studio — atelier</title>
+<style>
+  :root {
+    --fond:#0a0a10; --panneau:#12111c; --carte:#171327; --bord:#272139; --bord-clair:#332b4a;
+    --texte:#f4f1ff; --sourdine:#8f8aa3; --accent:#9b45e0; --accent-clair:#c08cf5;
+    --ok:#3ddc84; --ko:#ff5b5b; --attention:#ffb020;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; background:var(--fond); color:var(--texte); overflow:hidden;
+    font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif; font-size:14px;
+  }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible {
+    outline:2px solid var(--accent-clair); outline-offset:2px;
+  }
+
+  /* ---------- Grille générale ---------- */
+  .atelier {
+    display:grid; height:100vh;
+    grid-template-columns:320px minmax(320px,1fr) 300px;
+    grid-template-rows:56px 1fr 168px;
+    grid-template-areas:
+      "entete entete entete"
+      "scenario apercu reglages"
+      "temps temps temps";
+  }
+
+  /* ---------- Bandeau ---------- */
+  .entete {
+    grid-area:entete; display:flex; align-items:center; gap:16px; padding:0 16px;
+    background:var(--panneau); border-bottom:1px solid var(--bord);
+  }
+  .logo { display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.01em; }
+  .logo-marque {
+    width:26px; height:26px; border-radius:7px; display:grid; place-items:center;
+    background:linear-gradient(135deg,#9b45e0,#6d28d9); font-size:13px;
+  }
+  .titre-projet {
+    flex:1; text-align:center; background:none; border:1px solid transparent; border-radius:7px;
+    padding:6px 12px; font-weight:600; color:var(--texte); max-width:380px; margin:0 auto;
+  }
+  .titre-projet:hover { border-color:var(--bord-clair); }
+  .actions-entete { display:flex; align-items:center; gap:8px; }
+  .pastille-info {
+    display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--bord);
+    border-radius:999px; font-size:12px; color:var(--texte); background:#15121f; white-space:nowrap;
+  }
+  .point-vert { width:7px; height:7px; border-radius:50%; background:var(--ok); }
+  .bouton {
+    display:inline-flex; align-items:center; gap:7px; padding:9px 14px; border-radius:8px;
+    border:1px solid var(--bord-clair); background:#20182f; font-weight:600; font-size:13px;
+  }
+  .bouton:hover:not(:disabled) { background:#2a2040; }
+  .bouton.principal { background:var(--accent); border-color:#b06af0; }
+  .bouton.principal:hover:not(:disabled) { background:#a855f7; }
+  .bouton:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* ---------- Colonne scénario ---------- */
+  .scenario {
+    grid-area:scenario; display:flex; flex-direction:column; min-height:0;
+    background:var(--panneau); border-right:1px solid var(--bord);
+  }
+  .zone-titre {
+    display:flex; align-items:center; gap:8px; padding:12px 14px 8px;
+    font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--sourdine);
+  }
+  .liste-scenario { flex:1; overflow-y:auto; padding:0 10px 8px; }
+  .scene { margin-bottom:14px; }
+  .scene-entete { display:flex; align-items:center; gap:8px; padding:6px 4px; }
+  .scene-nom { font-weight:700; font-size:13px; }
+  .scene-duree { font-size:11px; color:var(--sourdine); }
+  .mini {
+    margin-left:auto; width:22px; height:22px; display:grid; place-items:center; padding:0;
+    border-radius:6px; border:1px solid var(--bord-clair); background:#1d1730; font-size:14px; line-height:1;
+  }
+  .mini + .mini { margin-left:4px; }
+  .mini:hover { background:#2a2040; }
+  .mini.danger:hover { background:#4a1520; border-color:#7a2030; color:#ff9a9a; }
+
+  .replique {
+    position:relative; display:grid; grid-template-columns:22px 1fr; gap:2px 8px;
+    padding:9px 10px; margin-bottom:6px; border-radius:9px; cursor:pointer;
+    background:var(--carte); border:1px solid var(--bord);
+  }
+  .replique:hover { border-color:var(--bord-clair); }
+  .replique.active { border-color:var(--accent); box-shadow:0 0 0 1px rgba(155,69,224,.45) inset; }
+  .numero { grid-row:1 / span 2; font-size:11px; color:var(--sourdine); padding-top:2px; }
+  .texte-replique {
+    background:none; border:0; padding:0; text-align:left; font-size:12.5px; line-height:1.45;
+    color:var(--texte); word-break:break-word;
+  }
+  .texte-replique.vide { color:#6f6a82; font-style:italic; }
+  .replique-bas { display:flex; gap:5px; margin-top:5px; }
+  .puce {
+    font-size:10px; padding:2px 6px; border-radius:999px; background:#231b37;
+    color:#b9b2cc; border:1px solid var(--bord);
+  }
+  .puce.emotion { background:#1d2a3a; color:#8fc6f5; border-color:#28405c; }
+  .bas-scenario { padding:10px; border-top:1px solid var(--bord); }
+
+  /* ---------- Centre : aperçu ---------- */
+  .apercu-zone {
+    grid-area:apercu; display:flex; flex-direction:column; min-height:0; min-width:0;
+    background:#0e0c16;
+  }
+  .scene-apercu { flex:1; display:grid; place-items:center; min-height:0; padding:10px; }
+  #apercu { border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.55); background:#000; display:block; }
+  .lecture-barre {
+    display:flex; align-items:center; gap:12px; padding:10px 16px;
+    border-top:1px solid var(--bord); background:var(--panneau);
+  }
+  .rond {
+    width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    border:1px solid var(--bord-clair); background:#241c38; font-size:12px;
+  }
+  .rond:hover { background:#2f2547; }
+  .heure { font-variant-numeric:tabular-nums; font-size:12.5px; color:var(--texte); }
+  .bascule { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--sourdine); margin-left:auto; }
+  .bascule + .bascule { margin-left:6px; }
+  .bascule input { accent-color:var(--accent); }
+
+  /* ---------- Colonne droite ---------- */
+  .reglages {
+    grid-area:reglages; display:flex; flex-direction:column; gap:10px; padding:10px;
+    background:var(--panneau); border-left:1px solid var(--bord); overflow-y:auto;
+  }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:11px; padding:12px; }
+  .carte-titre {
+    display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--sourdine); margin-bottom:10px;
+  }
+  .expressions { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .pastille {
+    padding:7px 4px; font-size:11px; border-radius:8px; border:1px solid var(--bord-clair);
+    background:#1d1730; color:#cfc8e0;
+  }
+  .pastille:hover { background:#2a2040; }
+  .pastille.active { background:var(--accent); border-color:#b06af0; color:#fff; font-weight:600; }
+  .champ-texte {
+    width:100%; min-height:72px; resize:vertical; padding:9px; border-radius:8px;
+    border:1px solid var(--bord-clair); background:#12101c; color:var(--texte);
+    font:inherit; font-size:12.5px; line-height:1.5;
+  }
+  .ligne-reglage { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .ligne-reglage label { font-size:11.5px; color:var(--sourdine); min-width:52px; }
+  select {
+    flex:1; padding:7px 8px; border-radius:7px; border:1px solid var(--bord-clair);
+    background:#1a1528; color:var(--texte); font:inherit; font-size:12px;
+  }
+  .compteur { margin-left:auto; font-size:10.5px; color:var(--sourdine); }
+
+  .etat-ligne { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--bord); font-size:12px; }
+  .etat-ligne:last-child { border-bottom:0; }
+  .point { width:8px; height:8px; border-radius:50%; flex:none; }
+  .point.ok { background:var(--ok); } .point.ko { background:var(--ko); }
+  .point.inconnu { background:var(--attention); }
+  .etat-nom { color:var(--texte); }
+  .etat-valeur { margin-left:auto; color:var(--sourdine); font-size:11px; text-align:right; }
+
+  /* ---------- Ligne de temps ---------- */
+  .temps {
+    grid-area:temps; display:flex; flex-direction:column; min-height:0;
+    background:var(--panneau); border-top:1px solid var(--bord);
+  }
+  .regle { position:relative; height:22px; margin:4px 16px 0; }
+  .graduation {
+    position:absolute; top:0; transform:translateX(-50%); font-size:10px;
+    color:var(--sourdine); font-variant-numeric:tabular-nums;
+  }
+  .graduation::after {
+    content:''; position:absolute; left:50%; top:14px; width:1px; height:5px; background:var(--bord-clair);
+  }
+  .pistes { flex:1; position:relative; padding:0 16px 10px; overflow:hidden; }
+  .piste { position:relative; height:46px; margin-bottom:6px; border-radius:6px; background:#100e19; }
+  .piste::before {
+    content:''; position:absolute; inset:0;
+    background-image:linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+    background-size:40px 100%; pointer-events:none;
+  }
+  .bloc {
+    position:absolute; top:5px; bottom:5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    padding:6px 8px; border-radius:6px; border:1px solid rgba(255,255,255,.16); font-size:11px;
+    color:#fff; text-align:left; font-weight:500; opacity:.92;
+  }
+  .bloc:hover { opacity:1; }
+  .bloc.active { outline:2px solid #fff; outline-offset:1px; opacity:1; }
+  #curseur {
+    position:absolute; top:22px; bottom:10px; width:2px; background:#fff;
+    box-shadow:0 0 8px rgba(255,255,255,.8); pointer-events:none; z-index:3;
+  }
+  #curseur::before {
+    content:''; position:absolute; top:-4px; left:-4px; width:10px; height:10px; border-radius:2px;
+    background:#fff;
+  }
+  .pied-temps {
+    display:flex; align-items:center; gap:10px; padding:0 16px 8px; font-size:11px; color:var(--sourdine);
+  }
+
+  /* ---------- Messages ---------- */
+  #problemes { font-size:11.5px; color:#ffb3b3; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #temoin-sauvegarde { font-size:10.5px; color:var(--sourdine); }
+
+  /* ---------- Petit écran : on empile, rien ne déborde ---------- */
+  @media (max-width: 1100px) {
+    body { overflow:auto; }
+    .atelier {
+      grid-template-columns:1fr; grid-template-rows:auto auto auto auto;
+      grid-template-areas:"entete" "apercu" "reglages" "scenario" "temps";
+      height:auto; min-height:100vh;
+    }
+    .scenario { border-right:0; border-top:1px solid var(--bord); }
+    .liste-scenario { max-height:340px; }
+    .reglages { border-left:0; }
+    .entete { flex-wrap:wrap; gap:8px; padding:8px 12px; }
+    .titre-projet { order:3; width:100%; }
+    .scene-apercu { padding:8px; }
+    .temps { height:auto; }
+    .pistes { max-height:220px; }
+  }
+</style>
+  <script type="module">
+(function(){const t=document.createElement("link").relList;if(t&&t.supports&&t.supports("modulepreload"))return;for(const o of document.querySelectorAll('link[rel="modulepreload"]'))r(o);new MutationObserver(o=>{for(const s of o)if(s.type==="childList")for(const a of s.addedNodes)a.tagName==="LINK"&&a.rel==="modulepreload"&&r(a)}).observe(document,{childList:!0,subtree:!0});function n(o){const s={};return o.integrity&&(s.integrity=o.integrity),o.referrerPolicy&&(s.referrerPolicy=o.referrerPolicy),o.crossOrigin==="use-credentials"?s.credentials="include":o.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function r(o){if(o.ep)return;o.ep=!0;const s=n(o);fetch(o.href,s)}})();new Map(Object.entries({a:"a",à:"a",â:"a",an:"a",en:"a",em:"a",e:"e",é:"e",è:"e",ê:"e",ai:"e",ei:"e",et:"e",i:"i",y:"i",in:"i",un:"i",o:"o",au:"o",eau:"o",on:"o",om:"o",u:"u",ou:"u",oû:"u",m:"ferme",b:"ferme",p:"ferme",f:"f",v:"f",r:"r",ch:"r",j:"r",g:"r"}).flatMap(([e,t])=>[[e,t]]));const Y=1080,W=1920;var he=new Uint8Array(8);new DataView(he.buffer);const me="mp4a.40.2";function be(e,t,n=30){const r=Math.ceil(e/16)*Math.ceil(t/16),o=r*n,s=[[31,"3.1",3600,108e3],[40,"4.0",8192,245760],[42,"4.2",8704,522240],[51,"5.1",36864,983040]];return`avc1.42E0${(s.find(([,,c,i])=>r<=c&&o<=i)||s[s.length-1])[0].toString(16).toUpperCase()}`}function ve(e,t,n=30){const r=[be(e,t,n)];return r.push(r[0].replace("42E0","4D40")),r.push("avc1.42E01F"),[...new Set(r)]}async function Se(){const e={videoEncoder:typeof VideoEncoder<"u",audioEncoder:typeof AudioEncoder<"u",h264:!1,aac:!1,detail:{}};if(e.videoEncoder){e.detail.videoEssais={};for(const t of ve(1080,1920,30))try{const n=await VideoEncoder.isConfigSupported({codec:t,width:1080,height:1920,bitrate:8e6,framerate:30});e.detail.videoEssais[t]=!!n.supported,n.supported&&!e.h264&&(e.h264=!0,e.codecVideo=t)}catch(n){e.detail.videoEssais[t]="erreur : "+(n.message||n)}e.detail.video=e.codecVideo||null}else e.detail.videoErreur="VideoEncoder absent";if(e.audioEncoder)try{const t=await AudioEncoder.isConfigSupported({codec:me,sampleRate:48e3,numberOfChannels:1,bitrate:128e3});e.aac=!!t.supported,e.detail.audio=t.config?.codec||null}catch(t){e.detail.audioErreur=String(t.message||t)}return e}const ye=`<svg id="lectura-char" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 600" role="img" aria-label="Robot Lectura">
+<ellipse cx="120" cy="566" rx="102" ry="14" fill="#16141f"/>
+<g id="legs" fill="#1c1830" stroke="#9b45e0" stroke-width="3">
+<rect x="70" y="354" width="33" height="72" rx="16"/><rect x="136" y="354" width="33" height="72" rx="16"/>
+<rect x="65" y="431" width="42" height="117" rx="20"/><rect x="131" y="431" width="42" height="117" rx="20"/>
+<circle cx="86" cy="424" r="9"/><circle cx="152" cy="424" r="9"/>
+</g>
+<g id="arm-l" fill="#1c1830" stroke="#9b45e0" stroke-width="3">
+<rect x="20" y="222" width="28" height="43" rx="14"/><rect x="20" y="267" width="28" height="58" rx="14"/></g>
+<g id="arm-r" fill="#1c1830" stroke="#9b45e0" stroke-width="3">
+<rect x="194" y="222" width="28" height="43" rx="14"/><rect x="194" y="267" width="28" height="58" rx="14"/></g>
+<g id="body">
+<rect x="62" y="222" width="117" height="132" rx="30" fill="#1c1830" stroke="#9b45e0" stroke-width="3"/>
+<rect x="85" y="259" width="72" height="12" rx="6" fill="#8b3fc9"/>
+<line x1="120" y1="27" x2="120" y2="58" stroke="#9b45e0" stroke-width="3"/>
+<circle cx="120" cy="20" r="7" fill="#9b45e0"/>
+<circle cx="120" cy="136" r="66" fill="#1c1830" stroke="#9b45e0" stroke-width="3"/>
+<line x1="64" y1="122" x2="80" y2="128" stroke="#9b45e0" stroke-width="3"/>
+<line x1="176" y1="128" x2="192" y2="122" stroke="#9b45e0" stroke-width="3"/>
+<rect x="74" y="115" width="36" height="28" rx="12" fill="none" stroke="#9b45e0" stroke-width="3"/>
+<rect x="130" y="115" width="36" height="28" rx="12" fill="none" stroke="#9b45e0" stroke-width="3"/>
+<line x1="110" y1="129" x2="130" y2="129" stroke="#9b45e0" stroke-width="3"/>
+<path id="brow-l" d="M82 108 Q92 100 102 108" fill="none" stroke="#9b45e0" stroke-width="3" stroke-linecap="round"/>
+<path id="brow-r" d="M138 108 Q148 100 158 108" fill="none" stroke="#9b45e0" stroke-width="3" stroke-linecap="round"/>
+<circle id="eye-l" cx="92" cy="129" r="11" fill="#3ddc84"/>
+<circle id="eye-r" cx="148" cy="129" r="11" fill="#3ddc84"/>
+<circle cx="88" cy="125" r="3" fill="#d9ffe9"/><circle cx="144" cy="125" r="3" fill="#d9ffe9"/>
+<rect id="mouth" x="96" y="163" width="48" height="5" rx="2.5" fill="#38bdf8"/>
+</g>
+</svg>
+`,xe="robot_lectura",qe="Robot Lectura",$e="base",we="robot_lectura.svg",Ee="robot_lectura_scene.svg",ke="#9b45e0",Me="#1c1830",Te="#3ddc84",Ae="#38bdf8",Ce={epaule_g:[34,224],epaule_d:[208,224]},Le={vitesseIdle:1,amplitudeBras:1,style:"fluide"},Re={hauteur:1,vitesse:1},Oe={id:xe,nom:qe,role:$e,svg:we,svgScene:Ee,couleurContour:ke,couleurRemplissage:Me,couleurYeux:Te,couleurBouche:Ae,pivots:Ce,mouvements:Le,voixSuggeree:Re},B={robot_lectura:{nom:"Robot Lectura",svg:ye,fiche:Oe}},Ne="robot_lectura",y={vertical:{nom:"Vertical 9:16",largeur:1080,hauteur:1920,usage:"TikTok, Shorts, Reels"},carre:{nom:"Carré 1:1",largeur:1080,hauteur:1080,usage:"Publications carrées"},paysage:{nom:"Paysage 16:9",largeur:1920,hauteur:1080,usage:"YouTube"}},C={nuit:{nom:"Nuit violette",fond:["#0d0d12","#171327","#0d0d12"],sol:"#141020",accent:"#9b45e0"},clair:{nom:"Studio clair",fond:["#f7f5ff","#e9e4ff","#f7f5ff"],sol:"#ded7f5",accent:"#7b2fd0"},ardoise:{nom:"Ardoise",fond:["#12181a","#1b262a","#12181a"],sol:"#162024",accent:"#3ddc84"}},Pe=[2,3,4,5,6,8,10],D=280,U=40,F=12;let z=0;function Z(e="r"){return z+=1,`${e}${z}`}function ee(e="",t="neutre",n=4){return{id:Z("rep"),texte:e,expression:t,duree:n}}function te({decor:e="nuit",format:t="vertical"}={}){return{id:Z("sc"),decor:e,format:t,repliques:[ee()]}}function N({titre:e="Sans titre",personnage:t="robot_lectura"}={}){return{version:1,titre:e,personnage:t,scenes:[te()],modifie:new Date().toISOString()}}function L(e){return(e?.repliques||[]).reduce((t,n)=>t+(Number(n.duree)||0),0)}function R(e){return(e?.scenes||[]).reduce((t,n)=>t+L(n),0)}function H(e){const t=[];let n=0;for(const r of e?.repliques||[]){const o=Number(r.duree)||0;t.push({debut:n,fin:n+o,replique:r}),n+=o}return t}function je(e,t){return H(e).find(r=>t>=r.debut&&t<r.fin)||null}function V(e){const t=[];return!e||!Array.isArray(e.scenes)||e.scenes.length===0?[{gravite:"bloquant",scene:0,replique:null,message:"Le scénario ne contient aucune scène."}]:(e.scenes.length>F&&t.push({gravite:"bloquant",scene:0,replique:null,message:`Trop de scènes (${e.scenes.length} pour ${F} au maximum).`}),e.scenes.forEach((n,r)=>{const o=r+1,s=n?.repliques||[];s.length===0&&t.push({gravite:"bloquant",scene:o,replique:null,message:`Scène ${o} : aucune réplique.`}),s.length>U&&t.push({gravite:"bloquant",scene:o,replique:null,message:`Scène ${o} : ${s.length} répliques (${U} au maximum).`}),y[n?.format]||t.push({gravite:"avertissement",scene:o,replique:null,message:`Scène ${o} : format inconnu, le vertical sera utilisé.`}),C[n?.decor]||t.push({gravite:"avertissement",scene:o,replique:null,message:`Scène ${o} : décor inconnu, la nuit violette sera utilisée.`}),s.forEach((a,c)=>{const i=c+1,l=String(a?.texte??"").trim();l?l.length>D&&t.push({gravite:"bloquant",scene:o,replique:i,message:`Scène ${o}, réplique ${i} : ${l.length} caractères pour ${D} au maximum (le sous-titre déborderait).`}):t.push({gravite:"bloquant",scene:o,replique:i,message:`Scène ${o}, réplique ${i} : texte vide.`}),Number(a?.duree)>0?Number(a.duree)>15&&t.push({gravite:"avertissement",scene:o,replique:i,message:`Scène ${o}, réplique ${i} : ${a.duree} s, c'est long pour un sous-titre.`}):t.push({gravite:"bloquant",scene:o,replique:i,message:`Scène ${o}, réplique ${i} : durée nulle.`})})}),t)}const w=e=>JSON.parse(JSON.stringify(e)),E=e=>(e.modifie=new Date().toISOString(),e);function Ie(e){const t=w(e),n=t.scenes[t.scenes.length-1];return t.scenes.push(te({decor:n?.decor||"nuit",format:n?.format||"vertical"})),E(t)}function De(e,t){const n=w(e);return n.scenes.length<=1?n:(n.scenes=n.scenes.filter(r=>r.id!==t),E(n))}function _e(e,t){const n=w(e),r=n.scenes.find(o=>o.id===t);return r&&r.repliques.push(ee()),E(n)}function P(e,t,n,r){const o=w(e),a=o.scenes.find(c=>c.id===t)?.repliques.find(c=>c.id===n);return a&&Object.assign(a,r),E(o)}function G(e,t,n){const r=w(e),o=r.scenes.find(s=>s.id===t);return o&&Object.assign(o,n),E(r)}function He(e,t){const n=w(e);return n.titre=String(t||"").slice(0,120)||"Sans titre",E(n)}const ne="lectura-studio:scenario";function Ve(e,t=void 0){const n=t===void 0?globalThis.localStorage:t;if(!n)return!1;try{return n.setItem(ne,JSON.stringify(e)),!0}catch{return!1}}function Be(e=void 0){const t=e===void 0?globalThis.localStorage:e;try{const n=t?.getItem(ne);if(!n)return N();const r=JSON.parse(n);return!r||!Array.isArray(r.scenes)||r.scenes.length===0?N():r}catch{return N()}}const j={caracteresMax:D};function Ue(e,t,n,r=3){const o=String(t).split(/\s+/).filter(Boolean),s=[];let a="";for(const i of o){const l=a?a+" "+i:i;e.measureText(l).width<=n||!a?a=l:(s.push(a),a=i)}if(a&&s.push(a),s.length<=r)return s;const c=s.slice(0,r);return c[r-1]=s.slice(r-1).join(" "),c}function Fe(e,t){const{largeur:n,hauteur:r,scene:o,tMs:s}=t,a=C[o?.decor]||C.nuit,c=y[o?.format]||y.vertical,i=e.createLinearGradient(0,0,0,r);i.addColorStop(0,a.fond[0]),i.addColorStop(.55,a.fond[1]),i.addColorStop(1,a.fond[2]),e.fillStyle=i,e.fillRect(0,0,n,r);const l=e.createRadialGradient(n/2,r*.42,n*.05,n/2,r*.42,n*.48);if(l.addColorStop(0,I(a.accent,.28)),l.addColorStop(1,I(a.accent,0)),e.fillStyle=l,e.fillRect(0,0,n,r),e.fillStyle=a.sol,e.fillRect(0,r*.72,n,r*.28),e.strokeStyle=I(a.accent,.35),e.lineWidth=Math.max(1,n*.002),e.beginPath(),e.moveTo(0,r*.72),e.lineTo(n,r*.72),e.stroke(),t.personnage){const p=r*.52,v=t.personnage.naturalWidth/t.personnage.naturalHeight||240/600,$=p*v;e.drawImage(t.personnage,n/2-$/2,r*.18,$,p)}const g=s/1e3,b=je(o,g);t.sousTitres!==!1&&b?.replique?.texte&&ze(e,b.replique.texte,n,r,a),t.reperes&&(e.save(),e.setLineDash([n*.012,n*.012]),e.strokeStyle="rgba(255,255,255,0.35)",e.lineWidth=Math.max(1,n*.003),e.strokeRect(0,r*.88,n,r*.12),e.strokeRect(n*.86,r*.62,n*.14,r*.28),e.strokeRect(0,0,n,r*.1),e.restore()),(c.largeur!==n||c.hauteur!==r)&&(e.fillStyle="rgba(0,0,0,0.55)",e.fillRect(0,0,n,r*.06),e.fillStyle="#f4f1ff",e.font=`600 ${Math.round(n*.026)}px sans-serif`,e.textAlign="center",e.textBaseline="middle",e.fillText(`aperçu redimensionné — la sortie sera ${c.largeur} × ${c.hauteur}`,n/2,r*.03))}function ze(e,t,n,r,o){const s=n*.07,a=n-s*2,c=Math.round(n*.055);e.font=`600 ${c}px sans-serif`,e.textAlign="center",e.textBaseline="top";const i=Ue(e,t,a,3),l=Math.round(c*1.28),g=i.length*l,b=r*.82-g,p=Math.max(...i.map(v=>e.measureText(v).width))+s*.7;e.fillStyle="rgba(13,13,18,0.72)",J(e,n/2-p/2,b-c*.35,p,g+c*.5,c*.3),e.fill(),e.fillStyle=o.nom==="Studio clair"?"#1b1030":"#f4f1ff",o.nom==="Studio clair"&&(e.fillStyle="rgba(255,255,255,0.82)",J(e,n/2-p/2,b-c*.35,p,g+c*.5,c*.3),e.fill(),e.fillStyle="#1b1030"),i.forEach((v,$)=>e.fillText(v,n/2,b+$*l))}function J(e,t,n,r,o,s){const a=Math.min(s,r/2,o/2);e.beginPath(),e.moveTo(t+a,n),e.arcTo(t+r,n,t+r,n+o,a),e.arcTo(t+r,n+o,t,n+o,a),e.arcTo(t,n+o,t,n,a),e.arcTo(t,n,t+r,n,a),e.closePath()}function I(e,t){const n=/^#?([0-9a-f]{6})$/i.exec(e||"");if(!n)return`rgba(0,0,0,${t})`;const r=parseInt(n[1],16);return`rgba(${r>>16&255},${r>>8&255},${r&255},${t})`}const d=e=>document.querySelector(e),f=(e,t,n)=>{const r=document.createElement(e);return t&&(r.className=t),n!=null&&(r.textContent=n),r};let u=Be(),T=u.scenes[0].id,x=u.scenes[0].repliques[0].id,S=0,A=!1,re=!0,oe=!1,_=0,se=null,k=null,X=null;const Ge=B[u.personnage]||B[Ne],q=()=>u.scenes.find(e=>e.id===T)||u.scenes[0];function ie(){clearTimeout(X),X=setTimeout(()=>{const e=Ve(u),t=d("#temoin-sauvegarde");t&&(t.textContent=e?"enregistré":"non enregistré (stockage refusé)")},500)}function h(e,{garderReplique:t=!1}={}){u=e,u.scenes.some(r=>r.id===T)||(T=u.scenes[0].id);const n=q();(!t||!n.repliques.some(r=>r.id===x))&&(x=n.repliques[0]?.id??null),ie(),O(),m(performance.now())}function Je(){const e=d("#liste-scenario");e.innerHTML="",d("#titre-projet").textContent=u.titre,u.scenes.forEach((t,n)=>{const r=f("section","scene"),o=f("div","scene-entete"),s=f("span","scene-nom",`Scène ${n+1}`),a=f("span","scene-duree",`${L(t)} s`);o.append(s,a);const c=f("button","mini","+");if(c.type="button",c.title="Ajouter une réplique à cette scène",c.setAttribute("aria-label",`Ajouter une réplique à la scène ${n+1}`),c.onclick=()=>h(_e(u,t.id)),o.append(c),u.scenes.length>1){const i=f("button","mini danger","×");i.type="button",i.title="Supprimer cette scène",i.setAttribute("aria-label",`Supprimer la scène ${n+1}`),i.onclick=()=>{confirm(`Supprimer la scène ${n+1} et ses ${t.repliques.length} réplique(s) ?`)&&h(De(u,t.id))},o.append(i)}r.append(o),t.repliques.forEach((i,l)=>{const g=f("div","replique");i.id===x&&g.classList.add("active");const b=f("span","numero",String(ce(t.id,i.id))),p=f("button","texte-replique");p.type="button",p.textContent=i.texte?.trim()||"Écris ce que dit le personnage…",i.texte?.trim()||p.classList.add("vide"),p.onclick=()=>{T=t.id,x=i.id,S=H(t).find(ge=>ge.replique.id===i.id)?.debut??0,O(),m(performance.now()),d("#champ-texte")?.focus()};const v=f("div","replique-bas"),$=f("span","puce",`${i.duree} s`),pe=f("span","puce emotion",i.expression||"neutre");v.append($,pe),g.append(b,p,v),r.append(g)}),e.append(r)})}function ce(e,t){let n=0;for(const r of u.scenes)for(const o of r.repliques)if(n+=1,r.id===e&&o.id===t)return n;return n}function K(){const e=d("#apercu"),t=e.parentElement.getBoundingClientRect(),n=Y/W,r=Math.max(240,t.height-8),o=Math.max(140,t.width-8);let s=r,a=s*n;a>o&&(a=o,s=a/n),e.style.width=`${Math.round(a)}px`,e.style.height=`${Math.round(s)}px`}function m(e){const n=d("#apercu")?.getContext("2d");n&&(Fe(n,{largeur:Y,hauteur:W,scene:q(),tMs:S*1e3,personnage:se,sousTitres:re,reperes:oe}),de(),Ke())}function ae(e){if(!A)return;const t=(e-_)/1e3;_=e,S+=t;const n=L(q());S>=n&&(S=Math.max(0,n-.001),ue()),m(),A&&requestAnimationFrame(ae)}function Xe(){A=!0,d("#btn-lecture").textContent="❚❚",_=performance.now(),requestAnimationFrame(ae)}function ue(){A=!1;const e=d("#btn-lecture");e&&(e.textContent="▶")}d("#btn-lecture").onclick=()=>{A?(ue(),m(performance.now())):Xe()};function Ke(){const e=R(u),t=d("#heure");t&&(t.textContent=`${M(S)} / ${M(e)}`)}function M(e){const t=Math.max(0,Math.floor(e));return`${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`}const Q=["#7c3aed","#0d9488","#b45309","#be185d","#4338ca","#15803d"];function le(){const e=d("#pistes");e.innerHTML="";const t=Math.max(1,R(u));e.clientWidth,u.scenes.forEach((o,s)=>{const a=f("div","piste");H(o).forEach(c=>{const i=f("button","bloc");i.type="button",i.style.left=`${c.debut/t*100}%`,i.style.width=`${Math.max(.5,(c.fin-c.debut)/t*100)}%`,i.style.background=Q[s%Q.length],i.textContent=c.replique.texte?.trim()||`réplique ${ce(o.id,c.replique.id)}`,i.title=`${M(c.debut)} → ${M(c.fin)}`,c.replique.id===x&&i.classList.add("active"),i.onclick=()=>{T=o.id,x=c.replique.id,S=c.debut+.01,O(),m(performance.now())},a.append(i)}),e.append(a)});const n=d("#regle");n.innerHTML="";const r=t>60?10:t>20?5:2;for(let o=0;o<=t;o+=r){const s=f("span","graduation",M(o));s.style.left=`${o/t*100}%`,n.append(s)}de()}function de(){const e=Math.max(1,R(u)),t=q();let n=0;for(const s of u.scenes){if(s.id===t.id)break;n+=L(s)}const r=n+S,o=d("#curseur");o&&(o.style.left=`${r/e*100}%`)}const Qe=[["neutre","neutre"],["content","content"],["surpris","surpris"],["concentre","concentré"]];function Ye(){const e=q(),t=e.repliques.find(c=>c.id===x),n=d("#expressions");n.innerHTML="",Qe.forEach(([c,i])=>{const l=f("button","pastille");l.type="button",l.textContent=i,(t?.expression||"neutre")===c&&l.classList.add("active"),l.onclick=()=>{t&&h(P(u,e.id,t.id,{expression:c}),{garderReplique:!0})},n.append(l)});const r=d("#select-decor");r.innerHTML="",Object.entries(C).forEach(([c,i])=>{const l=f("option",null,i.nom);l.value=c,e.decor===c&&(l.selected=!0),r.append(l)}),r.onchange=()=>h(G(u,e.id,{decor:r.value}));const o=d("#select-format");o.innerHTML="",Object.entries(y).forEach(([c,i])=>{const l=f("option",null,`${i.nom} — ${i.usage}`);l.value=c,e.format===c&&(l.selected=!0),o.append(l)}),o.onchange=()=>h(G(u,e.id,{format:o.value}));const s=d("#champ-texte");s.value=t?.texte||"",s.maxLength=j.caracteresMax,s.oninput=()=>{if(!t)return;const c=P(u,e.id,t.id,{texte:s.value});h(c,{garderReplique:!0}),d("#compteur").textContent=`${s.value.length} / ${j.caracteresMax}`};const a=d("#select-duree");a.innerHTML="",Pe.forEach(c=>{const i=f("option",null,`${c} s`);i.value=String(c),Number(t?.duree)===c&&(i.selected=!0),a.append(i)}),a.onchange=()=>{t&&h(P(u,e.id,t.id,{duree:Number(a.value)}),{garderReplique:!0})},d("#compteur").textContent=`${(t?.texte||"").length} / ${j.caracteresMax}`}async function We(){try{k=await Se()}catch{k=null}fe()}function fe(){const e=d("#etat-systeme");if(!e)return;e.innerHTML="";const t=[],n=k?.h264;t.push({nom:"Vidéo H.264",ok:n===!0,texte:n===!0?`OK (${k.codecVideo||"avc"})`:n===!1?"non pris en charge":"vérification…"});const r=k?.aac;t.push({nom:"Son AAC",ok:r===!0,texte:r===!0?"OK":r===!1?"non pris en charge":"vérification…"}),t.push({nom:"Voix",etat:"inconnu",texte:"à réparer — non testée ici"});const s=V(u).filter(a=>a.gravite==="bloquant").length;t.push({nom:"Scénario",ok:s===0,texte:s===0?"prêt":`${s} point(s) à corriger`});for(const a of t){const c=f("div","etat-ligne"),i=f("span","point");i.classList.add(a.etat==="inconnu"?"inconnu":a.ok?"ok":"ko");const l=f("span","etat-nom",a.nom),g=f("span","etat-valeur",a.texte);c.append(i,l,g),e.append(c)}}function Ze(){const e=y[q().format]||y.vertical;d("#info-format").textContent=`${e.largeur} × ${e.hauteur} · 30 i/s`;const n=V(u).filter(s=>s.gravite==="bloquant"),r=d("#btn-exporter");r.disabled=n.length>0,r.title=n.length?`À corriger : ${n[0].message}`:"Exporter la vidéo";const o=d("#problemes");o.innerHTML="",n.length&&(o.textContent=n[0].message+(n.length>1?` (+${n.length-1} autre(s))`:""))}d("#btn-exporter").onclick=()=>{const e=V(u).filter(t=>t.gravite==="bloquant");if(e.length){alert(`Impossible d’exporter :
+
+`+e.map(t=>"• "+t.message).join(`
+`));return}alert(`L’export n’est pas encore branché dans cette version.
+
+Le dessin de l’aperçu est déjà celui de l’export : il reste à appeler le moteur vidéo qui a été mesuré en Phase 1.
+
+Durée du scénario : ${R(u)} s, en ${y[q().format].nom}.`)};d("#titre-projet").onclick=()=>{const e=prompt("Nom du projet :",u.titre);e!=null&&h(He(u,e))};d("#btn-nouvelle-scene").onclick=()=>h(Ie(u));d("#basculer-soustitres").onchange=e=>{re=e.target.checked,m(performance.now())};d("#basculer-reperes").onchange=e=>{oe=e.target.checked,m(performance.now())};function O(){Je(),Ye(),le(),Ze(),fe()}function et(){return new Promise(e=>{const t=new Image,n=new Blob([Ge.svg],{type:"image/svg+xml"}),r=URL.createObjectURL(n);t.onload=()=>{se=t,e(!0)},t.onerror=()=>e(!1),t.src=r})}async function tt(){await et(),K(),O(),m(performance.now()),We(),ie(),window.addEventListener("resize",()=>{K(),m(performance.now()),le()})}tt();
+
+</script>
+</head>
+<body>
+<div class="atelier">
+
+  <header class="entete">
+    <div class="logo"><span class="logo-marque">▶</span> Lectura Studio</div>
+    <button id="titre-projet" class="titre-projet" type="button" title="Cliquer pour renommer le projet"></button>
+    <div id="problemes"></div>
+    <div class="actions-entete">
+      <span class="pastille-info"><span class="point-vert"></span> Hors ligne</span>
+      <span class="pastille-info" id="info-format">1080 × 1920 · 30 i/s</span>
+      <button id="btn-exporter" class="bouton principal" type="button">⭱ Exporter la vidéo</button>
+    </div>
+  </header>
+
+  <aside class="scenario">
+    <div class="zone-titre">Scénario</div>
+    <div id="liste-scenario" class="liste-scenario"></div>
+    <div class="bas-scenario">
+      <button id="btn-nouvelle-scene" class="bouton" type="button" style="width:100%; justify-content:center">
+        + Nouvelle scène
+      </button>
+      <div id="temoin-sauvegarde" style="margin-top:6px; text-align:center">enregistré</div>
+    </div>
+  </aside>
+
+  <main class="apercu-zone">
+    <div class="zone-titre">Aperçu</div>
+    <div class="scene-apercu"><canvas id="apercu" width="1080" height="1920"></canvas></div>
+    <div class="lecture-barre">
+      <button id="btn-lecture" class="rond" type="button" aria-label="Lecture">▶</button>
+      <span id="heure" class="heure">00:00 / 00:00</span>
+      <label class="bascule"><input type="checkbox" id="basculer-soustitres" checked> Sous-titres</label>
+      <label class="bascule"><input type="checkbox" id="basculer-reperes"> Repères</label>
+    </div>
+  </main>
+
+  <aside class="reglages">
+    <section class="carte">
+      <div class="carte-titre">Personnage</div>
+      <div id="expressions" class="expressions"></div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Réplique</div>
+      <textarea id="champ-texte" class="champ-texte" maxlength="280"
+                placeholder="Écris ce que dit le personnage…"></textarea>
+      <div class="ligne-reglage">
+        <span class="compteur" id="compteur">0 / 280</span>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-duree">Durée</label>
+        <select id="select-duree"></select>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-decor">Décor</label>
+        <select id="select-decor"></select>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-format">Format</label>
+        <select id="select-format"></select>
+      </div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Voix</div>
+      <div class="ligne-reglage" style="margin-top:0">
+        <select id="select-voix" disabled>
+          <option>siwis — français (hors ligne)</option>
+        </select>
+      </div>
+      <button class="bouton" type="button" disabled style="width:100%; justify-content:center; margin-top:8px">
+        ♪ Écouter
+      </button>
+      <div style="font-size:10.5px; color:var(--sourdine); margin-top:7px">
+        Désactivé : le moteur de voix est bloqué par un fichier manquant.
+      </div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">État du système</div>
+      <div id="etat-systeme"></div>
+    </section>
+  </aside>
+
+  <footer class="temps">
+    <div class="zone-titre" style="padding-bottom:0">Ligne de temps</div>
+    <div id="regle" class="regle"></div>
+    <div class="pistes">
+      <div id="pistes"></div>
+    </div>
+    <div id="curseur"></div>
+    <div class="pied-temps">
+      <span>Une ligne = une scène. Un bloc = une réplique.</span>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

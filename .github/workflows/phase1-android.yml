@@ -1,0 +1,180 @@
+name: Phase 1 — Android
+
+# Compile l'APK (Tauri mobile), signé en débogage. Aucune clé personnelle.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths: ['prototype/**', '.github/workflows/phase1-android.yml']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: APK (débogage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Outils Android
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/cmdline-tools" || true
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # Quatre architectures : bras 64 et 32 bits, x86 32 et 64 bits.
+          # Un APK limité à arm64 est refusé avec « pas d'ABI compatible » sur un téléphone 32 bits.
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+
+      - name: Modèle de voix
+        working-directory: prototype
+        run: npm run modele > ../journal-modele-android.txt 2>&1 || true
+
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+
+      - name: Vérifier que la voix est bien dans le paquet
+        run: |
+          MODELE="prototype/dist/modele/siwis.onnx"
+          echo "=== contenu de prototype/dist/modele ==="
+          ls -la prototype/dist/modele 2>/dev/null || echo "(dossier prototype/dist/modele absent)"
+          echo "=== contenu de prototype/dist/assets/personnages ==="
+          ls -la prototype/dist/assets/personnages 2>/dev/null || echo "(dossier personnages absent)"
+          if [ ! -f "$MODELE" ]; then
+            echo "::error title=Voix absente::Le modèle n'est PAS dans le paquet : la voix ne fonctionnerait pas."
+            exit 1
+          fi
+          MO=$(du -m "$MODELE" | cut -f1)
+          echo "Modèle présent : ${MO} Mo"
+          if [ "$MO" -lt 20 ]; then
+            echo "::error title=Voix tronquee::Le modele ne pese que ${MO} Mo (attendu environ 63). Telechargement incomplet."
+            exit 1
+          fi
+          if [ ! -f "prototype/dist/assets/personnages/robot_lectura.json" ]; then
+            echo "::error title=Personnage absent::Le personnage n'est pas dans le paquet."
+            exit 1
+          fi
+          echo "::notice title=Paquet complet::Voix ${MO} Mo et personnage presents dans le paquet."
+
+      - name: Init Android
+        id: init
+        working-directory: prototype
+        continue-on-error: true
+        run: npx tauri android init --ci > ../journal-init-android.txt 2>&1
+
+      - name: Compiler l'APK
+        id: apk
+        working-directory: prototype
+        continue-on-error: true
+        run: npx tauri android build --apk --split-per-abi > ../journal-apk.txt 2>&1
+
+      - name: Signer les APK (clé de débogage éphémère, créée ici)
+        id: signature
+        if: always()
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          KS="$RUNNER_TEMP/debug.keystore"
+          # Clé de débogage jetable : elle n'existe que le temps de ce run, n'est jamais publiée,
+          # et ne protège rien. Sans elle, Android refuse d'installer l'APK (« non signé »).
+          keytool -genkeypair -noprompt -keystore "$KS" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+          mkdir -p apk-signes
+          declare -A NOM=( [arm]=armeabi-v7a [arm64]=arm64-v8a [x86]=x86 [x86_64]=x86_64 )
+          for apk in $(find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | sort); do
+            ABI=$(basename "$apk" | sed -E 's/^app-(.*)-release-unsigned\.apk$/\1/')
+            SORTIE="apk-signes/Lectura-Studio-Mesure-${NOM[$ABI]:-$ABI}.apk"
+            "$BT/zipalign" -p -f 4 "$apk" "$SORTIE"
+            "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+              --ks-key-alias androiddebugkey --min-sdk-version 24 "$SORTIE"
+            echo "signé : $SORTIE"
+          done
+          echo "=== APK signés ==="
+          ls -lh apk-signes/ || true
+          if [ -z "$(ls -A apk-signes 2>/dev/null)" ]; then
+            echo "::error::Aucun APK à signer (compilation en échec ?)"
+          fi
+
+      - name: Publier journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-android
+          path: |
+            journal-init-android.txt
+            journal-apk.txt
+            journal-modele-android.txt
+            journal-apk-caracteristiques.txt
+          if-no-files-found: warn
+
+      - name: Caractéristiques réelles des APK (architecture, minSdk, signature)
+        if: always()
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          {
+            echo "=== APK signés (ce sont eux qu'il faut installer) ==="
+            find apk-signes -name "*.apk" -printf "%s\t%p\n" 2>/dev/null | sort -rn
+            echo
+            for APK in $(find apk-signes -name "*.apk" 2>/dev/null | sort); do
+              echo "--- $APK ---"
+              echo "architecture(s) :"
+              unzip -l "$APK" | grep -o "lib/[^/]*/" | sort -u
+              echo "sdk minimal :"
+              "$BT/aapt2" dump badging "$APK" 2>/dev/null | grep -E "sdkVersion|targetSdkVersion|package:|native-code" || echo "(aapt2 indisponible)"
+              echo "signature :"
+              "$BT/apksigner" verify --print-certs "$APK" 2>&1 | head -4
+              echo
+            done
+          } > ../journal-apk-caracteristiques.txt 2>&1
+          cat ../journal-apk-caracteristiques.txt
+
+      - name: Publier l'APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-mesure-android
+          path: apk-signes/*.apk
+          if-no-files-found: warn
+
+      - name: Résumé des APK dans les annotations
+        if: always()
+        run: |
+          if [ -f journal-apk-caracteristiques.txt ]; then
+            EXTRAIT=$(cat journal-apk-caracteristiques.txt | tr '\n' '|' | tr -d '\r' | cut -c1-30000)
+            echo "::notice title=APK : architectures et signature::$EXTRAIT"
+          fi
+
+      - name: Résultat
+        if: steps.init.outcome == 'failure' || steps.apk.outcome == 'failure'
+        run: |
+          echo "::error::COMPILATION ANDROID EN ECHEC"
+          for f in journal-init-android.txt journal-apk.txt; do
+            if [ -f "$f" ]; then
+              EXTRAIT=$(tail -25 "$f" | tr '\n' '|' | tr -d '\r' | cut -c1-30000)
+              echo "::error title=$f (fin)::$EXTRAIT"
+            fi
+          done
+          exit 1

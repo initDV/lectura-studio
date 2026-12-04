@@ -1,0 +1,296 @@
+name: Phase 1 — Linux
+
+# Compile le prototype de mesure pour Linux (deb + AppImage) et publie les paquets.
+# Les journaux complets sont aussi publiés en artefact « journal-linux » (texte), pour être lus
+# même quand le téléchargement des journaux GitHub n'est pas accessible.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths: ['prototype/**', '.github/workflows/phase1-linux.yml']
+  workflow_dispatch:
+    inputs:
+      archiver:
+        description: 'Créer une version publique téléchargeable (release)'
+        type: boolean
+        default: false
+      run_android:
+        description: 'Numéro du run Android à joindre (optionnel)'
+        type: string
+        required: false
+      run_windows:
+        description: 'Numéro du run Windows à joindre (optionnel)'
+        type: string
+        required: false
+
+jobs:
+  linux:
+    name: Paquet Linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dépendances système (WebKitGTK)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf build-essential curl wget file libssl-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+
+      - name: Tests node
+        working-directory: prototype
+        run: |
+          node --test tests/*.test.js 2>&1 | tee journal-tests.txt
+
+      - name: Modèle de voix
+        working-directory: prototype
+        run: npm run modele 2>&1 | tee journal-modele.txt || true
+
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+
+      - name: Vérifier que la voix est bien dans le paquet
+        run: |
+          MODELE="prototype/dist/modele/siwis.onnx"
+          echo "=== contenu de prototype/dist/modele ==="
+          ls -la prototype/dist/modele 2>/dev/null || echo "(dossier prototype/dist/modele absent)"
+          echo "=== contenu de prototype/dist/assets/personnages ==="
+          ls -la prototype/dist/assets/personnages 2>/dev/null || echo "(dossier personnages absent)"
+          if [ ! -f "$MODELE" ]; then
+            echo "::error title=Voix absente::Le modèle n'est PAS dans le paquet : la voix ne fonctionnerait pas."
+            exit 1
+          fi
+          MO=$(du -m "$MODELE" | cut -f1)
+          echo "Modèle présent : ${MO} Mo"
+          if [ "$MO" -lt 20 ]; then
+            echo "::error title=Voix tronquee::Le modele ne pese que ${MO} Mo (attendu environ 63). Telechargement incomplet."
+            exit 1
+          fi
+          if [ ! -f "prototype/dist/assets/personnages/robot_lectura.json" ]; then
+            echo "::error title=Personnage absent::Le personnage n'est pas dans le paquet."
+            exit 1
+          fi
+          echo "::notice title=Paquet complet::Voix ${MO} Mo et personnage presents dans le paquet."
+
+      - name: Compiler l'atelier (fichier unique)
+        working-directory: prototype
+        run: |
+          npm run atelier 2>&1 | tee ../journal-atelier.txt
+          ls -lh dist-atelier/atelier.html
+
+      - name: Vérifier que l'atelier est complet
+        run: |
+          F="prototype/dist-atelier/atelier.html"
+          if [ ! -f "$F" ]; then
+            echo "::error title=Atelier absent::Le fichier $F n'a pas été produit."
+            exit 1
+          fi
+          TAILLE=$(du -k "$F" | cut -f1)
+          echo "atelier.html : ${TAILLE} ko"
+          if [ "$TAILLE" -lt 20 ]; then
+            echo "::error title=Atelier trop petit::${TAILLE} ko, le programme n'est probablement pas dedans."
+            exit 1
+          fi
+          # Un fichier unique ne doit appeler AUCUN fichier externe.
+          if grep -q 'script[^>]*src=' "$F"; then
+            echo "::error title=Atelier non autonome::le fichier appelle un script externe."
+            exit 1
+          fi
+          echo "::notice title=Atelier prêt::${TAILLE} ko, autonome, à ouvrir d'un double-clic."
+
+      - name: Compiler Tauri
+        id: tauri
+        working-directory: prototype
+        continue-on-error: true
+        run: |
+          npx tauri build --bundles deb,appimage > ../journal-tauri.txt 2>&1
+          echo "code=$?" >> $GITHUB_OUTPUT
+
+      - name: Vérifier les paquets
+        id: verif
+        run: |
+          ls -la prototype/src-tauri/target/release/bundle/ 2>/dev/null || true
+          find prototype/src-tauri/target/release/bundle -name "*.deb" -o -name "*.AppImage" 2>/dev/null | tee paquets.txt
+
+      - name: Publier le journal de compilation (texte)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-linux
+          path: |
+            journal-tauri.txt
+            prototype/journal-tests.txt
+            prototype/journal-modele.txt
+            paquets.txt
+          if-no-files-found: warn
+
+      - name: Publier les paquets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-mesure-linux
+          path: |
+            prototype/src-tauri/target/release/bundle/deb/*.deb
+            prototype/src-tauri/target/release/bundle/appimage/*.AppImage
+            prototype/dist-atelier/atelier.html
+          if-no-files-found: warn
+
+      - name: Résultat
+        if: steps.tauri.outcome == 'failure'
+        run: |
+          echo "::error::COMPILATION TAURI EN ECHEC"
+          if [ -f journal-tauri.txt ]; then
+            # Les 25 dernières lignes du journal, publiées dans une annotation lisible à distance.
+            EXTRAIT=$(tail -25 journal-tauri.txt | tr '\n' '|' | tr -d '\r' | cut -c1-60000)
+            echo "::error title=Journal Tauri (fin)::$EXTRAIT"
+          else
+            echo "::error::Aucun journal produit"
+          fi
+          exit 1
+
+  archiver:
+    name: Archiver en version publique
+    # Uniquement en lancement manuel avec la case cochée. Transforme les artefacts
+    # — qui expirent — en fichiers de version stables, téléchargeables sans compte GitHub.
+    if: github.event_name == 'workflow_dispatch' && inputs.archiver
+    needs: linux
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fichiers Linux produits par le job ci-dessus, dans ce même run.
+      - name: Récupérer les paquets Linux de ce run
+        uses: actions/download-artifact@v4
+        with:
+          name: lectura-studio-mesure-linux
+          path: depot/linux
+
+      # Fichiers Android / Windows : artefacts d'autres runs, désignés à la main.
+      - name: Récupérer Android et Windows (runs indiqués)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "${{ inputs.run_android }}" ]; then
+            gh run download "${{ inputs.run_android }}" -R "${{ github.repository }}" \
+              -n lectura-studio-mesure-android -D depot/android \
+              || echo "::warning::Artefact Android non récupéré (run ${{ inputs.run_android }})"
+          fi
+          if [ -n "${{ inputs.run_windows }}" ]; then
+            gh run download "${{ inputs.run_windows }}" -R "${{ github.repository }}" \
+              -n lectura-studio-mesure-windows -D depot/windows \
+              || echo "::warning::Artefact Windows non récupéré (run ${{ inputs.run_windows }})"
+          fi
+          echo "Contenu récupéré :"
+          find depot -type f | sort
+          # Les artefacts gardent leurs sous-dossiers (deb/, appimage/, apk/, ...) :
+          # on aplatit pour que les fichiers soient faciles à trouver.
+          find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) \
+            -exec cp -v {} depot/ \;
+          echo "Fichiers à publier :"
+          find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort
+
+      - name: Notes et empreintes
+        run: |
+          {
+            echo "# Fichiers de test — Phase 1"
+            echo
+            echo "Téléchargeables directement, sans compte GitHub."
+            echo
+            echo "| Fichier | Taille | SHA-256 |"
+            echo "|---|---|---|"
+            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
+              echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
+            done
+            echo
+            echo "## Android — quel APK prendre ?"
+            echo
+            echo "Plusieurs fichiers APK : chacun correspond à une architecture de processeur."
+            echo "Prendre **dans cet ordre** le premier qui existe :"
+            echo
+            echo "1. \`app-arm64-v8a-release.apk\` — téléphones récents (la quasi-totalité)"
+            echo "2. \`app-armeabi-v7a-release.apk\` — téléphones anciens / entrée de gamme 32 bits"
+            echo "3. \`app-x86_64-release.apk\` — tablette ou émulateur Intel"
+            echo
+            echo "Si l'installation est refusée avec « pas d'ABI compatible », prendre l'APK 32 bits"
+            echo "(\`armeabi-v7a\`) : c'est le signe d'un téléphone plus ancien."
+            echo
+            echo "Signé en débogage : Play Protect demandera « Installer quand même »."
+            echo
+            echo "## Linux — deux façons"
+            echo
+            echo "Sans rien installer (recommandé, pas de mot de passe) :"
+            echo '```bash'
+            echo 'chmod +x lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo './lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo '```'
+            echo "Ou installation classique :"
+            echo '```bash'
+            echo 'sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb'
+            echo '```'
+          } > NOTES.md
+          cat NOTES.md
+
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="phase1-mesure"
+          # Retirer les APK non signés que l'artefact Android contient encore :
+          # ils font doublon et Android refuse de les installer.
+          find depot -maxdepth 1 -type f -name "*-unsigned.apk" -delete || true
+          # Tableau : les noms contiennent des espaces (« Lectura Studio »).
+          FICHIERS=()
+          while IFS= read -r f; do FICHIERS+=("$f"); done < <(
+            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort
+          )
+          echo "Fichiers à joindre :"
+          printf '%s\n' "${FICHIERS[@]}"
+          if [ ${#FICHIERS[@]} -eq 0 ]; then
+            echo "::error title=Archivage::Aucun fichier trouvé dans depot/ : rien à publier."
+            exit 1
+          fi
+
+          # Essai 1 : créer la version (sans fichier), pour isoler un problème de droit.
+          echo "--- Essai 1 : création de la version ---"
+          if gh release view "$TAG" -R "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "La version $TAG existe déjà."
+          else
+            if ! SORTIE=$(gh release create "$TAG" -R "${{ github.repository }}" \
+                 --title "Phase 1 — fichiers de mesure (version de test)" \
+                 --notes-file NOTES.md 2>&1); then
+              MESSAGE=$(echo "$SORTIE" | tr '\n' '|' | cut -c1-4000)
+              echo "::error title=Droit de publier refuse::$MESSAGE"
+              exit 1
+            fi
+          fi
+          echo "Version $TAG disponible."
+
+          # Essai 2 : joindre les fichiers. Sortie complète dans une annotation si échec.
+          echo "--- Essai 2 : envoi des fichiers ---"
+          if ! SORTIE=$(gh release upload "$TAG" "${FICHIERS[@]}" -R "${{ github.repository }}" --clobber 2>&1); then
+            MESSAGE=$(echo "$SORTIE" | tr '\n' '|' | cut -c1-4000)
+            echo "::error title=Envoi des fichiers refuse::$MESSAGE"
+            exit 1
+          fi
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file NOTES.md || true
+
+          echo "--- Contenu final de la version ---"
+          gh release view "$TAG" -R "${{ github.repository }}" --json url,assets \
+            --jq '"Version : " + .url, (.assets[] | "  " + .name + " — " + ((.size/1048576*10|floor)/10|tostring) + " Mo")'
