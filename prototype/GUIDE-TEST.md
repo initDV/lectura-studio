@@ -21,32 +21,63 @@ L'archive contient un `.zip` : l'extraire avant de chercher le `.deb` ou l'`.apk
 
 ## A. Sur ton ProBook Ubuntu (Linux)
 
+### A0. Voir ce qui est réellement dans le dossier (sans risque, sans `sudo`)
+
+```bash
+ls -lh ~/Téléchargements
+```
+
+- un fichier `lectura-studio-mesure-linux.zip` d'environ **204 Mo** → passe en A2
+- un dossier `lectura-studio-mesure-linux/` (GitHub l'a peut-être déjà dézippé) → passe en A2, sans `unzip`
+- rien de tout cela → va en A1, le téléchargement n'a pas abouti
+
 ### A1. Télécharger le paquet
 
-1. Ouvrir dans un navigateur : **https://github.com/initDV/lectura-studio/actions**
-2. Cliquer sur la ligne **« Phase 1 — Linux »** la plus récente, avec le rond vert.
-3. Descendre jusqu'à la section **Artifacts** (en bas de page).
-4. Télécharger **`lectura-studio-mesure-linux`** (**204 Mo** : l'archive contient le modèle de voix de 63 Mo ; c'est normal).
-5. Le fichier arrive dans `~/Téléchargements` sous forme de `.zip`. L'extraire :
+1. Ouvrir directement : **https://github.com/initDV/lectura-studio/actions/runs/47353771944**
+2. Descendre jusqu'à la section **Artifacts** (en bas de page).
+3. Cliquer sur **`lectura-studio-mesure-linux`** (**204 Mo** : le modèle de voix de 63 Mo est dedans, c'est normal).
+4. Vérifier qu'il est bien enregistré :
+   ```bash
+   ls -lh ~/Téléchargements/*.zip
+   ```
+   Si rien n'apparaît : `find ~ -name "*.zip" -size +100M 2>/dev/null` (il est ailleurs).
 
-**Fichier `.deb` (recommandé, installation propre)**
+### A2. Extraire, puis **trouver** le paquet
+
+L'archive ne place pas les fichiers à sa racine : elle conserve le chemin de compilation,
+donc le `.deb` se trouve dans un sous-dossier **`deb/`**. C'est ce qui a fait échouer la commande
+précédente.
+
 ```bash
 cd ~/Téléchargements
-unzip lectura-studio-mesure-linux.zip -d lectura-mesure
-cd lectura-mesure
-ls *.deb
-sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb
+# Si vous avez le .zip :
+unzip -o lectura-studio-mesure-linux.zip -d lectura-mesure
+# Si GitHub a déjà créé un dossier, adaptez simplement le chemin ci-dessous.
+find ~/Téléchargements -maxdepth 4 \( -name "*.deb" -o -name "*.AppImage" \) 2>/dev/null
 ```
-Si le nom du `.deb` diffère, remplace-le par celui affiché par `ls`.
 
-**Ou fichier `.AppImage` (aucune installation)**
+La dernière commande affiche le **chemin exact**. Exemple de ce qu'elle renvoie :
+
+```
+/home/rak/Téléchargements/lectura-mesure/deb/lectura-studio-mesure_0.1.0_amd64.deb
+/home/rak/Téléchargements/lectura-mesure/appimage/lectura-studio-mesure_0.1.0_amd64.AppImage
+```
+
+**Installer le `.deb`** (remplace le chemin par celui affiché) :
 ```bash
-cd ~/Téléchargements/lectura-mesure
-chmod +x *.AppImage
-./*.AppImage
+sudo apt install "/home/rak/Téléchargements/lectura-mesure/deb/lectura-studio-mesure_0.1.0_amd64.deb"
 ```
 
-### A2. Lancer l'application
+**Ou lancer l'`.AppImage`, sans installation et sans `sudo`** :
+```bash
+chmod +x "/home/rak/Téléchargements/lectura-mesure/appimage/lectura-studio-mesure_0.1.0_amd64.AppImage"
+"/home/rak/Téléchargements/lectura-mesure/appimage/lectura-studio-mesure_0.1.0_amd64.AppImage"
+```
+
+> Le `.AppImage` est souvent plus simple : pas de mot de passe, rien à installer, rien à désinstaller.
+> Si le `.deb` pose problème, essaie l'`.AppImage` en premier.
+
+### A3. Lancer l'application
 
 - Par le menu : chercher **« Lectura Studio Mesure »**.
 - Ou en ligne de commande : `lectura-studio-mesure`
@@ -57,7 +88,7 @@ La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 �
 > (`lectura-studio-mesure 2>&1 | head -40`) et envoie-moi les 40 lignes. C'est un défaut à corriger,
 > pas une erreur de ta part.
 
-### A3. Les trois clics
+### A4. Les trois clics
 
 1. Cliquer sur **« Lancer le diagnostic »**.
    → Un fichier `rapport-diagnostic.txt` se télécharge dans `~/Téléchargements`. **Garde-le.**
@@ -67,7 +98,7 @@ La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 �
    → Compter : 30 à 90 secondes.
 3. Ouvrir **`mesure-15s.mp4`** (double-clic) et le regarder jusqu'au bout.
 
-### A4. Ce que tu vérifies et me dis
+### A5. Ce que tu vérifies et me dis
 
 | Question | Réponse attendue |
 |---|---|
@@ -77,7 +108,7 @@ La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 �
 | La scène te paraît-elle fluide (pas de saccade) ? | note sur 5 |
 | Le sous-titre est-il lisible ? | oui / non |
 
-### A5. Ce que tu m'envoies
+### A6. Ce que tu m'envoies
 
 - `rapport-mesure.txt` et `rapport-mesure.json` (les deux, tels quels)
 - `rapport-diagnostic.txt`
@@ -85,12 +116,36 @@ La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 �
 
 **Où les trouver** : `~/Téléchargements`. Tu peux me les coller dans la conversation, ou les déposer dans le dépôt si tu préfères.
 
-### A6. Si l'application ne démarre pas
+### A7. Si l'application ne démarre pas
 
 ```bash
 lectura-studio-mesure 2>&1 | head -40
 ```
 Copie-moi les 40 lignes. C'est le message d'erreur exact qui permet de corriger.
+
+### A8. Un script pour te dire où tu en es
+
+Depuis la racine du dépôt cloné (si tu l'as) :
+
+```bash
+node prototype/tools/verifier-artefacts.mjs ~/Téléchargements
+```
+
+Il liste ce qu'il trouve, donne la commande exacte à copier, et signale les archives non extraites.
+Si tu n'as pas le dépôt, saute cette étape : les commandes de A2 suffisent.
+
+---
+
+## Dépannage Linux — les trois erreurs que tu as vues
+
+| Message | Cause | Solution |
+|---|---|---|
+| `unzip: cannot find or open lectura-studio-mesure-linux.zip` | Le fichier n'est pas dans `~/Téléchargements` (téléchargement non abouti, ou autre nom, ou autre dossier) | `ls -lh ~/Téléchargements` puis `find ~ -name "*.zip" -size +100M 2>/dev/null` |
+| `sudo: Authentication failed` | Le mot de passe tapé n'est pas celui du compte (ou pas de droits `sudo`) | Utiliser l'**AppImage** (A2, seconde option) : aucun mot de passe n'est demandé |
+| `Le fichier ./lectura-studio-mesure_0.1.0_amd64.deb ... n'est pas pris en charge` | Le fichier n'existe pas à cet endroit : il est dans `deb/` après extraction | Utiliser le **chemin exact** donné par `find` (A2) |
+
+**Astuce** : dans un terminal, `Tab` complète automatiquement les noms de fichiers.
+Tape `sudo apt install "./lectura-mesure/deb/lect` puis `Tab` : le nom se complète tout seul, ce qui évite les fautes.
 
 ---
 
