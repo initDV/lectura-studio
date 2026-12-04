@@ -1,0 +1,86 @@
+name: Archiver la version de test
+
+# Transforme un artefact (qui expire) en fichier de version publique et stable.
+# Un seul lancement manuel ; le fichier reste disponible, sans compte GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Numéro du run Android (ex. 47360170123)"
+        required: false
+        default: "47360170123"
+      run_id_linux:
+        description: "Numéro du run Linux (obligatoire)"
+        required: true
+      run_id_windows:
+        description: "Numéro du run Windows"
+        required: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Télécharger les trois artefacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p depot
+          gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n lectura-studio-mesure-android -D depot/android || true
+          gh run download "${{ inputs.run_id_linux }}" -R "${{ github.repository }}" -n lectura-studio-mesure-linux -D depot/linux || true
+          if [ -n "${{ inputs.run_id_windows }}" ]; then
+            gh run download "${{ inputs.run_id_windows }}" -R "${{ github.repository }}" -n lectura-studio-mesure-windows -D depot/windows || true
+          fi
+
+      - name: Repérer les fichiers, calculer les empreintes
+        run: |
+          {
+            echo "# Fichiers de test — Phase 1"
+            echo
+            echo "Téléchargeables directement (aucun compte requis)."
+            echo
+            echo "| Fichier | Taille | Empreinte SHA-256 |"
+            echo "|---|---|---|"
+            find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
+              nom=$(basename "$f")
+              taille=$(du -h "$f" | cut -f1)
+              sha=$(sha256sum "$f" | cut -d' ' -f1)
+              echo "| \`$nom\` | $taille | \`$sha\` |"
+            done
+            echo
+            echo "## Installation Android"
+            echo
+            echo "- Prendre le fichier \`app-universal-release.apk\` s'il existe (toutes architectures),"
+            echo "  sinon l'APK dont le nom contient l'architecture de votre téléphone."
+            echo "- Il est signé en débogage : Play Protect peut demander « Installer quand même »."
+            echo
+            echo "## Installation Linux"
+            echo
+            echo '```bash'
+            echo 'sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb'
+            echo '```'
+            echo
+            echo "ou, sans installation :"
+            echo
+            echo '```bash'
+            echo 'chmod +x lectura-studio-mesure_0.1.0_amd64.AppImage && ./lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo '```'
+          } > NOTES.md
+          cat NOTES.md
+
+      - name: Créer la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="phase1-mesure"
+          gh release delete "$TAG" --yes -R "${{ github.repository }}" 2>/dev/null || true
+          git tag -f "$TAG" >/dev/null 2>&1 || true
+          git push -f origin "refs/tags/$TAG" 2>/dev/null || true
+          find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) -print0 \
+            | xargs -0 gh release create "$TAG" -R "${{ github.repository }}" \
+                --title "Phase 1 — fichiers de mesure (version de test)" \
+                --notes-file NOTES.md
+          gh release view "$TAG" -R "${{ github.repository }}" --json url,assets --jq '"Version : " + .url, (.assets[] | "  " + .name + " — " + ((.size/1048576*10|floor)/10|tostring) + " Mo")'
