@@ -56,9 +56,20 @@ try {
   }));
 
   // 1 — diagnostic
-  await page.click('#btn-diag');
-  await page.waitForTimeout(4000);
-  rapport.etapes.diagnostic = await page.$eval('#journal', (e) => e.innerText.split('\n').filter(Boolean).slice(0, 8));
+  const capacitesPage = await page.evaluate(async () => {
+    const out = { video: typeof VideoEncoder !== 'undefined', audio: typeof AudioEncoder !== 'undefined' };
+    if (out.video) {
+      out.h264 = (await VideoEncoder.isConfigSupported({ codec: 'avc1.42E01F', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })).supported;
+    }
+    if (out.audio) out.aac = (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 1, bitrate: 128000 })).supported;
+    return out;
+  });
+  rapport.etapes.capacites = capacitesPage;
+  if (!capacitesPage.video) {
+    rapport.etape = 'arrete';
+    rapport.raison = 'WebCodecs absent dans ce mode de lancement : aucune mesure possible.';
+    throw new Error(rapport.raison);
+  }
 
   // 2 — mesure complète
   const t0 = Date.now();
