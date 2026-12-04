@@ -30,7 +30,7 @@ export function detecterPlateforme() {
 }
 
 /** Compare les valeurs mesurées aux seuils approuvés (PHASE-1-CRITERES.md). */
-export function evaluerCriteres({ capacites, exportRapport, verif, fluidite, voixMs, ouverture }) {
+export function evaluerCriteres({ capacites, exportRapport, verif, fluidite, voixMs, ouverture, repliTaille = null }) {
   const c = {};
   const seuils = {
     exportMaxMs: 45000,        // C6 — Linux : 45 s (modifié le 4 décembre)
@@ -43,8 +43,16 @@ export function evaluerCriteres({ capacites, exportRapport, verif, fluidite, voi
     voixMaxMsAndroid: 6000,
   };
   const android = ouverture?.android;
-  c.capacites = { ok: !!(capacites?.h264 && capacites?.aac), detail: `${capacites?.h264 ? 'H.264' : 'PAS de H.264'} / ${capacites?.aac ? 'AAC' : 'PAS d’AAC'}` };
+  c.capacites = { ok: !!(capacites?.h264 && capacites?.aac), codecVideo: capacites?.codecVideo || null,
+    voixOk: capacites?.voixTestee !== false, voixErreur: capacites?.voixErreur || null,
+    essais: capacites?.detail?.videoEssais || null,
+    detail: `${capacites?.h264 ? 'H.264' : 'PAS de H.264'} / ${capacites?.aac ? 'AAC' : 'PAS d’AAC'}` };
 
+  // Si la taille a dû être réduite, C2 ne peut pas être « vert » au sens du critère
+  // 1080 x 1920 : on le dit explicitement plutôt que de le laisser passer.
+  if (repliTaille) {
+    c.repli = { largeur: repliTaille.largeur, hauteur: repliTaille.hauteur, codec: repliTaille.codec };
+  }
   if (verif) {
     c.C1_format = { ok: verif.ok, problemes: verif.problemes, detail: verif.details };
     c.C2_duree = { ok: !verif.problemes.some((p) => /Durée|images/.test(p)), images: verif.details.images, dureeS: verif.details.dureeS };

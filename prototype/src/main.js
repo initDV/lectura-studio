@@ -54,9 +54,24 @@ function dessinerEtat(ctx, tMs, dureeMs, paroleDebut, paroleFin, texte, motMixte
 async function diagnostic() {
   progresser(0.05, 'diagnostic…');
   const c = await capacites();
-  journal(`Encodeur vidéo : ${c.h264 ? 'H.264 disponible' : 'H.264 INDISPONIBLE'}`, c.h264 ? 'ok' : 'ko');
+  journal(`Encodeur vidéo 1080 x 1920 : ${c.h264 ? 'H.264 disponible (' + c.codecVideo + ')' : 'H.264 INDISPONIBLE en 1080 x 1920'}`, c.h264 ? 'ok' : 'ko');
   journal(`Encodeur audio : ${c.aac ? 'AAC disponible' : 'AAC INDISPONIBLE'}`, c.aac ? 'ok' : 'ko');
   journal(`WebCodecs : ${c.videoEncoder && c.audioEncoder ? 'présent' : 'ABSENT'}`, c.videoEncoder && c.audioEncoder ? 'ok' : 'ko');
+  if (c.detail.videoEssais) journal('Essais de codecs : ' + Object.entries(c.detail.videoEssais).map(([codec, ok]) => `${codec} ${ok === true ? 'OK' : 'non'}`).join(' · '));
+  if (!c.h264) journal('Un repli en 720 x 1280 sera tenté à l’export (même cadrage 9:16).', 'info');
+
+  // La voix est le cœur du produit : on vérifie ici qu'elle se charge vraiment,
+  // avec un mot court, plutôt que de le découvrir au milieu de la mesure.
+  progresser(0.5, 'chargement du modèle de voix (63 Mo)…');
+  try {
+    const t = await parler('Bonjour.', { onEtat: (s) => progresser(0.5, s) });
+    journal(`Voix chargée et testée : ${t.samples.length} échantillons en ${Math.round(t.ms)} ms`, 'ok');
+    c.voixTestee = true;
+  } catch (e) {
+    journal('Voix INUTILISABLE : ' + (e.message || e), 'ko');
+    c.voixTestee = false;
+    c.voixErreur = String(e.message || e);
+  }
   const r = nouvelEtat();
   r.criteres = evaluerCriteres({ capacites: c, ouverture: r.plateforme });
   r.mesures.diagnostic = c;
@@ -76,15 +91,23 @@ async function mesurer() {
 
     // --- Voix hors ligne
     progresser(0.05, 'synthèse de la voix…');
+    // Sans voix, il n'y a pas de produit : on s'arrête ici plutôt que d'exporter
+    // une vidéo muette qui ferait croire à une réussite.
     let voix = null;
     try {
       voix = await parler(TEXTE, { onEtat: (s) => progresser(0.05, s) });
-      r.mesures.voixMs = voix.ms;
-      r.mesures.voixFrequence = voix.sampleRate;
-      r.mesures.voixSecondes = +(voix.samples.length / voix.sampleRate).toFixed(2);
-      journal(`Voix synthétisée en ${voix.ms} ms (${r.mesures.voixSecondes} s de son)`, 'ok');
-      telecharger('voix.wav', versWav(voix.samples, voix.sampleRate));
-    } catch (e) { erreurs.push('Voix : ' + e.message); journal('Voix impossible : ' + e.message, 'ko'); }
+    } catch (e) {
+      journal('Voix impossible : ' + (e.message || e), 'ko');
+      journal('Mesure interrompue : le critère C9 (voix) ne peut pas être mesuré.', 'ko');
+      progresser(1, 'voix indisponible');
+      $('#btn-mesure').disabled = false;
+      return;
+    }
+    r.mesures.voixMs = voix.ms;
+    r.mesures.voixFrequence = voix.sampleRate;
+    r.mesures.voixSecondes = +(voix.samples.length / voix.sampleRate).toFixed(2);
+    journal(`Voix synthétisée en ${voix.ms} ms (${r.mesures.voixSecondes} s de son)`, 'ok');
+    telecharger('voix.wav', versWav(voix.samples, voix.sampleRate));
     etat.voix = voix;
 
     // --- Aperçu mesuré pendant 10 s (C8)
@@ -113,11 +136,11 @@ async function mesurer() {
     const canvas = document.createElement('canvas');
     canvas.width = LARGEUR; canvas.height = HAUTEUR;
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
-    const audio = voix ? etirerA(voix.samples, voix.sampleRate, dureeVideo) : new Float32Array(24000);
-    const sr = voix ? voix.sampleRate : 48000;
+    const audio = etirerA(voix.samples, voix.sampleRate, dureeVideo);
+    const sr = voix.sampleRate;
     // Le texte se révèle au rythme de la parole réellement disponible
-    const paroleMs = voix ? Math.min(dureeVideo, (voix.samples.length / voix.sampleRate) * 1000) : dureeVideo;
-    let exportRapport = null, blob = null;
+    const paroleMs = Math.min(dureeVideo, (voix.samples.length / voix.sampleRate) * 1000);
+    let exportRapport = null, blob = null, repli = null;
     try {
       const out = await exporter({
         canvas, dessiner: (tMs) => {
@@ -126,9 +149,14 @@ async function mesurer() {
         },
         samples: audio, sampleRate: sr, dureeMs: dureeVideo, fps: 30,
         onProgress: (p, m) => progresser(0.45 + p * 0.45, 'export : ' + m),
+        surRepli: (r) => {
+          repli = r;
+          journal(`Repli de taille : vidéo exportée en ${r.largeur} x ${r.hauteur} au lieu de 1080 x 1920.`, 'ko');
+        },
       });
       blob = out.blob; exportRapport = out.rapport;
       r.mesures.export = exportRapport;
+      r.mesures.repliTaille = repli;
       journal(`Vidéo exportée : ${(blob.size / 1048576).toFixed(2)} Mo en ${(exportRapport.tempsEncodageMs / 1000).toFixed(2)} s`, 'ok');
       telecharger('mesure-15s.mp4', blob, 'video/mp4');
     } catch (e) { erreurs.push('Export : ' + e.message); journal('Export impossible : ' + e.message, 'ko'); }
@@ -146,7 +174,7 @@ async function mesurer() {
     r.erreurs = erreurs;
     r.criteres = evaluerCriteres({
       capacites: await capacites(), exportRapport, verif, fluidite,
-      voixMs: voix?.ms, ouverture: r.plateforme,
+      voixMs: voix?.ms, ouverture: r.plateforme, repliTaille: repli,
     });
     r.mesures.total = { octets: blob?.size ?? 0, tempsTotalMs: Math.round(performance.now() - t0) };
     etat.resultat = r;
@@ -181,10 +209,15 @@ async function exporterSeul() {
     const canvas = document.createElement('canvas');
     canvas.width = LARGEUR; canvas.height = HAUTEUR;
     const ctx = canvas.getContext('2d', { alpha: false });
-    const audio = etat.voix ? etirerA(etat.voix.samples, etat.voix.sampleRate, 15000) : new Float32Array(24000);
+    if (!etat.voix) {
+      journal('Export seul impossible : la voix n’est pas encore en mémoire. Lance d’abord la mesure complète.', 'ko');
+      progresser(0, 'voix absente');
+      return;
+    }
+    const audio = etirerA(etat.voix.samples, etat.voix.sampleRate, 15000);
     const out = await exporter({
       canvas, dessiner: (tMs) => dessinerEtat(ctx, tMs, 15000, 0, 15000, TEXTE, tMs / 15000),
-      samples: audio, sampleRate: etat.voix?.sampleRate || 48000, dureeMs: 15000,
+      samples: audio, sampleRate: etat.voix.sampleRate, dureeMs: 15000,
       onProgress: (p, m) => progresser(0.05 + p * 0.9, 'export : ' + m),
     });
     journal(`Export seul : ${(out.blob.size / 1048576).toFixed(2)} Mo en ${(out.rapport.tempsEncodageMs / 1000).toFixed(2)} s`, 'ok');
