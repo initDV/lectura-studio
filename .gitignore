@@ -1,3 +1,6 @@
 node_modules/
 dist/
 target/
+
+# Archives produites localement (binaires, publiées hors du dépôt)
+exports/
