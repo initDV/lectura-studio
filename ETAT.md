@@ -7,9 +7,9 @@
 
 **Dernière mise à jour** : 4 décembre 2026
 **Phase en cours** : **Phase 2 — Interface** (ouverte par ta décision du 4 décembre 2026), la Phase 1 reste **suspendue sans verdict**.
-**Statut** : Phase 1 non conclue — la voix est bloquée par un fichier du moteur absent du paquet.
-**Décision écrite de toi, le 4 décembre 2026 à 18 h** : « On va construire l'interface d'abord. » Choix **B** : la Phase 2 s'ouvre, la décision GO/NO-GO est **reportée**, pas annulée.
-**Ce que cette décision change** : on construit l'interface sur un socle **prouvé sur ton téléphone** (H.264 accepté en 1080×1920, AAC présent, personnage chargé). Le point non prouvé — la **voix** — reste à corriger ; l'interface est dessinée pour pouvoir s'en passer proprement le temps de la réparation.
+**Statut** : **Phase 0 validée** ; prototype compilé sur les trois systèmes ; **fichiers publiés dans une version stable** ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
+**Décision écrite de toi, le 4 décembre 2026** : « On va construire l'interface d'abord. » Choix **B** : la Phase 2 s'ouvre, la décision GO/NO-GO est **reportée**, pas annulée.
+**Ce que cette décision change** : on construit l'interface sur un socle **prouvé sur ton téléphone** (H.264 accepté en 1080×1920, AAC présent, personnage chargé). Le point non prouvé — la **voix** — reste à corriger.
 
 ---
 
@@ -180,7 +180,6 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | D5 | Tes éléments (SVG, maquettes, liste des fonctions) arrivent **au début de la Phase 2** | 2026-12-04 | décidée |
 | D6 | Voix hors ligne : Piper + onnxruntime-web (MIT), plutôt que sherpa-onnx ou espeak-ng | 2026-12-04 | décidée (contrainte de licence permissive respectée) |
 | D7 | `mp4-muxer` (MIT) reste pour la Phase 1 ; arbitrage avec Mediabunny (MPL-2.0) **avant la Phase 2** | 2026-12-04 | **ouverte** |
-| D8 | **Phase 2 ouverte avant le verdict Phase 1** : l'interface passe d'abord, la décision GO/NO-GO est reportée | 2026-12-04 | décidée par toi (choix B) |
 
 ## 4. Ce qui est fait, partiel, ou absent
 

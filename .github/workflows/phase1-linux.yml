@@ -105,12 +105,11 @@ jobs:
             echo "::error title=Atelier trop petit::${TAILLE} ko, le programme n'est probablement pas dedans."
             exit 1
           fi
-          # Un fichier unique ne doit appeler AUCUN fichier externe.
           if grep -q 'script[^>]*src=' "$F"; then
             echo "::error title=Atelier non autonome::le fichier appelle un script externe."
             exit 1
           fi
-          echo "::notice title=Atelier prêt::${TAILLE} ko, autonome, à ouvrir d'un double-clic."
+          echo "::notice title=Atelier pret::${TAILLE} ko, autonome, a ouvrir d'un double-clic."
 
       - name: Compiler Tauri
         id: tauri
