@@ -7,7 +7,7 @@
 
 **Dernière mise à jour** : 4 décembre 2026
 **Phase en cours** : **Phase 1 — Prototype technique**, démarrée le 4 décembre 2026
-**Statut** : **Phase 0 validée** ; prototype compilé sur les trois systèmes ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
+**Statut** : **Phase 0 validée** ; prototype compilé sur les trois systèmes ; **fichiers publiés dans une version stable** ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
 **Consigne notée** : ne pas passer à la Phase 2 avant la décision GO / NO-GO prise ensemble.
 
 ---
@@ -160,6 +160,8 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | 2026-12-04 | Compilation Android | 2 échecs (SDK, `--lib`) puis **succès** |
 | 2026-12-04 | Compilation Windows | 1 échec puis **succès** (non testé) |
 | 2026-12-04 | Mesure auto en navigateur sans écran | **WebCodecs absent** (`VideoEncoder` = undefined) → relancée sous Xvfb |
+| 2026-12-04 | Archivage des fichiers en version publique | **3 essais** (job non indexé, droit de créer, espaces dans les noms) puis **succès** : `phase1-mesure` |
+| 2026-12-04 | APK constatés **non signés** (`unsigned`) | **défaut bloquant corrigé** : signature par clé de test jetable créée pendant la compilation |
 | 2026-12-04 | Mesures sur les machines de l'utilisateur | **en attente** |
 
 ## 3. Décisions prises
@@ -202,7 +204,8 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 - **Licence**: aucune pour l'instant (D4).
 - **Licences tierces à surveiller** : sherpa-onnx = Apache-2.0 (choix privilégié pour les voix), Kokoro = Apache-2.0, Piper maintenu = **GPL-3.0** (et chaque voix Piper a sa licence propre), ffmpeg = GPL/LGPL selon compilation, Qt = LGPL.
 - **Secrets** : aucune clé de signature, aucun fichier personnel, aucun secret n'a été ni ne sera copié dans le dépôt. Les APK de la Phase 1 sont **signés en débogage** ; la vraie signature viendra en Phase 5, avec les secrets propres à GitHub, jamais dans le dépôt.
-- **Opérations git** : aucune opération destructive. Aucun travail sur `main`. La PR #1 n'est **pas** fusionnée : elle attend ta relecture de la vision.
+- **Opérations git** : aucune opération destructive. Aucun travail sur `main`. La PR #1 n'est **pas** fusionnée : elle attend ta relecture.
+- **Clé de signature Android** : une clé **de test jetable** est créée à chaque compilation, dans l'espace temporaire du serveur de compilation, et détruite avec lui. Elle n'est **jamais** enregistrée dans le dépôt ni publiée. Ce n'est pas une clé personnelle.
 
 ## 6. Idées en attente (hors périmètre)
 
@@ -218,7 +221,8 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 
 ## 8. Ce que j'attends de toi pour continuer
 
-1. Télécharger le `.deb` et l'APK (liens dans `RAPPORT-PHASE-1.md`).
+1. Télécharger l'AppImage Linux et l'APK Android — **liens directs, sans archive** :
+   `https://github.com/initDV/lectura-studio/releases/tag/phase1-mesure` (détail dans `prototype/GUIDE-TEST.md`).
 2. Faire les deux tests du `prototype/GUIDE-TEST.md` (10 minutes chacun).
 3. M'envoyer `rapport-mesure.txt` de Linux et d'Android, avec tes réponses qualitatives (ouverture, synchronisation, TikTok, fluidité).
 4. Dire si la **PR #1** peut être fusionnée — je ne la fusionne pas, c'est toi qui le feras.

@@ -202,6 +202,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="phase1-mesure"
+          # Retirer les APK non signés que l'artefact Android contient encore :
+          # ils font doublon et Android refuse de les installer.
+          find depot -maxdepth 1 -type f -name "*-unsigned.apk" -delete || true
           # Tableau : les noms contiennent des espaces (« Lectura Studio »).
           FICHIERS=()
           while IFS= read -r f; do FICHIERS+=("$f"); done < <(

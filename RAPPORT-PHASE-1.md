@@ -82,24 +82,44 @@ C'est la cause réelle de mes tentatives qui n'aboutissaient pas. La mesure a é
 | Lecture dans le lecteur | — | C4 |
 | TikTok (brouillon) | — | C5 |
 
-## 5. Les liens
+## 5. Les liens — version stable, fichiers directs
 
-| Cible | Lien direct (vérifié, compilation `07a6cb2`) |
-|---|---|
-| Linux `.deb` + `.AppImage` — **204 Mo** | https://github.com/initDV/lectura-studio/actions/runs/47353771944 → section *Artifacts* → `lectura-studio-mesure-linux` |
-| Android `.apk` — **65,8 Mo** | https://github.com/initDV/lectura-studio/actions/runs/47353771872 → *Artifacts* → `lectura-studio-mesure-android` |
-| Windows `.exe` — **65 Mo** (non testé) | https://github.com/initDV/lectura-studio/actions/runs/47353771852 → *Artifacts* → `lectura-studio-mesure-windows` |
-| Mesure automatique | même page → **Phase 1 — Mesure automatique** → `mesure-automatique` |
-| Guide pas à pas | `prototype/GUIDE-TEST.md` |
+Les artefacts de compilation **expirent**. Ils ont donc été recopiés dans une **version publique**
+(`phase1-mesure`), dont les liens ne changent pas et **téléchargent directement le fichier**, sans
+compte GitHub et sans archive `.zip` à extraire.
 
-> Les liens pointent sur **la page de la compilation réussie**, pas sur un fichier direct : les URL directes d'artefacts expirent en quelques minutes et obligent à être connecté. Celles-ci restent valables jusqu'au **4 mars 2027**.
+| Cible | Lien direct | Poids |
+|---|---|---|
+| **Linux, sans installation** (`.AppImage`) | https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/Lectura.Studio.Mesure_0.1.0_amd64.AppImage | 140 Mo |
+| Linux, installation (`.deb`) | https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/Lectura.Studio.Mesure_0.1.0_amd64.deb | 65 Mo |
+| **Android récent** (`arm64-v8a`) | https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/Lectura-Studio-Mesure-arm64-v8a.apk | 69 Mo |
+| Android ancien (`armeabi-v7a`) | https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/Lectura-Studio-Mesure-armeabi-v7a.apk | 68 Mo |
+| Windows (non testé) | https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/lectura-studio-mesure.exe | 69 Mo |
+| Page de la version | https://github.com/initDV/lectura-studio/releases/tag/phase1-mesure | — |
+| Guide pas à pas | `prototype/GUIDE-TEST.md` | — |
+
+**Deux défauts trouvés et corrigés sur les fichiers remis la première fois :**
+
+1. **Les APK n'étaient pas signés** (`app-arm64-release-unsigned.apk`). Android refuse
+   toute installation d'un APK non signé — c'était très probablement la cause du
+   « impossible de l'installer ». Ils sont maintenant signés avec une **clé de test jetable**,
+   créée pendant la compilation et jamais conservée (aucune clé personnelle, conformément à D4).
+2. **Les fichiers étaient dans une archive `.zip` qui conservait les sous-dossiers** (`deb/`,
+   `appimage/`), d'où les commandes `unzip` et `./…deb` qui échouaient. La version publique
+   supprime l'archive : le clic télécharge le fichier lui-même.
+
+> Essais avant réussite de l'archivage : **3** (job jamais indexé, création seule, noms de fichiers
+> avec espaces découpés par le shell). Chaque échec a été diagnostiqué par une annotation publiée
+> par l'étape elle-même, les journaux GitHub restant inaccessibles depuis mon environnement.
 
 ## 6. Le budget de tentatives — état exact
 
 | Nature | Linux | Android |
 |---|---|---|
 | Échecs de **compilation** | 3 (icône RGBA, Cargo, package-lock) → puis succès | 2 (SDK, `--lib` manquante) → puis succès |
-| Efforts sur la **mesure** (budget approuvé : 3) | **2 utilisés** : headless (WebCodecs absent), Xvfb (en cours) | 0 |
+| Échecs de **conditionnement** | — | 2 (APK `arm64` seul, puis APK **non signé**) → puis succès |
+| Essais d'**archivage public** (hors budget de repli) | 3 (job non indexé, droit de créer, espace dans les noms) → puis succès | — |
+| Efforts sur la **mesure** (budget approuvé : 3) | **2 utilisés** : headless (WebCodecs absent), Xvfb (sans résultat) → arrêt décidé | 0 |
 | Marches de repli (budget approuvé : 2) | **0 utilisée** | 0 |
 
 **Je m'arrête ici** sur la mesure automatique : elle n'est pas un critère go/no-go (les critères portent sur **tes** machines). Poursuivre aurait consommé le budget sans apporter de preuve utile.
