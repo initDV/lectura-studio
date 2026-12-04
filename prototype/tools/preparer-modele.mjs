@@ -3,8 +3,7 @@
 // (le modèle fait ~63 Mo, au-delà de la limite GitHub de 100 Mo par fichier… et inutile en Git).
 //
 // Usage : node tools/preparer-modele.mjs
-import { mkdir, copyFile, existsSync, statSync } from 'node:fs';
-import { createWriteStream } from 'node:fs';
+import { mkdirSync, copyFileSync, existsSync, statSync, createWriteStream, renameSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +30,6 @@ async function telecharger(url, dest, moMin, essais = 3) {
       const res = await fetch(url, { redirect: 'follow' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await pipeline(res.body, createWriteStream(dest + '.part'));
-      const { renameSync } = await import('node:fs');
       renameSync(dest + '.part', dest);
       console.log(`  ✓ ${dest} (${(statSync(dest).size / 1048576).toFixed(1)} Mo)`);
       return;
@@ -44,22 +42,22 @@ async function telecharger(url, dest, moMin, essais = 3) {
 }
 
 async function main() {
-  await mkdir(sortie, { recursive: true });
+  mkdirSync(sortie, { recursive: true });
   for (const f of FICHIERS) await telecharger(f.url, join(sortie, f.nom), f.moMin);
 
-  // Moteur : le paquet sherpa-onnx fournit déjà les fichiers wasm/js/data.
-  const paquet = join(racine, 'node_modules', 'sherpa-onnx');
-  const candidats = ['sherpa-onnx-wasm-main-tts.wasm', 'sherpa-onnx-wasm-main-tts.js', 'sherpa-onnx-wasm-main-tts.data'];
-  for (const c of candidats) {
-    const src = join(paquet, c);
-    if (!existsSync(src)) { console.warn(`  ⚠ absent du paquet npm : ${c}`); continue; }
-    copyFile(src, join(sortie, c));
-    console.log(`  ✓ ${c}`);
+  // Moteur : onnxruntime-web (MIT). On copie ses fichiers wasm/mjs dans public/modele/ort/,
+  // pour qu'ils soient servis depuis notre propre origine (aucun CDN, aucun réseau au démarrage).
+  const ortSrc = join(racine, 'node_modules', 'onnxruntime-web', 'dist');
+  const ortDst = join(sortie, 'ort');
+  mkdirSync(ortDst, { recursive: true });
+  // On ne garde que le strict nécessaire : l'API (ort.min.mjs) et le moteur wasm SIMD.
+  // ort-wasm-simd-threaded.wasm fonctionne aussi sans SharedArrayBuffer (numThreads = 1).
+  const garder = ['ort.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
+  for (const f of garder) {
+    if (!existsSync(join(ortSrc, f))) { console.warn(`  ⚠ absent : ort/${f}`); continue; }
+    copyFileSync(join(ortSrc, f), join(ortDst, f));
+    console.log(`  ✓ ort/${f}`);
   }
-  const vendor = join(racine, 'src', 'vendor');
-  await mkdir(vendor, { recursive: true });
-  const srcJs = join(paquet, 'sherpa-onnx-tts.js');
-  if (existsSync(srcJs)) { copyFile(srcJs, join(vendor, 'sherpa-onnx-tts.js')); console.log('  ✓ src/vendor/sherpa-onnx-tts.js'); }
   console.log('Modèle prêt dans public/modele/');
 }
 

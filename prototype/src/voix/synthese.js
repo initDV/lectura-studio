@@ -1,68 +1,85 @@
 // synthese.js — la voix locale, hors ligne.
-// Réutilise le G2P français écrit pour Lectura (MIT) et sa chaîne Piper → ONNX.
-// Le moteur est sherpa-onnx en WebAssembly (Apache-2.0) : licence permissive, pas de téléphone à la maison.
+// Chaîne : texte français → phonèmes (G2P maison, MIT, copié de l'ancien Lectura)
+//          → Piper « siwis » (VITS, modèle MIT, corpus CC BY 4.0) exécuté par onnxruntime-web (MIT).
 //
-// Les fichiers du moteur et du modèle ne sont PAS dans le dépôt (GitHub refuse les fichiers > 100 Mo).
-// Ils sont copiés dans `public/modele/` par la compilation (voir tools/preparer-modele.mjs).
+// Pourquoi pas sherpa-onnx : en décembre 2026, les paquets WebAssembly de sherpa-onnx existent,
+// mais aucun n'embarque de voix française (seulement anglais, allemand, chinois). Voir ETAT.md.
+// Pourquoi pas espeak-ng : GPL-3.0, exclu par la règle de licences permissives (D4).
+//
+// Les poids du modèle (~63 Mo) ne sont PAS dans le dépôt Git : ils sont téléchargés à la
+// compilation par tools/preparer-modele.mjs, servi depuis notre propre origine (pas de CORS).
 
-const CHEMINS = {
-  wasm: './modele/sherpa-onnx-wasm-main-tts.wasm',
-  js: './modele/sherpa-onnx-wasm-main-tts.js',
-  data: './modele/sherpa-onnx-wasm-main-tts.data',
-  modele: './modele/siwis.onnx',
-  tokens: './modele/siwis.onnx.json',
-};
+const MODELE = './modele/siwis.onnx';
+const CONFIG = './modele/siwis.onnx.json';
+const ORT = './modele/ort/';
 
-let moteurPret = null;
+let moteur = null;
 let erreurChargement = null;
 
-/** Charge le moteur une seule fois. Renvoie le module sherpa-onnx TTS. */
+/** Charge onnxruntime-web et la session du modèle, une seule fois. */
 export async function chargerMoteur(onEtat = () => {}) {
   if (erreurChargement) throw erreurChargement;
-  if (moteurPret) return moteurPret;
-  moteurPret = (async () => {
+  if (moteur) return moteur;
+  moteur = (async () => {
     onEtat('chargement du moteur de voix…');
-    // Chemin construit en variable : le bundler ne doit pas essayer de résoudre ce fichier,
-    // qui est copié à la compilation (public/vendor) ou absent en développement.
-    const cheminModule = ['./vendor', 'sherpa-onnx-tts.js'].join('/');
-    let module;
-    try { module = await import(/* @vite-ignore */ new URL(cheminModule, import.meta.url).href); }
-    catch (e) { throw new Error('moteur de voix absent (public/vendor/sherpa-onnx-tts.js)'); }
-    const sherpa = await module.default({
-      locateFile: (f) => {
-        if (f.endsWith('.wasm')) return CHEMINS.wasm;
-        if (f.endsWith('.data')) return CHEMINS.data;
-        return f;
-      },
-    });
-    onEtat('chargement du modèle français…');
-    const tts = sherpa.createOfflineTts({
-      model: { vits: { model: CHEMINS.modele, tokens: CHEMINS.tokens, noiseScale: 0.667, noiseScaleW: 0.8, lengthScale: 1.0 } },
-      ruleFsts: '',
-      maxNumSentences: 1,
-    });
-    return { sherpa, tts };
+    let ort;
+    try { ort = await import(/* @vite-ignore */ new URL('./modele/ort/ort.min.mjs', import.meta.url).href); }
+    catch { ort = await import('onnxruntime-web'); }
+    ort.env.wasm.wasmPaths = ORT;
+    ort.env.wasm.numThreads = 1;   // pas de SharedArrayBuffer (pas d'en-têtes COOP/COEP sur GitHub Pages ni en WebView)
+    onEtat('chargement du modèle français (63 Mo la première fois)…');
+    const [modele, cfg] = await Promise.all([
+      fetch(MODELE).then((r) => { if (!r.ok) throw new Error(`modèle introuvable (${r.status})`); return r.arrayBuffer(); }),
+      fetch(CONFIG).then((r) => { if (!r.ok) throw new Error(`configuration du modèle introuvable (${r.status})`); return r.json(); }),
+    ]);
+    const session = await ort.InferenceSession.create(new Uint8Array(modele), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    return { ort, session, cfg, sampleRate: cfg.audio?.sample_rate || 22050 };
   })();
-  try { return await moteurPret; }
-  catch (e) { erreurChargement = new Error('Voix indisponible : ' + (e.message || e) + ' — les fichiers du modèle sont-ils dans public/modele/ ?'); throw erreurChargement; }
+  try { return await moteur; }
+  catch (e) {
+    erreurChargement = new Error('Voix indisponible : ' + (e.message || e) + ' — le modèle est-il dans public/modele/ ?');
+    throw erreurChargement;
+  }
 }
 
 /**
- * Synthétise un texte français.
+ * Synthétise un texte français, hors ligne.
  * @returns {Promise<{samples:Float32Array, sampleRate:number, ms:number, phonemes:string}>}
  */
 export async function parler(texte, { vitesse = 1, onEtat = () => {} } = {}) {
-  const { phonemiser } = await import('./g2p_fr.js');
+  const { phonemiser, phonemesEnIds } = await import('./g2p_fr.js');
   const t0 = performance.now();
   const phonemes = phonemiser(texte, true);
   if (!phonemes) throw new Error('Texte vide après conversion en phonèmes.');
-  const { tts } = await chargerMoteur(onEtat);
+  const { ort, session, cfg, sampleRate } = await chargerMoteur(onEtat);
   onEtat('synthèse…');
-  const audio = tts.generate(phonemes, 0, 1 / Math.max(0.5, vitesse), () => {});
-  const samples = audio.samples instanceof Float32Array ? audio.samples : Float32Array.from(audio.samples);
-  const sampleRate = audio.sampleRate || 22050;
-  const ms = Math.round(performance.now() - t0);
-  return { samples, sampleRate, ms, phonemes };
+
+  const ids = phonemesEnIds(phonemes, cfg.phoneme_id_map);
+  if (!ids.length) throw new Error('Aucun phonème reconnu par le modèle.');
+  const inf = cfg.inference || {};
+  const entrees = {
+    input: new ort.Tensor('int64', BigInt64Array.from(ids, (x) => BigInt(x)), [1, ids.length]),
+    input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
+    scales: new ort.Tensor('float32', Float32Array.from([
+      inf.noise_scale ?? 0.667,
+      (inf.length_scale ?? 1) / Math.max(0.5, vitesse),
+      inf.noise_w ?? 0.8,
+    ]), [3]),
+  };
+  if ((cfg.num_speakers || 1) > 1) entrees.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(cfg.default_speaker_id ?? 0)]), [1]);
+
+  const sortie = await session.run(entrees);
+  const cle = sortie.output ? 'output' : Object.keys(sortie)[0];
+  const samples = Float32Array.from(sortie[cle].data);
+
+  // Normalisation douce : évite la saturation dans l'AAC et garde un niveau constant.
+  let crete = 0;
+  for (const x of samples) crete = Math.max(crete, Math.abs(x));
+  if (!Number.isFinite(crete) || crete < 1e-6) throw new Error('Le modèle n’a produit aucun son.');
+  const gain = Math.min(4, 0.9 / crete);
+  if (gain !== 1) for (let i = 0; i < samples.length; i++) samples[i] *= gain;
+
+  return { samples, sampleRate, ms: Math.round(performance.now() - t0), phonemes };
 }
 
 /** Écrit un WAV 16 bits mono à partir d'un signal flottant. */

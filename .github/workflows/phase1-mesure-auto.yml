@@ -1,0 +1,53 @@
+name: Phase 1 — Mesure automatique (laboratoire)
+
+# Mesure de référence, sans toi : Chromium sans écran, logiciel d'encodage WebCodecs.
+# Ce n'est PAS ton ProBook : les chiffres sont un plancher, pas une promesse.
+on:
+  push:
+    branches: [phase-1-prototype]
+    paths: ['prototype/**', '.github/workflows/phase1-mesure-auto.yml']
+  workflow_dispatch:
+
+jobs:
+  mesure:
+    name: Mesure Chromium (Linux, sans écran)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer
+        working-directory: prototype
+        run: npm ci
+      - name: Chromium pour Playwright
+        working-directory: prototype
+        run: npx playwright install --with-deps chromium
+      - name: Modèle de voix
+        working-directory: prototype
+        run: npm run modele || true
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+      - name: Mesure
+        id: mesure
+        working-directory: prototype
+        continue-on-error: true
+        run: npm run mesure:auto > ../journal-mesure.txt 2>&1
+      - name: Afficher le résumé dans les annotations
+        if: always()
+        run: |
+          if [ -f journal-mesure.txt ]; then
+            EXTRAIT=$(tail -60 journal-mesure.txt | tr '\n' '|' | tr -d '\r' | cut -c1-45000)
+            echo "::notice title=Mesure automatique::$EXTRAIT"
+          fi
+      - name: Publier les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesure-automatique
+          path: |
+            prototype/rapports/
+            journal-mesure.txt
+          if-no-files-found: warn
