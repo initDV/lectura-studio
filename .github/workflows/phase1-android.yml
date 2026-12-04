@@ -1,7 +1,6 @@
 name: Phase 1 — Android
 
-# Compile l'APK (Tauri mobile). Aucune clé de signature personnelle : la signature de débogage
-# de l'automatisation suffit pour un test d'installation. La vraie signature viendra en Phase 5.
+# Compile l'APK (Tauri mobile), signé en débogage. Aucune clé personnelle.
 on:
   push:
     branches: [phase-1-prototype]
@@ -14,51 +13,77 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - name: SDK Android
-        uses: android-actions/setup-android@v3
-      - name: NDK
+
+      - name: Outils Android (sans conteneur externe)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;26.3.11579264"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+          sudo mkdir -p $ANDROID_HOME
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+
       - name: Installer npm
         working-directory: prototype
         run: npm ci
-      - name: Préparer la voix
+
+      - name: Modèle de voix
         working-directory: prototype
-        run: npm run modele
-        continue-on-error: true
+        run: npm run modele > ../journal-modele-android.txt 2>&1 || true
+
       - name: Compiler l'interface
         working-directory: prototype
         run: npm run build
-      - name: Ajouter la cible Android
+
+      - name: Init Android
+        id: init
         working-directory: prototype
-        run: npx tauri android init --ci
+        continue-on-error: true
+        run: npx tauri android init --ci > ../journal-init-android.txt 2>&1
+
       - name: Compiler l'APK
+        id: apk
         working-directory: prototype
-        run: npx tauri android build --apk --target aarch64
-        env:
-          NDK_HOME: ${{ env.NDK_HOME }}
+        continue-on-error: true
+        run: npx tauri android build --apk --target aarch64 > ../journal-apk.txt 2>&1
+
+      - name: Publier journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-android
+          path: |
+            journal-init-android.txt
+            journal-apk.txt
+            journal-modele-android.txt
+          if-no-files-found: warn
+
       - name: Publier l'APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lectura-studio-mesure-android
           path: prototype/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
-      - name: Publier le journal
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: journal-android
-          path: prototype/src-tauri/gen/android/app/build/outputs/logs
-          if-no-files-found: ignore
+
+      - name: Résultat
+        if: steps.init.outcome == 'failure' || steps.apk.outcome == 'failure'
+        run: |
+          echo "=== journal init ==="; tail -30 journal-init-android.txt 2>/dev/null || true
+          echo "=== journal apk ==="; tail -40 journal-apk.txt 2>/dev/null || true
+          exit 1
