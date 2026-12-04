@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème minimal : le fond de l'application est dessiné par Compose.
+         windowBackground évite un flash blanc au lancement. -->
+    <style name="Theme.Lectura" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E0B14</item>
+        <item name="android:statusBarColor">#0E0B14</item>
+        <item name="android:navigationBarColor">#0E0B14</item>
+    </style>
+</resources>

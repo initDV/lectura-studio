@@ -4,3 +4,11 @@ target/
 
 # Archives produites localement (binaires, publiées hors du dépôt)
 exports/
+
+# Lectura Studio — build Kotlin
+lectura/.gradle/
+lectura/build/
+lectura/*/build/
+lectura/local.properties
+lectura/.kotlin/
+*.hprof

@@ -1,0 +1,210 @@
+name: Lectura — squelette natif
+
+# Compile l'application native Kotlin Multiplatform.
+# Compose Desktop ne compile PAS en croisé : le .deb se construit sur Linux,
+# le .msi et le .exe sur Windows. D'où deux jobs.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths:
+      - 'lectura/**'
+      - '.github/workflows/lectura-squelette.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------------------------------------------------------------- Android
+  android:
+    name: APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          echo "=== plateformes installées ==="
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Tests du module partagé
+        working-directory: lectura
+        run: gradle :shared:jvmTest --no-daemon
+
+      - name: Compiler l'APK (débogage)
+        id: apk
+        working-directory: lectura
+        continue-on-error: true
+        run: gradle :androidApp:assembleDebug --no-daemon --stacktrace 2>&1 | tail -60
+
+      - name: Rassembler l'APK
+        if: always()
+        run: |
+          mkdir -p paquets
+          find lectura/androidApp/build/outputs/apk -name "*.apk" \
+            -exec cp -v {} paquets/Lectura-Studio-Android.apk \; 2>/dev/null || true
+          ls -lh paquets/ || true
+
+      - name: Publier l'APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-android
+          path: paquets/*
+          if-no-files-found: warn
+
+      - name: Déposer dans la version publique
+        if: steps.apk.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+      - name: Résultat
+        if: steps.apk.outcome == 'failure'
+        run: |
+          echo "::error::COMPILATION ANDROID EN ÉCHEC — voir le journal dans les étapes."
+          exit 1
+
+  # ------------------------------------------------------------------ Linux
+  linux:
+    name: Paquet Linux (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils Android (le module partagé en a besoin pour se configurer)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Compiler le paquet Debian
+        id: deb
+        working-directory: lectura
+        continue-on-error: true
+        run: gradle :desktopApp:packageDeb --no-daemon --stacktrace 2>&1 | tail -60
+
+      - name: Rassembler le .deb
+        if: always()
+        run: |
+          mkdir -p paquets
+          find lectura/desktopApp/build -name "*.deb" \
+            -exec cp -v {} paquets/Lectura-Studio-Linux.deb \; 2>/dev/null || true
+          ls -lh paquets/ || true
+
+      - name: Publier le .deb
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-linux
+          path: paquets/*
+          if-no-files-found: warn
+
+      - name: Déposer dans la version publique
+        if: steps.deb.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+      - name: Résultat
+        if: steps.deb.outcome == 'failure'
+        run: |
+          echo "::error::COMPILATION LINUX EN ÉCHEC — voir le journal dans les étapes."
+          exit 1
+
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Paquet Windows (.msi et .exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils Android (le module partagé en a besoin pour se configurer)
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Compiler les installateurs Windows
+        id: msi
+        working-directory: lectura
+        continue-on-error: true
+        shell: bash
+        run: gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon --stacktrace 2>&1 | tail -60
+
+      - name: Rassembler les installateurs
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p paquets
+          find lectura/desktopApp/build -name "*.msi" -exec cp -v {} paquets/Lectura-Studio-Windows.msi \; 2>/dev/null || true
+          find lectura/desktopApp/build -name "*.exe" -exec cp -v {} paquets/Lectura-Studio-Windows.exe \; 2>/dev/null || true
+          ls -lh paquets/ || true
+
+      - name: Publier les installateurs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-windows
+          path: paquets/*
+          if-no-files-found: warn
+
+      - name: Déposer dans la version publique
+        if: steps.msi.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+      - name: Résultat
+        if: steps.msi.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::error::COMPILATION WINDOWS EN ÉCHEC — voir le journal dans les étapes."
+          exit 1
