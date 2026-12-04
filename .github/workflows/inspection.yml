@@ -1,0 +1,18 @@
+name: Inspection des paquets
+on: workflow_dispatch
+jobs:
+  inspecter:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Télécharger les artefacts des deux dernières compilations
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 47341900355
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: linux
+        continue-on-error: true
+      - name: Lister
+        run: |
+          echo "=== LINUX ==="
+          find linux -type f -printf "%s\t%p\n" 2>/dev/null | sort -rn | head -20
+          for d in linux/*/*.deb; do echo "--- $d ---"; dpkg-deb -c "$d" 2>/dev/null | awk '{print $3, $6}' | sort -rn | head -15; done

@@ -1,0 +1,153 @@
+# Guide de test — Phase 1
+
+> Ce que tu fais toi-même, une fois les paquets compilés. Compte **10 minutes** sur Linux, **10 minutes** sur Android.
+> Commande par commande, geste par geste. Si quelque chose échoue, copie-moi le message exact.
+
+---
+
+## A. Sur ton ProBook Ubuntu (Linux)
+
+### A1. Télécharger le paquet
+
+1. Ouvrir dans un navigateur : **https://github.com/initDV/lectura-studio/actions**
+2. Cliquer sur la ligne **« Phase 1 — Linux »** la plus récente, avec le rond vert.
+3. Descendre jusqu'à la section **Artifacts** (en bas de page).
+4. Télécharger **`lectura-studio-mesure-linux`**.
+5. Le fichier arrive dans `~/Téléchargements` sous forme de `.zip`. L'extraire :
+
+**Fichier `.deb` (recommandé, installation propre)**
+```bash
+cd ~/Téléchargements
+unzip lectura-studio-mesure-linux.zip -d lectura-mesure
+cd lectura-mesure
+ls *.deb
+sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb
+```
+Si le nom du `.deb` diffère, remplace-le par celui affiché par `ls`.
+
+**Ou fichier `.AppImage` (aucune installation)**
+```bash
+cd ~/Téléchargements/lectura-mesure
+chmod +x *.AppImage
+./*.AppImage
+```
+
+### A2. Lancer l'application
+
+- Par le menu : chercher **« Lectura Studio Mesure »**.
+- Ou en ligne de commande : `lectura-studio-mesure`
+
+La fenêtre s'ouvre. Tu dois voir **« Lectura Studio — mesure de la Phase 1 »**, trois boutons et un journal.
+
+### A3. Les trois clics
+
+1. Cliquer sur **« Lancer le diagnostic »**.
+   → Un fichier `rapport-diagnostic.txt` se télécharge dans `~/Téléchargements`. **Garde-le.**
+2. Cliquer sur **« Lancer la mesure »**.
+   → Barre de progression. À la fin, **4 fichiers** arrivent dans `~/Téléchargements` :
+   `voix.wav`, `mesure-15s.mp4`, `rapport-mesure.txt`, `rapport-mesure.json`.
+   → Compter : 30 à 90 secondes.
+3. Ouvrir **`mesure-15s.mp4`** (double-clic) et le regarder jusqu'au bout.
+
+### A4. Ce que tu vérifies et me dis
+
+| Question | Réponse attendue |
+|---|---|
+| La vidéo s'ouvre-t-elle ? | oui / non |
+| Entends-tu la voix ? | oui / non |
+| La voix est-elle synchronisée avec les lèvres et le texte ? | note sur 5 |
+| La scène te paraît-elle fluide (pas de saccade) ? | note sur 5 |
+| Le sous-titre est-il lisible ? | oui / non |
+
+### A5. Ce que tu m'envoies
+
+- `rapport-mesure.txt` et `rapport-mesure.json` (les deux, tels quels)
+- `rapport-diagnostic.txt`
+- tes 5 réponses ci-dessus
+
+**Où les trouver** : `~/Téléchargements`. Tu peux me les coller dans la conversation, ou les déposer dans le dépôt si tu préfères.
+
+### A6. Si l'application ne démarre pas
+
+```bash
+lectura-studio-mesure 2>&1 | head -40
+```
+Copie-moi les 40 lignes. C'est le message d'erreur exact qui permet de corriger.
+
+---
+
+## B. Sur ton téléphone Android
+
+### B1. Télécharger l'APK
+
+1. Ouvrir **https://github.com/initDV/lectura-studio/actions** sur l'ordinateur.
+2. Cliquer sur **« Phase 1 — Android »** (la plus récente, rond vert).
+3. Télécharger l'artefact **`lectura-studio-mesure-android`**, l'extraire.
+4. Dans le dossier extrait, repérer le fichier `.apk` (chemin après extraction : généralement
+   `app/outputs/apk/universal/release/app-universal-release.apk` ou `…/aarch64/release/app-aarch64-release.apk`).
+
+### B2. Transférer et installer
+
+**Par câble USB**
+```bash
+adb devices                      # doit afficher ton téléphone
+adb install -r chemin/vers/app.apk
+```
+**Sans câble** : envoyer l'APK par courriel à toi-même ou par câble USB en mode « transfert de fichiers »,
+puis l'ouvrir avec le gestionnaire de fichiers du téléphone.
+
+À l'installation, Android demandera d'autoriser **« l'installation d'applications inconnues »** pour
+l'application qui sert à ouvrir l'APK (Fichiers ou Chrome). C'est normal : **cet APK est signé en
+débogage**, pas avec une clé d'auteur. Tu peux retirer l'autorisation après le test.
+
+### B3. Le test, en mode avion
+
+1. **Activer le mode avion** (balayer vers le bas → icône avion).
+2. Ouvrir **« Lectura Studio Mesure »**.
+3. Appuyer sur **« Lancer le diagnostic »**.
+   → Le fichier `rapport-diagnostic.txt` arrive dans le dossier **Téléchargements** du téléphone.
+4. Appuyer sur **« Lancer la mesure »**.
+   → Attendre (30 à 90 secondes). 4 fichiers arrivent dans **Téléchargements**.
+5. Ouvrir **`mesure-15s.mp4`** dans le lecteur du téléphone (Galerie ou Fichiers).
+6. **TikTok** : ouvrir TikTok, appuyer sur **+**, choisir **Importer** (ou « Upload »), sélectionner
+   `mesure-15s.mp4`, ne rien modifier, et aller jusqu'à l'écran de publication.
+   → **Ne publie pas** : il suffit d'arriver à l'aperçu sans message d'erreur.
+
+### B4. Ce que tu vérifies et me dis
+
+| Question | Réponse attendue |
+|---|---|
+| La vidéo s'ouvre-t-elle dans le lecteur du téléphone ? | oui / non |
+| Le son est-il audible et synchronisé ? | note sur 5 |
+| Le fichier a-t-il été accepté par TikTok (aperçu sans erreur) ? | oui / non |
+| La scène est-elle fluide à l'œil ? | note sur 5 |
+| Le dossier Téléchargements contient-il bien les 4 fichiers ? | oui / non |
+
+### B5. Ce que tu m'envoies
+
+- `rapport-mesure.txt` (le fichier du téléphone, pas celui du PC)
+- tes 5 réponses ci-dessus
+- le modèle du téléphone et la version d'Android (Réglages → À propos du téléphone)
+
+### B6. Si Android refuse l'installation
+
+Message fréquent : **« Application non installée »** ou **« Ce fichier est dangereux »**.
+- Vérifier que l'APK n'est pas encore dans une archive `.zip`.
+- Autoriser l'installation depuis le gestionnaire de fichiers (Réglages → Applications → Spécial → Installer des applications inconnues).
+- Me copier le message exact.
+
+---
+
+## C. Ce que je fais de tes réponses
+
+1. Je recopie tes chiffres dans le tableau **C1 → C10**, Linux et Android.
+2. Je donne **GO**, **GO sous réserve** ou **NO-GO**, selon la règle écrite dans `PHASE-1-CRITERES.md` — pas selon mon impression.
+3. Si NO-GO : j'applique **une seule** marche de repli, je remesure, et je m'arrête au plus tard après la deuxième marche.
+4. Si GO : je passe à la **partie 2** (vrai prototype avec sous-titres, puis Phase 2), après ta validation.
+
+## D. Rappel des limites, pour que rien ne soit une surprise
+
+- Ce prototype **n'a pas** de timeline, pas de scènes multiples, pas de montage : c'est volontaire.
+- La voix dépend d'un modèle de ~63 Mo téléchargé à la compilation par l'automatisation, **pas** embarqué dans le dépôt.
+- Les paquets sont **non signés** (Linux) et **signés en débogage** (Android) : c'est un test technique, pas une version publiable.
+- Windows est compilé par l'automatisation **sans test** : tu n'as pas de PC Windows.
