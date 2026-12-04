@@ -12,11 +12,15 @@ Objectif : **Android, Windows et Linux**, entièrement **hors ligne**, gratuit, 
 | [VISION.md](VISION.md) | Ce que fait le logiciel, pour qui, la première version minimale, ce qui vient après |
 | [COMPARAISON-TECHNOLOGIES.md](COMPARAISON-TECHNOLOGIES.md) | Comparatif des approches techniques, recommandation et alternative |
 | [ROADMAP.md](ROADMAP.md) | Les phases, les objectifs, les tests de validation |
-| [ETAT.md](ETAT.md) | Où en est le projet, décisions prises et ouvertes, idées en attente |
+| [ETAT.md](ETAT.md) | Où en est le projet, décisions D1 à D5 expliquées, idées en attente |
+| [PHASE-1-CRITERES.md](PHASE-1-CRITERES.md) | Les critères go / no-go de la Phase 1, écrits avant les mesures |
+| [PLAN-PHASE-1.md](PLAN-PHASE-1.md) | Ce que je vais faire, ce que tu verras, le test que tu feras |
 
 ## Phase en cours
 
-**Phase 0 — Cadrage.** Documents produits, aucun code. En attente de validation de la vision et du choix technologique.
+**Phase 0 — Cadrage : clôturée.** Vision validée le 4 décembre 2026.
+**Phase 1 — Prototype technique : critères écrits, en attente de ton approbation.** Aucun code écrit avant cet accord.
+Famille technologique : **A (cœur web emballé par Tauri)**, retenue comme **hypothèse à tester** par la Phase 1.
 
 ## Règles du projet
 

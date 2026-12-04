@@ -6,8 +6,8 @@
 ---
 
 **Dernière mise à jour** : 4 décembre 2026
-**Phase en cours** : Phase 0 — Cadrage
-**Statut de la phase** : documents produits, **en attente de ta validation**
+**Phase en cours** : Phase 0 — Cadrage (clôture) → **Phase 1 prête à démarrer, en attente de ton approbation**
+**Statut de la phase** : vision **validée** ; critères de la Phase 1 rédigés, **pas encore approuvés**
 
 ---
 
@@ -16,81 +16,188 @@
 | Élément | État |
 |---|---|
 | Branche de travail | `arena/2d602369-lectura-studio` (aucun travail direct sur `main`) |
-| Code | Aucun. Phase 0 produit uniquement des documents. |
-| Documents produits | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md` |
-| Technologie choisie | **Non** — trois familles comparées, recommandation formulée, décision à toi |
+| Code | Aucun. La Phase 0 ne produit que des documents. |
+| Documents produits | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md`, `PHASE-1-CRITERES.md`, `PLAN-PHASE-1.md` |
+| Technologie | **Famille A retenue comme hypothèse à tester**, pas comme décision définitive. La Phase 1 doit la confirmer ou l'infirmer. |
 | Dépôt distant | `github.com/initDV/lectura-studio` |
-| Dépôt d'origine (ancien projet) | `github.com/initDV/Lectura` (à réutiliser, pas à modifier) |
+| Dépôt d'origine (ancien projet) | `github.com/initDV/Lectura` — à réutiliser par petites briques, jamais à modifier |
 
-## 2. Décisions ouvertes
+## 2. Démarrage de la Phase 1 : les trois feux verts nécessaires
 
-Ces décisions ne bloquent pas la rédaction, mais bloquent la suite.
+| # | Ce qu'il faut | État |
+|---|---|---|
+| 1 | Vision relue par toi | ☑ validée (le 4 décembre 2026) |
+| 2 | Critères de réussite approuvés (`PHASE-1-CRITERES.md`) | ☐ en attente |
+| 3 | Plan de la Phase 1 approuvé (`PLAN-PHASE-1.md`) | ☐ en attente |
 
-| # | Décision | Options | Qui décide | Quand |
-|---|---|---|---|---|
-| **D1** | Vision du produit | Valider VISION.md, ou corriger les sections 6 à 11 | Toi | Avant Phase 1 |
-| **D2** | Famille technologique | A (web enveloppée) · B (Godot) · C (natif) · D (Compose Multiplatform) | Toi | Avant Phase 1 |
-| **D3** | Ordre des plateformes | Linux d'abord · Android d'abord | Toi, sur mes recommandations | Avant Phase 2 |
-| **D4** | Licence du nouveau dépôt | MIT (comme l'ancien Lectura) · autre · aucune licence pour l'instant | Toi | Avant la première publication |
-| **D5** | Éléments de l'ancien projet à fournir | Personnages SVG, maquettes, liste des fonctions V1 | Toi | Avant Phase 4 (utile dès Phase 1 pour les personnages) |
+
+> Règle : aucun code de Phase 1 avant les cases 2 et 3.
+
+---
+
+## Décisions ouvertes — en français simple
+
+Chaque décision ci-dessous t'appartient. Je donne ma recommandation et **ce qu'elle change concrètement**, y compris ses inconvénients. Tu réponds en connaissance de cause, et tu peux me contredire.
+
+---
+
+### D1 — La vision du produit
+
+**En français simple**
+La vision, c'est la définition de ce que fait le logiciel, pour qui, et ce qu'il ne fait pas encore. Elle évite qu'on se disperse : sans elle, chaque nouvelle idée devient une raison de tout retarder.
+
+**Mon état** : tu l'as validée le 4 décembre 2026, sous réserve des corrections que tu m'enverras.
+
+**Ma recommandation**
+La garder telle quelle pour l'instant, et n'apporter les corrections que si elles concernent le périmètre (ce qui est dans la V1, ce qui est exclu), pas la formulation.
+
+**Ce que ça change**
+- **Si tu la gardes** : je m'appuie dessus pour refuser poliment tout ajout hors V1 pendant les phases techniques.
+- **Si tu la changes en profondeur** : il faut rediscuter la première version minimale, et la Phase 1 peut devenir inutile si le cœur du produit change.
+
+**Conséquence si on ne décide pas** : chacun pousse des idées dans son coin, et le projet grossit au lieu d'avancer.
+
+---
+
+### D2 — La famille technologique
+
+**En français simple**
+C'est la façon de construire le logiciel : une seule base web emballée pour chaque système (famille A), un moteur de jeu (famille B), des applications natives séparées (famille C), ou un langage unique compilé pour tous (famille D).
+
+**Mon état** : tu as choisi **A comme hypothèse à tester**, pas comme engagement. C'est la bonne posture : on ne saura qu'après avoir mesuré.
+
+**Ma recommandation**
+Tester A **en premier**, avec les critères de `PHASE-1-CRITERES.md` déjà écrits. Décider **définitivement** à la fin de la Phase 1 :
+- si les critères sont verts sur Linux et Android → A devient la décision ;
+- si l'image ou le son ne sortent pas → marche de repli, puis décision avec toi.
+
+**Ce que ça change**
+- **A confirmée** : un seul code, tes personnages et tes voix sont réutilisables, les agents sont efficaces. Risque restant : la coquille Tauri est plus jeune sur Android, et la taille des modèles de voix devra être soignée.
+- **Basculer vers B (Godot)** : plus belle scène, mais l'export MP4 est le point faible et tes ressources devront être reconverties.
+- **Basculer vers D (Compose)** : un seul langage, mais tout est à réécrire, y compris les personnages.
+
+**Ce que ça coûte de se tromper** : environ 2 semaines de prototype, et il faudra refaire une partie du travail. C'est le prix d'un choix fait sans mesure — d'où la Phase 1.
+
+**Ce que je ne ferai pas** : changer de famille tout seul. La bascule, c'est ta décision.
+
+---
+
+### D3 — L'ordre des plateformes
+
+**En français simple**
+Sur quel système on construit d'abord sérieusement : ton ordinateur Linux, ou ton téléphone Android.
+
+**Mon état** : non décidé. Mon analyse de la Phase 0 penchait pour Linux d'abord.
+
+**Ma recommandation**
+**Linux d'abord** (ton ProBook), puis Android. Raison : sur Linux, tu as le terminal sous la main, je vois tes messages d'erreur en copier-coller, et une correction se teste en une minute. Sur Android, chaque essai passe par un transfert d'APK, une installation et une réinstallation — trois à cinq fois plus lent pour une personne seule.
+
+**Ce que ça change**
+- **Linux d'abord** : les deux tiers de la mise au point se font vite ; Android hérite d'un cœur déjà stable et ne pose plus qu'un problème de plateforme.
+- **Android d'abord** : ton public publie depuis le téléphone, et tu verrais tôt ce qui est réellement possible ; mais chaque itération coûte cher et freine la découverte des vrais problèmes.
+- **Les deux en parallèle** : à éviter. Deux chantiers ouverts en même temps pour une personne seule, c'est la garantie que rien ne se termine.
+
+**Conséquence si on ne décide pas** : je serais tenté de faire les deux moitiés à moitié, et aucun des deux ne serait testable.
+
+**Ma proposition concrète** : les critères de la Phase 1 s'appliquent **aux deux** systèmes (c'est une exigence de go/no-go) ; mais l'**ordre de mise au point** est Linux d'abord, Android juste après, dans la même phase.
+
+---
+
+### D4 — La licence du dépôt
+
+**En français simple**
+Une licence, c'est le document qui dit ce que les autres ont le droit de faire avec ton code : le lire, le modifier, le revendre, en faire un produit fermé.
+
+**Mon état** : le dépôt n'a **aucune licence** pour l'instant. Ce n'est pas neutre : sans licence, la loi interdit la réutilisation par défaut, et le statut du logiciel devient flou si tu veux un jour collaborer ou publier un paquet.
+
+**Ma recommandation**
+**MIT**, comme l'ancien `Lectura`. Trois raisons : c'est la plus simple à comprendre (faire ce qu'on veut, garder la mention de copyright), c'est cohérent avec l'existant, et elle ne te ferme aucune porte — y compris commerciale.
+
+**Ce que ça change**
+- **MIT** : tout le monde peut réutiliser, y compris pour un produit fermé. C'est un cadeau assumé ; c'est aussi le meilleur moyen qu'une communauté aide.
+- **GPL-3.0** : toute version modifiée doit rester libre. Protecteur, cohérent avec Piper maintenu, mais plus contraignant pour toi si tu veux un jour une version fermée.
+- **Aucune licence** : personne ne peut réutiliser légalement, et toi non plus tu ne sais pas clairement à quelles conditions tu peux distribuer.
+- **Licence commerciale** : possible, mais demande des démarches et n'a pas de sens avant d'avoir un produit.
+
+**Point d'attention** : si on garde le moteur Piper **maintenu** (GPL-3.0), MIT devient de fait incompatible avec une distribution qui l'embarquerait. C'est pour cela que la Phase 1 privilégie un moteur **Apache-2.0** (sherpa-onnx) et des voix Piper dont chaque fichier a sa propre licence — et qu'une vérification de licence sera écrite dans `THIRD_PARTY-LICENCES.md` avant chaque intégration.
+
+**Conséquence si on ne décide pas** : on ne peut distribuer ni code, ni paquet, ni APK sans ambiguïté.
+
+---
+
+### D5 — Les éléments de l'ancien projet
+
+**En français simple**
+Ce sont tes personnages (dessins vectoriels SVG), tes maquettes d'interface, et la liste des fonctions de la première version.
+
+**Mon état** : pas encore fournis. La Phase 1 n'en a pas besoin (un dessin simple suffit), la Phase 2 peut s'en passer, mais **la Phase 4 est bloquée sans eux**.
+
+**Ma recommandation**
+Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau technique n'est pas prouvé, enrichir les dessins ne sert à rien et risque de faire perdre du temps si la technologie change.
+
+**Ce que ça change**
+- **Fournis tôt** : le prototype ressemble davantage au produit, ce qui aide à se projeter ; mais si la famille change, une partie de l'effort d'intégration est perdue.
+- **Fournis au début de la Phase 2** : le travail d'intégration arrive au bon moment, sur une base technique stable.
+
+**Règle de copie que j'applique** : **un élément à la fois, en module propre, seulement si la phase en a besoin**, avec sa licence et son origine notées. Rien de personnel, aucune clé, aucun secret n'entre dans le dépôt — nulle part.
+
+**Conséquence si on ne décide pas** : la Phase 4 ne pourra pas commencer, et la V1 restera une démonstration avec un personnage neutre.
+
+---
 
 ## 3. Décisions prises
 
 | # | Décision | Date | Statut |
 |---|---|---|---|
-| — | Aucune pour l'instant. | — | — |
+| D1 | Vision validée, corrections à venir si besoin | 2026-12-04 | validée |
+| D2 | Famille A (web + Tauri) retenue **comme hypothèse à tester** | 2026-12-04 | hypothèse, décision différée après Phase 1 |
 
 ## 4. Ce qui est fait, partiel, ou absent
 
 ### Fait
-
-- Analyse du dépôt (vide) et du dépôt `initDV/Lectura` (225 commits, 393 fichiers, PWA + Android + Linux).
-- Rédaction de la vision produit, du comparatif technologique et de la feuille de route.
-- Vérification des faits techniques sensibles (WebCodecs, WebKitGTK, Godot MovieWriter, FFmpegKit, licences Piper/Kokoro, Compose Multiplatform).
+- Analyse du dépôt (vide) et de `initDV/Lectura` (225 commits, 393 fichiers, PWA + Android + Linux).
+- Vision, comparatif technologique, feuille de route, fichier d'état.
+- **Critères de réussite de la Phase 1, écrits avant toute mesure** (`PHASE-1-CRITERES.md`).
+- **Plan de la Phase 1** (`PLAN-PHASE-1.md`).
+- Vérification des faits sensibles : WebCodecs, WebKitGTK, Godot MovieWriter, FFmpegKit, licences Piper/Kokoro/sherpa-onnx, Compose Multiplatform.
+- Vérification de l'environnement de travail : ni navigateur, ni Rust, ni Java/SDK Android, ni ffmpeg → la compilation passera par GitHub Actions.
 
 ### Partiel
+- Aucune mesure réelle : c'est l'objet de la Phase 1.
+- Les personnages, maquettes et fonctions exactes de la V1 viennent de toi.
 
-- Les mesures de performance ne sont pas faites : c'est l'objet de la Phase 1. Les chiffres du comparatif sont des ordres de grandeur sourcés, pas des mesures sur ta machine.
-- Les personnages, maquettes et fonctions exactes de la V1 viennent de toi : le document les décrit en attendant.
-
-### Pas fait (et pourquoi)
-
+### Absent (et pourquoi)
 | Élément | Pourquoi |
 |---|---|
-| Code applicatif | Volontaire : ta consigne pour cette mission est de n'écrire aucun code. |
-| Licence du dépôt | Décision D4, à toi. Voir la note de licence ci-dessous. |
-| `.gitignore`, CI, `package.json` | Prématuré tant que la technologie n'est pas choisie. |
-| Mesures sur Android / Windows | Pas de machine ni de téléphone dans cet environnement ; décrit dans la Phase 1. |
+| Code | Volontaire : la Phase 0 n'écrit pas de code. |
+| Licence du dépôt | Décision D4, à toi. |
+| `.gitignore`, CI | À poser au démarrage de la Phase 1. |
+| Mesures | Machines physiques chez toi ; mon environnement n'a pas d'outils de compilation. |
 
 ## 5. Note de licence et de sécurité
 
-- **Licence**: le dépôt n'a pas de licence. L'ancien Lectura est en **MIT**. Je recommande MIT pour ce dépôt aussi, pour la cohérence, mais je ne l'ajoute pas sans accord écrit (règle 3 de la feuille de route).
-- **Licences de voix et de moteurs** à surveiller dès qu'une bibliothèque entre dans le projet : Piper maintenu = **GPL-3.0** (contamination si distribué), Kokoro = Apache-2.0, `sherpa-onnx` = Apache-2.0, ffmpeg = GPL/LGPL selon la compilation, Qt = LGPL. Chaque ajout sera noté dans `THIRD_PARTY_LICENSES.md` quand il y en aura.
-- **Aucune opération git destructive** n'a été faite. Aucun commit n'a été poussé sur une autre branche. Rien n'a été modifié hors de la branche de travail.
+- **Licence**: aucune pour l'instant (D4).
+- **Licences tierces à surveiller** : sherpa-onnx = Apache-2.0 (choix privilégié pour les voix), Kokoro = Apache-2.0, Piper maintenu = **GPL-3.0** (et chaque voix Piper a sa licence propre), ffmpeg = GPL/LGPL selon compilation, Qt = LGPL.
+- **Secrets** : aucune clé de signature, aucun fichier personnel, aucun secret n'a été ni ne sera copié dans le dépôt. Les APK de la Phase 1 sont **signés en débogage** ; la vraie signature viendra en Phase 5, avec les secrets propres à GitHub, jamais dans le dépôt.
+- **Opérations git** : aucune opération destructive. Aucun travail sur `main`. La PR #1 n'est **pas** fusionnée : elle attend ta relecture de la vision.
 
 ## 6. Idées en attente (hors périmètre)
 
-Notées pour ne pas les perdre, et **pas** travaillées tant que la phase en cours n'est pas validée.
-
-- Sous-titres importables au format SRT/VTT.
-- Modèles de scénarios pédagogiques (planches, cartes, chronologies).
-- Partager un projet par fichier, sans serveur.
-- Import de l'ancien format `.lectura`.
-- Voix supplémentaires et autres langues.
-- Pack de personnages réutilisable entre utilisateurs.
-- Version site web (navigateur) en plus des trois systèmes.
+- Sous-titres importables SRT/VTT ; modèles de scénarios pédagogiques ; partage de projet par fichier ; import de l'ancien format `.lectura` ; voix supplémentaires ; pack de personnages ; version site web.
 
 ## 7. Journal des phases
 
 | Date | Phase | Événement | Résultat |
 |---|---|---|---|
-| 2026-12-04 | 0 | Démarrage, analyse du dépôt | Dépôt vide confirmé, ancien projet inspecté |
+| 2026-12-04 | 0 | Analyse du dépôt | Dépôt vide confirmé, ancien projet inspecté |
 | 2026-12-04 | 0 | Documents produits | 5 fichiers, aucune ligne de code |
+| 2026-12-04 | 0 | Vision validée ; critères Phase 1 écrits | 2 fichiers de plus, en attente d'approbation |
 
 ## 8. Ce que j'attends de toi pour continuer
 
-1. Lire `VISION.md`, `COMPARAISON-TECHNOLOGIES.md` et `ROADMAP.md`.
-2. Répondre avec : **vision validée** (ou corrections) et **famille technologique** (A, B, C ou D).
-3. Si tu as déjà des éléments de l'ancien projet sous la main (personnages SVG, maquettes, liste des fonctions), les déposer quand tu veux — ils seront utilisés à la Phase 1 (partie 2) et à la Phase 4.
+1. Approuver (ou corriger) les **critères** de `PHASE-1-CRITERES.md`.
+2. Approuver (ou corriger) le **plan** de `PLAN-PHASE-1.md`.
+3. Dire si la **PR #1** peut être fusionnée après ta relecture de la vision.
+4. Répondre aux décisions **D3** (ordre des plateformes) et **D4** (licence) ; D5 quand tu veux, avant la Phase 2.
 
-Ensuite, je crée la branche de la Phase 1 et je commence par la mesure technique.
+Ensuite : branche `phase-1-prototype`, page de mesure, tests automatiques, compilation par GitHub Actions.

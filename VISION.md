@@ -1,7 +1,7 @@
 # Vision — Lectura Studio
 
 > Document de référence du produit. Il répond à trois questions : **à quoi ça sert**, **pour qui**, et **qu'est-ce qu'on livre d'abord**.
-> Dernière mise à jour : 4 décembre 2026 · Phase 0 · Statut : proposition à valider.
+> Dernière mise à jour : 4 décembre 2026 · Phase 0 · Statut : **vision validée le 4 décembre 2026**, corrections ponctuelles possibles (voir ETAT.md, décision D1).
 
 ---
 
