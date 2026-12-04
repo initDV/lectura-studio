@@ -1,7 +1,8 @@
 # Phase 1 — Critères de réussite (écrits avant toute mesure)
 
 > **Règle de base** : ce document est figé **avant** le premier essai. Les seuils ne bougent pas après coup, même si le résultat est décevant.
-> Rédigé le 4 décembre 2026 · Statut : **en attente de ton approbation** · Aucune mesure n'a encore été faite.
+> Rédigé le 4 décembre 2026 · **Approuvé le 4 décembre 2026, avec une modification** (C6 : 45 s de limite, 30 s de confort, ordinateur ancien).
+> Les autres critères sont inchangés. Aucune mesure n'a encore été faite.
 
 ---
 
@@ -43,7 +44,7 @@ Ce n'est pas une démonstration jolie. C'est un **go / no-go**. Si c'est no-go, 
 | **C3** | Synchronisation son / image | Décalage inférieur à **100 ms** sur toute la durée | Auto-vérification + ton œil (voir C7) |
 | **C4** | Lecture sur le téléphone | Le fichier **s'ouvre et se lit jusqu'au bout** dans le lecteur par défaut du téléphone, son audible | **Toi** |
 | **C5** | Acceptable pour TikTok | Téléversement en **brouillon** accepté sans erreur, aperçu non dégradé | **Toi** |
-| **C6** | Temps d'export — Linux | **≤ 30 s** (soit 2 × la durée de la vidéo). Confort : ≤ 15 s | Application |
+| **C6** | Temps d'export — Linux | **≤ 45 s** (3 × la durée de la vidéo). Confort : **≤ 30 s**. *Modifié par toi le 4 décembre : ordinateur ancien.* | Application |
 | **C7** | Temps d'export — Android | **≤ 45 s** (soit 3 × la durée). Confort : ≤ 30 s | Application |
 | **C8** | Fluidité de la scène | Aperçu ≥ **28 i/s** en moyenne **et** moins de **5 %** des images au-delà de 40 ms, sur 10 s | Application |
 | **C9** | Voix hors ligne en français | Synthèse de 15 s de parole en **≤ 3 s** (Linux) et **≤ 6 s** (Android), sans réseau | Application |
@@ -81,7 +82,7 @@ Ce n'est pas une démonstration jolie. C'est un **go / no-go**. Si c'est no-go, 
 | **3** | Android : format ou vitesse inacceptables | Encodeur natif Android (`MediaCodec` + `MediaMuxer`) exposé à l'interface web par un greffon | Moyen : vraie compétence Android |
 | **4** | Deux marches n'ont pas suffi | **Bascule de famille** : B (Godot) ou D (Compose) — **décidée avec toi**, jamais par moi seul | Élevé : on réécrit |
 
-Chaque marche est mesurée avec **les mêmes critères**. Un repli qui passe les critères est un succès, pas un échec : ce qui compte est que tu aies ta vidéo.
+Chaque marche est mesurée avec **les mêmes critères** (C6 : 45 s de limite, 30 s de confort). Un repli qui passe les critères est un succès, pas un échec : ce qui compte est que tu aies ta vidéo.
 
 ## 7. Ce qui ne compte pas comme un échec
 
@@ -116,8 +117,8 @@ Trois étapes, moins de dix minutes :
 
 Tant que ce document n'est pas approuvé, **aucune mesure n'est lancée** et **aucun code n'est écrit**.
 
-- [ ] J'approuve les critères C1 à C10 et les seuils.
-- [ ] J'approuve la règle de décision et l'échelle de repli.
-- [ ] J'approuve le budget d'effort (3 tentatives par cible, 2 marches).
+- [x] J'approuve les critères C1 à C10 et les seuils — **approuvé le 4 décembre 2026**, avec C6 ramené à 45 s / 30 s.
+- [x] J'approuve la règle de décision et l'échelle de repli — **approuvé**.
+- [x] J'approuve le budget d'effort (3 tentatives par cible, 2 marches) — **approuvé**.
 
-Réponse possible en une ligne : « critères approuvés », avec les seuils à changer s'il y en a.
+**Version applicable : celle-ci.** Tout changement de seuil ultérieur sera écrit ici, daté, et jamais appliqué rétroactivement à une mesure déjà faite.

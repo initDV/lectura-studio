@@ -19,7 +19,7 @@
 | Phase | Objectif | Ce que je verrai | Le test que je ferai | Statut | Date de validation |
 |---|---|---|---|---|---|
 | **0 — Cadrage** | Vision, comparatif technologique, feuille de route, fichier d'état | VISION.md, COMPARAISON-TECHNOLOGIES.md, ROADMAP.md, ETAT.md | Je relis et je valide la vision | **validé** (vision) — PR #1 en attente de fusion après relecture | 2026-12-04 |
-| **1 — Prototype technique** | Prouver que la famille A produit une vidéo **15 s, 9:16, MP4 H.264 + AAC** sur Linux et Android, avec un temps d'export et une fluidité mesurés | Le critère écrit (`PHASE-1-CRITERES.md`), le plan (`PLAN-PHASE-1.md`), puis un paquet Linux, un APK Android, une vidéo de 15 s, un rapport de mesure et un tableau GO / NO-GO | J'installe sur mon ProBook, je clique sur « Lancer la mesure », j'ouvre la vidéo ; je fais pareil sur mon téléphone **en mode avion**, puis je téléverse la vidéo en brouillon sur TikTok | à faire — **critères en attente d'approbation** | |
+| **1 — Prototype technique** | Prouver que la famille A produit une vidéo **15 s, 9:16, MP4 H.264 + AAC** sur Linux et Android, avec un temps d'export et une fluidité mesurés | Le critère écrit (`PHASE-1-CRITERES.md`), le plan (`PLAN-PHASE-1.md`), puis un paquet Linux, un APK Android, une vidéo de 15 s, un rapport de mesure et un tableau GO / NO-GO | J'installe sur mon ProBook, je clique sur « Lancer la mesure », j'ouvre la vidéo ; je fais pareil sur mon téléphone **en mode avion**, puis je téléverse la vidéo en brouillon sur TikTok | en cours — **critères approuvés le 2026-12-04** | |
 | **2 — Cœur de la V1 sur ordinateur** | De « je colle un texte » à « voici un MP4 » : interface réelle, texte découpé, personnage, voix, sous-titres | Une application Linux installable : je colle un texte, je choisis une voix, je clique sur Exporter, j'obtiens une 1080 × 1920 sous-titrée | Je colle un de mes textes de cours (30 à 90 s), j'exporte, j'ouvre sur mon téléphone et je juge sur pièce | à faire | |
 | **3 — Android et Windows** | Porter le même cœur sur Android et Windows ; vérifier le hors ligne réel | Un APK et un exécutable Windows avec les mêmes fonctions qu'en phase 2 | En **mode avion**, j'installe l'APK, je crée une vidéo, je l'exporte, je la lis et je la partage | à faire | |
 | **4 — Personnages et maquettes (V1 complète)** | Intégrer tes personnages vectoriels et tes maquettes, élément par élément, en modules propres | L'application de la V1 conforme à tes maquettes, avec ton catalogue de personnages | Je fais ma première vraie vidéo de cours, sans aide, et je la publie | à faire — dépend de D5 | |
@@ -38,7 +38,7 @@
 |---|---|---|---|
 | Format | MP4 H.264 1080 × 1920, AAC-LC, 30 i/s, moov avant données | idem | idem (informatif) |
 | Durée | 15,0 s ± 0,2 s, 450 images ± 2 | idem | idem |
-| Export | ≤ 30 s (confort ≤ 15 s) | ≤ 45 s (confort ≤ 30 s) | informatif |
+| Export | **≤ 45 s (confort ≤ 30 s)** | ≤ 45 s (confort ≤ 30 s) | informatif |
 | Fluidité | ≥ 28 i/s, moins de 5 % d'images longues | idem | informatif |
 | Voix | synthèse ≤ 3 s, hors ligne | ≤ 6 s, hors ligne, **en mode avion** | informatif |
 | Ouverture | dans le lecteur du téléphone | obligatoire | — |

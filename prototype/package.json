@@ -1,0 +1,23 @@
+{
+  "name": "lectura-studio-mesure",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mesure de la Phase 1 : un personnage dit une phrase, export MP4 9:16 vérifié.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "test": "node --test tests/",
+    "modele": "node tools/preparer-modele.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "mp4-muxer": "5.2.2",
+    "sherpa-onnx": "2.0.3"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4",
+    "vite": "^6.0.0"
+  }
+}

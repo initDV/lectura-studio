@@ -6,8 +6,8 @@
 ---
 
 **Dernière mise à jour** : 4 décembre 2026
-**Phase en cours** : Phase 0 — Cadrage (clôture) → **Phase 1 prête à démarrer, en attente de ton approbation**
-**Statut de la phase** : vision **validée** ; critères de la Phase 1 rédigés, **pas encore approuvés**
+**Phase en cours** : **Phase 1 — Prototype technique**, démarrée le 4 décembre 2026
+**Statut** : critères et plan approuvés ; D3 et D4 tranchées ; travail en cours sur la branche `phase-1-prototype`
 
 ---
 
@@ -27,8 +27,8 @@
 | # | Ce qu'il faut | État |
 |---|---|---|
 | 1 | Vision relue par toi | ☑ validée (le 4 décembre 2026) |
-| 2 | Critères de réussite approuvés (`PHASE-1-CRITERES.md`) | ☐ en attente |
-| 3 | Plan de la Phase 1 approuvé (`PLAN-PHASE-1.md`) | ☐ en attente |
+| 2 | Critères de réussite approuvés (`PHASE-1-CRITERES.md`) | ☑ approuvés le 4 décembre (C6 : 45 s / 30 s) |
+| 3 | Plan de la Phase 1 approuvé (`PLAN-PHASE-1.md`) | ☑ approuvé le 4 décembre |
 
 > Règle : aucun code de Phase 1 avant les cases 2 et 3.
 
@@ -86,7 +86,7 @@ Tester A **en premier**, avec les critères de `PHASE-1-CRITERES.md` déjà écr
 **En français simple**
 Sur quel système on construit d'abord sérieusement : ton ordinateur Linux, ou ton téléphone Android.
 
-**Mon état** : non décidé. Mon analyse de la Phase 0 penchait pour Linux d'abord.
+**Mon état** : **décision prise le 4 décembre 2026 : Linux d'abord**, et les **deux systèmes restent obligatoires** pour le go/no-go.
 
 **Ma recommandation**
 **Linux d'abord** (ton ProBook), puis Android. Raison : sur Linux, tu as le terminal sous la main, je vois tes messages d'erreur en copier-coller, et une correction se teste en une minute. Sur Android, chaque essai passe par un transfert d'APK, une installation et une réinstallation — trois à cinq fois plus lent pour une personne seule.
@@ -107,9 +107,9 @@ Sur quel système on construit d'abord sérieusement : ton ordinateur Linux, ou 
 **En français simple**
 Une licence, c'est le document qui dit ce que les autres ont le droit de faire avec ton code : le lire, le modifier, le revendre, en faire un produit fermé.
 
-**Mon état** : le dépôt n'a **aucune licence** pour l'instant. Ce n'est pas neutre : sans licence, la loi interdit la réutilisation par défaut, et le statut du logiciel devient flou si tu veux un jour collaborer ou publier un paquet.
+**Mon état** : **décision prise le 4 décembre 2026 : on reporte**. Le dépôt reste **sans licence** pour l'instant. Ce n'est pas neutre : sans licence, la loi interdit la réutilisation par défaut, et le statut du logiciel devient flou si tu veux un jour collaborer ou publier un paquet.
 
-**Ma recommandation**
+**Ma recommandation (non retenue pour l'instant)**
 **MIT**, comme l'ancien `Lectura`. Trois raisons : c'est la plus simple à comprendre (faire ce qu'on veut, garder la mention de copyright), c'est cohérent avec l'existant, et elle ne te ferme aucune porte — y compris commerciale.
 
 **Ce que ça change**
@@ -120,7 +120,8 @@ Une licence, c'est le document qui dit ce que les autres ont le droit de faire a
 
 **Point d'attention** : si on garde le moteur Piper **maintenu** (GPL-3.0), MIT devient de fait incompatible avec une distribution qui l'embarquerait. C'est pour cela que la Phase 1 privilégie un moteur **Apache-2.0** (sherpa-onnx) et des voix Piper dont chaque fichier a sa propre licence — et qu'une vérification de licence sera écrite dans `THIRD_PARTY-LICENCES.md` avant chaque intégration.
 
-**Conséquence si on ne décide pas** : on ne peut distribuer ni code, ni paquet, ni APK sans ambiguïté.
+**Conséquence du report** : le dépôt reste « tous droits réservés » par défaut. Aucun paquet n'est distribué comme produit fini pendant la Phase 1 (les fichiers de test le sont à titre de vérification technique, entre toi et moi). La licence devra être tranchée **avant la première diffusion publique**, au plus tard en Phase 5.
+**Règle appliquée en attendant** : je n'intègre que des composants à **licence permissive** (MIT, Apache-2.0, BSD, ISC), et je note chacun dans `THIRD_PARTY-LICENCES.md` dès la première intégration.
 
 ---
 
@@ -150,6 +151,9 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 |---|---|---|---|
 | D1 | Vision validée, corrections à venir si besoin | 2026-12-04 | validée |
 | D2 | Famille A (web + Tauri) retenue **comme hypothèse à tester** | 2026-12-04 | hypothèse, décision différée après Phase 1 |
+| D3 | **Linux d'abord**, Android juste après ; les deux restent obligatoires pour le go/no-go | 2026-12-04 | décidée |
+| D4 | **Licence reportée** : le dépôt reste sans licence ; seuls des composants à licence permissive sont intégrés | 2026-12-04 | décidée |
+| D5 | Tes éléments (SVG, maquettes, liste des fonctions) arrivent **au début de la Phase 2** | 2026-12-04 | décidée |
 
 ## 4. Ce qui est fait, partiel, ou absent
 
