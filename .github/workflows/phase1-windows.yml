@@ -1,0 +1,42 @@
+name: Phase 1 — Windows (informatif)
+
+# Windows n'a pas de critère go/no-go : cette compilation sert seulement à prouver que le même
+# code se compile et se lance ailleurs. Tu n'as pas de PC Windows, tu ne le testeras pas.
+on:
+  push:
+    branches: [phase-1-prototype]
+    paths: ['prototype/**', '.github/workflows/phase1-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Exécutable Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+      - name: Préparer la voix
+        working-directory: prototype
+        run: npm run modele
+        continue-on-error: true
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+      - name: Compiler Tauri (exe)
+        working-directory: prototype
+        run: npx tauri build --no-bundle
+      - name: Publier l'exécutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-mesure-windows
+          path: prototype/src-tauri/target/release/*.exe
+          if-no-files-found: warn

@@ -1,0 +1,80 @@
+name: Phase 1 — Linux
+
+# Compile le prototype de mesure pour Linux (deb + AppImage) et publie les artefacts.
+# Déclenchement : à chaque poussée sur phase-1-prototype, ou manuellement (onglet Actions).
+on:
+  push:
+    branches: [phase-1-prototype]
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/phase1-linux.yml'
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Tests (node)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer
+        working-directory: prototype
+        run: npm ci
+      - name: Tests
+        working-directory: prototype
+        run: node --test tests/*.test.js
+      - name: Compilation de l'interface
+        working-directory: prototype
+        run: npm run build
+
+  linux:
+    name: Paquet Linux
+    needs: tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dépendances système de Tauri (WebKitGTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf build-essential curl wget file libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+      - name: Préparer la voix (modèle + moteur)
+        working-directory: prototype
+        run: npm run modele
+        continue-on-error: true
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+      - name: Compiler Tauri (deb + AppImage)
+        working-directory: prototype
+        run: npx tauri build --bundles deb,appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ''
+      - name: Publier les paquets
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-mesure-linux
+          path: |
+            prototype/src-tauri/target/release/bundle/deb/*.deb
+            prototype/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: warn
+      - name: Publier le journal de compilation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-linux
+          path: prototype/src-tauri/target/release/bundle
+          if-no-files-found: ignore

@@ -1,0 +1,64 @@
+name: Phase 1 — Android
+
+# Compile l'APK (Tauri mobile). Aucune clé de signature personnelle : la signature de débogage
+# de l'automatisation suffit pour un test d'installation. La vraie signature viendra en Phase 5.
+on:
+  push:
+    branches: [phase-1-prototype]
+    paths: ['prototype/**', '.github/workflows/phase1-android.yml']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: APK (débogage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: SDK Android
+        uses: android-actions/setup-android@v3
+      - name: NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "ndk;26.3.11579264"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+      - name: Préparer la voix
+        working-directory: prototype
+        run: npm run modele
+        continue-on-error: true
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build
+      - name: Ajouter la cible Android
+        working-directory: prototype
+        run: npx tauri android init --ci
+      - name: Compiler l'APK
+        working-directory: prototype
+        run: npx tauri android build --apk --target aarch64
+        env:
+          NDK_HOME: ${{ env.NDK_HOME }}
+      - name: Publier l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-mesure-android
+          path: prototype/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+      - name: Publier le journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-android
+          path: prototype/src-tauri/gen/android/app/build/outputs/logs
+          if-no-files-found: ignore
