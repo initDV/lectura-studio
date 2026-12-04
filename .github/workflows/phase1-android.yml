@@ -3,7 +3,7 @@ name: Phase 1 — Android
 # Compile l'APK (Tauri mobile), signé en débogage. Aucune clé personnelle.
 on:
   push:
-    branches: [phase-1-prototype]
+    branches: [arena/2d602369-lectura-studio]
     paths: ['prototype/**', '.github/workflows/phase1-android.yml']
   workflow_dispatch:
 

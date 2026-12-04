@@ -4,7 +4,7 @@ name: Phase 1 — Épreuve vidéo (laboratoire)
 # écrit un MP4, puis notre vérificateur relit le fichier. Aucune interface, aucun clic.
 on:
   push:
-    branches: [phase-1-prototype]
+    branches: [arena/2d602369-lectura-studio]
     paths: ['prototype/tools/epreuve-video.mjs', '.github/workflows/phase1-epreuve.yml']
   workflow_dispatch:
 

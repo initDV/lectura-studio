@@ -5,7 +5,7 @@ name: Phase 1 — Linux
 # même quand le téléchargement des journaux GitHub n'est pas accessible.
 on:
   push:
-    branches: [phase-1-prototype]
+    branches: [arena/2d602369-lectura-studio]
     paths: ['prototype/**', '.github/workflows/phase1-linux.yml']
   workflow_dispatch:
     inputs:

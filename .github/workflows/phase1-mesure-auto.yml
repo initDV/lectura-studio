@@ -4,7 +4,7 @@ name: Phase 1 — Mesure automatique (laboratoire)
 # Ce n'est PAS ton ProBook : les chiffres sont un plancher, pas une promesse.
 on:
   push:
-    branches: [phase-1-prototype]
+    branches: [arena/2d602369-lectura-studio]
     paths: ['prototype/**', '.github/workflows/phase1-mesure-auto.yml']
   workflow_dispatch:
 
