@@ -8,7 +8,7 @@
 
 import { DECORS, repliqueA } from './scenario.js';
 import { contenuVisible } from './contenu.js';
-import { DISPOSITIONS, DISPOSITION_DEFAUT, LIGNE_SOL, compositionPour, lireDisposition, placerPersonnage } from './disposition.js';
+import { DISPOSITIONS, DISPOSITION_DEFAUT, LIGNE_SOL, compositionPour, lireDisposition, placerPersonnage, zoneContenu } from './disposition.js';
 
 // On réexporte : les tests et l'interface importent d'ici depuis le début.
 export { DISPOSITIONS, DISPOSITION_DEFAUT };
@@ -67,8 +67,12 @@ export function dessinerAtelier(ctx, o) {
   ctx.fillRect(0, 0, W, H);
 
   // --- Halo derrière le personnage (il suit sa position depuis qu'il est à gauche)
-  const haloX = d.persoX === null ? W / 2 : (d.persoX + d.persoLargeurMax / 2) * W;
-  const haloY = H * (comp.sol - comp.persoH * 0.45);
+  const ratioPerso = o.personnage
+    ? (o.personnage.naturalWidth / o.personnage.naturalHeight || 240 / 600)
+    : 240 / 600;
+  const placePerso = placerPersonnage(o.disposition, W, H, ratioPerso);
+  const haloX = placePerso.x + placePerso.largeur / 2;
+  const haloY = placePerso.y + placePerso.hauteur * 0.45;
   // Le halo se mesure à la plus petite dimension : sinon il déborde en paysage.
   const haloR = Math.min(W, H) * (d.persoX === null ? 0.72 : 0.46);
   const halo = ctx.createRadialGradient(haloX, haloY, W * 0.04, haloX, haloY, haloR);
@@ -89,10 +93,8 @@ export function dessinerAtelier(ctx, o) {
 
   // --- Le personnage, rangé à gauche (ou au centre si on le demande)
   if (o.personnage) {
-    const ratio = o.personnage.naturalWidth / o.personnage.naturalHeight || 240 / 600;
-    const place = placerPersonnage(o.disposition, W, H, ratio);
-    ctx.drawImage(o.personnage, place.x, place.y, place.largeur, place.hauteur);
-    o._zonePerso = place;
+    ctx.drawImage(o.personnage, placePerso.x, placePerso.y, placePerso.largeur, placePerso.hauteur);
+    o._zonePerso = placePerso;
   }
 
   const enPaysage = W / H > 1.15;
@@ -106,10 +108,10 @@ export function dessinerAtelier(ctx, o) {
     const hautContenu = H * (enPaysage ? 0.06 : 0.10);
     const basContenu = H * (enPaysage ? comp.sol - 0.04 : 0.74);
     // Le personnage occupe la gauche : on lui réserve franchement sa bande.
-    // En paysage, on réserve la bande du personnage et on laisse une vraie marge à droite.
-    const margeDroite = enPaysage ? 0.06 : 0.05;
-    const xContenu = Math.max(d.contenuX, d.persoX === null ? 0 : d.persoX + d.persoLargeurMax + 0.02) * W;
-    const largeurContenu = W * (1 - margeDroite) - xContenu;
+    // La bande de gauche s'élargit avec le personnage : le contenu ne peut pas passer dessous.
+    const zone = zoneContenu(o.disposition, W, H, ratioPerso, enPaysage ? 0.02 : 0.03);
+    const xContenu = zone.x;
+    const largeurContenu = zone.largeur;
     dessinerContenu(ctx, contenu, {
       W, H, decor,
       x: xContenu,

@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dessinerAtelier, DISPOSITIONS, DISPOSITION_DEFAUT } from '../src/atelier/dessin-atelier.js';
-import { placerPersonnage, LIGNE_SOL, compositionPour } from '../src/atelier/disposition.js';
+import { placerPersonnage, compositionPour, zoneContenu } from '../src/atelier/disposition.js';
 import { nouvelleScene, nouvelleReplique, chargerLocal, FORMATS } from '../src/atelier/scenario.js';
 import {
   contenuTitre, contenuPoints, contenuHologramme, contenuVide, contenuParDefaut,
@@ -66,7 +66,9 @@ test('le personnage atterrit dans la bande de gauche, pas au centre', () => {
   assert.ok(dessin, 'le personnage n’a pas été dessiné');
   const [, x, , largeur] = dessin;
   assert.ok(x < 1080 * 0.10, `le personnage commence trop à droite : x=${x}`);
-  assert.ok(x + largeur <= 1080 * 0.40, `le personnage déborde de sa bande : fin=${x + largeur}`);
+  // Bande de gauche : 40 % de la largeur comme bande annoncée, mais le personnage
+  // peut aller jusqu'à 55 % en portrait pour atteindre 80 % de la hauteur.
+  assert.ok(x + largeur <= 1080 * 0.55 + 1, `le personnage déborde de sa bande : fin=${x + largeur}`);
 });
 
 test('le personnage ne recouvre jamais la zone du contenu', () => {
@@ -80,13 +82,13 @@ test('le contenu ne déborde pas par la droite', () => {
   assert.ok(d.contenuX + d.contenuL <= 1, `contenu jusqu’à ${d.contenuX + d.contenuL} > 1`);
 });
 
-test('un dessin très large reste dans la bande de gauche', () => {
+test('un dessin très large ne mange pas plus de 55 % de la largeur', () => {
   const ctx = fauxContexte();
   // Personnage trapu : 600 de large pour 300 de haut.
   dessinerAtelier(ctx, { largeur: 1080, hauteur: 1920, scene: scene(), tMs: 0,
     personnage: { naturalWidth: 600, naturalHeight: 300 } });
   const [, x, , largeur] = ctx.appels.find((a) => a[0] === 'drawImage');
-  assert.ok(x + largeur <= 1080 * 0.40 + 1, `débordement : fin=${x + largeur}`);
+  assert.ok(x + largeur <= 1080 * 0.55 + 1, `débordement : fin=${x + largeur}`);
 });
 
 test('la mise en scène fonctionne aussi en carré et en paysage', () => {
@@ -98,53 +100,67 @@ test('la mise en scène fonctionne aussi en carré et en paysage', () => {
   }
 });
 
-test('le personnage pose les pieds sur le sol, quelle que soit sa forme', () => {
-  // Piège vécu : un dessin trapu rétréci en largeur flottait au-dessus du sol.
+test('le personnage occupe 75 à 80 % de la hauteur, sauf en portrait où le contenu le limite', () => {
+  // Consigne du 4 décembre 2026 : « environ 75 % à 80 % de la hauteur ».
+  //
+  // En carré et en paysage, c'est tenu (78 %).
+  // En portrait 9:16, le dessin du robot est étroit (ratio 0,4) : faire 80 % de la
+  // hauteur réclamerait 62 % de la largeur, et il ne resterait que 33 % de l'image
+  // au texte. On plafonne donc son bord droit à 55 % et il atteint ~72 %.
+  // Ce n'est pas un oubli : c'est le meilleur compromis entre ta consigne 1
+  // (personnage plus grand) et la place du contenu.
+  for (const [l, h, mini] of [[1080, 1920, 0.70], [1080, 1080, 0.74], [1920, 1080, 0.74]]) {
+    const place = placerPersonnage('gauche', l, h, 240 / 600);
+    const part = place.hauteur / h;
+    assert.ok(part >= mini && part <= 0.82,
+      `${l}x${h} : le personnage occupe ${(part * 100).toFixed(0)} % de la hauteur, attendu au moins ${(mini * 100).toFixed(0)} %`);
+  }
+});
+
+test('les pieds touchent la ligne du sol, dans les trois formats', () => {
   for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
     const sol = compositionPour(l, h).sol;
-    for (const ratio of [0.1, 0.4, 0.75, 2, 5]) {
+    for (const ratio of [0.2, 0.4, 0.75, 2, 5]) {
       const place = placerPersonnage('gauche', l, h, ratio);
       assert.ok(Math.abs(place.y + place.hauteur - h * sol) < 1,
         `${l}x${h} ratio ${ratio} : pieds à ${(place.y + place.hauteur).toFixed(0)} au lieu de ${h * sol}`);
-      assert.ok(place.x >= 0 && place.x + place.largeur <= l * 0.40,
-        `${l}x${h} ratio ${ratio} : le personnage sort de sa bande`);
     }
   }
 });
 
-test('aucun grand vide sous les pieds du personnage, dans aucun format', () => {
-  // Défaut vu à l'écran le 4 décembre 2026 : une bande noire de la hauteur d'un
-  // tiers de l'image en bas du cadre, parce que le sol restait à 72 %.
-  const cas = [[1080, 1920, 0.20], [1080, 1080, 0.12], [1920, 1080, 0.08]];
-  for (const [l, h, videMax] of cas) {
-    const place = placerPersonnage('gauche', l, h, 240 / 600);
-    const vide = (h - (place.y + place.hauteur)) / h;
-    assert.ok(vide <= videMax, `${l}x${h} : ${Math.round(vide * 100)} % de vide en bas, max ${Math.round(videMax * 100)} %`);
+test('la ligne du sol est vers le bas du cadre (environ 85 %)', () => {
+  for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+    const sol = compositionPour(l, h).sol;
+    assert.ok(sol >= 0.84 && sol <= 0.88, `${l}x${h} : sol à ${(sol * 100).toFixed(0)} %, attendu ~85 %`);
   }
 });
 
-test("la composition s'adapte à la forme : le sol descend en paysage", () => {
-  // Défaut vu à l'écran : en 16:9 le sol restait à 72 % de la hauteur, laissant
-  // un cadre presque carré et vide en bas.
-  const portrait = compositionPour(1080, 1920);
-  const carre = compositionPour(1080, 1080);
-  const paysage = compositionPour(1920, 1080);
-  assert.ok(portrait.sol < carre.sol, 'le carré devrait poser son sol plus bas que le portrait');
-  assert.ok(carre.sol < paysage.sol, 'le paysage devrait poser son sol plus bas que le carré');
-  // Et le personnage doit occuper franchement le cadre en paysage.
-  assert.ok(paysage.persoH > portrait.persoH, 'le personnage devrait être plus grand en paysage');
+test('le personnage ne dépasse pas 55 % de la largeur : il reste de la place au contenu', () => {
+  for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+    for (const ratio of [0.1, 0.356, 1, 4]) {
+      const place = placerPersonnage('gauche', l, h, ratio);
+      assert.ok(place.largeur <= l * 0.55 + 1,
+        `${l}x${h} ratio ${ratio} : ${(place.largeur / l * 100).toFixed(0)} % de la largeur`);
+    }
+  }
 });
 
-test('en paysage, le personnage reste dans sa bande et le contenu ne le recouvre pas', () => {
-  const ctx = fauxContexte();
-  const s = nouvelleScene({ contenu: contenuTitre('Un titre assez long pour tenir sur une ligne') });
-  s.format = 'paysage';
-  dessinerAtelier(ctx, { largeur: 1920, hauteur: 1080, scene: s, tMs: 0, personnage: image, sousTitres: false });
-  const [, x, , largeur] = ctx.appels.find((a) => a[0] === 'drawImage');
-  assert.ok(x + largeur <= 1920 * 0.40, `personnage hors bande en paysage : fin=${x + largeur}`);
-  const textes = ctx.appels.filter((a) => a[0] === 'fillText');
-  assert.ok(textes.length > 0, 'le titre ne s’affiche pas en paysage');
-  assert.ok(textes.every((t) => t[2] >= 1920 * 0.40 - 1), 'le texte empiète sur le personnage');
+test('le contenu commence après le personnage, jamais dessous', () => {
+  for (const [l, h] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+    const place = placerPersonnage('gauche', l, h, 240 / 600);
+    const zone = zoneContenu('gauche', l, h, 240 / 600);
+    assert.ok(zone.x >= place.x + place.largeur,
+      `${l}x${h} : le contenu commence à ${zone.x.toFixed(0)} alors que le personnage finit à ${(place.x + place.largeur).toFixed(0)}`);
+    assert.ok(zone.x + zone.largeur <= l, `${l}x${h} : le contenu dépasse à droite`);
+  }
+});
+
+test('aucun grand vide sous les pieds du personnage', () => {
+  for (const [l, h, videMax] of [[1080, 1920, 0.18], [1080, 1080, 0.15], [1920, 1080, 0.15]]) {
+    const place = placerPersonnage('gauche', l, h, 240 / 600);
+    const vide = (h - (place.y + place.hauteur)) / h;
+    assert.ok(vide <= videMax, `${l}x${h} : ${(vide * 100).toFixed(0)} % de vide en bas`);
+  }
 });
 
 test('la disposition « centre » reste disponible pour comparer', () => {
