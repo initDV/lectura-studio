@@ -84,15 +84,15 @@ C'est la cause réelle de mes tentatives qui n'aboutissaient pas. La mesure a é
 
 ## 5. Les liens
 
-| Cible | Chemin |
+| Cible | Lien direct (vérifié, compilation `07a6cb2`) |
 |---|---|
-| Linux `.deb` + `.AppImage` — **204 Mo** | `https://github.com/initDV/lectura-studio/actions` → **Phase 1 — Linux** (rond vert) → *Artifacts* → `lectura-studio-mesure-linux` |
-| Android `.apk` — **65,8 Mo** | même page → **Phase 1 — Android** → `lectura-studio-mesure-android` |
-| Windows `.exe` — **65 Mo** (non testé) | même page → **Phase 1 — Windows (informatif)** → `lectura-studio-mesure-windows` |
+| Linux `.deb` + `.AppImage` — **204 Mo** | https://github.com/initDV/lectura-studio/actions/runs/47353771944 → section *Artifacts* → `lectura-studio-mesure-linux` |
+| Android `.apk` — **65,8 Mo** | https://github.com/initDV/lectura-studio/actions/runs/47353771872 → *Artifacts* → `lectura-studio-mesure-android` |
+| Windows `.exe` — **65 Mo** (non testé) | https://github.com/initDV/lectura-studio/actions/runs/47353771852 → *Artifacts* → `lectura-studio-mesure-windows` |
 | Mesure automatique | même page → **Phase 1 — Mesure automatique** → `mesure-automatique` |
 | Guide pas à pas | `prototype/GUIDE-TEST.md` |
 
-> Les artefacts GitHub expirent au bout de 90 jours. Les liens ci-dessus pointent sur la page Actions, pas sur un fichier direct : c'est volontaire, les URL directes expirent en quelques minutes.
+> Les liens pointent sur **la page de la compilation réussie**, pas sur un fichier direct : les URL directes d'artefacts expirent en quelques minutes et obligent à être connecté. Celles-ci restent valables jusqu'au **4 mars 2027**.
 
 ## 6. Le budget de tentatives — état exact
 

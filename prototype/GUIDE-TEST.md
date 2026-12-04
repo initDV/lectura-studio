@@ -5,6 +5,20 @@
 
 ---
 
+## Liens directs (vérifiés le 4 décembre 2026, compilation `07a6cb2`)
+
+| Ce que tu télécharges | Lien |
+|---|---|
+| **Paquet Linux** (`.deb` + `.AppImage`, 204 Mo) | https://github.com/initDV/lectura-studio/actions/runs/47353771944 |
+| **APK Android** (65,8 Mo) | https://github.com/initDV/lectura-studio/actions/runs/47353771872 |
+| Exécutable Windows (65 Mo, à titre informatif) | https://github.com/initDV/lectura-studio/actions/runs/47353771852 |
+| Page de toutes les compilations | https://github.com/initDV/lectura-studio/actions |
+
+Sur chaque page de compilation : descendre jusqu'à la section **Artifacts** (en bas), puis cliquer sur le nom de l'archive.
+L'archive contient un `.zip` : l'extraire avant de chercher le `.deb` ou l'`.apk`.
+
+---
+
 ## A. Sur ton ProBook Ubuntu (Linux)
 
 ### A1. Télécharger le paquet
@@ -84,8 +98,8 @@ Copie-moi les 40 lignes. C'est le message d'erreur exact qui permet de corriger.
 
 ### B1. Télécharger l'APK
 
-1. Ouvrir **https://github.com/initDV/lectura-studio/actions** sur l'ordinateur.
-2. Cliquer sur **« Phase 1 — Android »** (la plus récente, rond vert).
+1. Ouvrir directement : **https://github.com/initDV/lectura-studio/actions/runs/47353771872**
+2. Descendre jusqu'à la section **Artifacts** (en bas de la page).
 3. Télécharger l'artefact **`lectura-studio-mesure-android`** (**65,8 Mo**), l'extraire.
 4. Dans le dossier extrait, repérer le fichier `.apk` (chemin après extraction : généralement
    `app/outputs/apk/universal/release/app-universal-release.apk` ou `…/aarch64/release/app-aarch64-release.apk`).
