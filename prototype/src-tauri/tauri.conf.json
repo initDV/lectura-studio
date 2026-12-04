@@ -34,6 +34,10 @@
       "icons/icon.ico"
     ],
     "category": "Video",
-    "shortDescription": "Mesure de la Phase 1"
+    "shortDescription": "Mesure de la Phase 1",
+    "android": {
+      "minSdkVersion": 24,
+      "versionCode": 1
+    }
   }
 }

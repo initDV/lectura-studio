@@ -35,7 +35,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          # Quatre architectures : bras 64 et 32 bits, x86 32 et 64 bits.
+          # Un APK limité à arm64 est refusé avec « pas d'ABI compatible » sur un téléphone 32 bits.
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -63,7 +65,7 @@ jobs:
         id: apk
         working-directory: prototype
         continue-on-error: true
-        run: npx tauri android build --apk --target aarch64 > ../journal-apk.txt 2>&1
+        run: npx tauri android build --apk --split-per-abi > ../journal-apk.txt 2>&1
 
       - name: Publier journaux
         if: always()
@@ -74,7 +76,29 @@ jobs:
             journal-init-android.txt
             journal-apk.txt
             journal-modele-android.txt
+            journal-apk-caracteristiques.txt
           if-no-files-found: warn
+
+      - name: Caractéristiques réelles des APK (architecture, minSdk, signature)
+        if: always()
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          {
+            echo "=== APK produits ==="
+            find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*.apk" -printf "%s\t%p\n" 2>/dev/null | sort -rn
+            echo
+            for APK in $(find prototype/src-tauri/gen/android/app/build/outputs/apk -name "*.apk" 2>/dev/null); do
+              echo "--- $APK ---"
+              echo "architecture(s) :"
+              unzip -l "$APK" | grep -o "lib/[^/]*/" | sort -u
+              echo "sdk minimal :"
+              "$BT/aapt2" dump badging "$APK" 2>/dev/null | grep -E "sdkVersion|targetSdkVersion|package:|native-code" || echo "(aapt2 indisponible)"
+              echo "signature :"
+              "$BT/apksigner" verify --print-certs "$APK" 2>&1 | head -4
+              echo
+            done
+          } > ../journal-apk-caracteristiques.txt 2>&1
+          cat ../journal-apk-caracteristiques.txt
 
       - name: Publier l'APK
         if: always()
@@ -83,6 +107,14 @@ jobs:
           name: lectura-studio-mesure-android
           path: prototype/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
+
+      - name: Résumé des APK dans les annotations
+        if: always()
+        run: |
+          if [ -f journal-apk-caracteristiques.txt ]; then
+            EXTRAIT=$(cat journal-apk-caracteristiques.txt | tr '\n' '|' | tr -d '\r' | cut -c1-30000)
+            echo "::notice title=APK : architectures et signature::$EXTRAIT"
+          fi
 
       - name: Résultat
         if: steps.init.outcome == 'failure' || steps.apk.outcome == 'failure'

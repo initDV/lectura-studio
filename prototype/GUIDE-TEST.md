@@ -202,12 +202,25 @@ débogage**, pas avec une clé d'auteur. Tu peux retirer l'autorisation après l
 - tes 5 réponses ci-dessus
 - le modèle du téléphone et la version d'Android (Réglages → À propos du téléphone)
 
-### B6. Si Android refuse l'installation
+### B6. Si Android refuse l'installation — les six causes possibles
 
-Message fréquent : **« Application non installée »** ou **« Ce fichier est dangereux »**.
-- Vérifier que l'APK n'est pas encore dans une archive `.zip`.
-- Autoriser l'installation depuis le gestionnaire de fichiers (Réglages → Applications → Spécial → Installer des applications inconnues).
-- Me copier le message exact.
+Il faut **le message exact**, mot pour mot : c'est lui qui désigne la cause.
+
+| Message affiché | Cause | Solution |
+|---|---|---|
+| **« Application non installée »** sans autre détail, ou **« incompatible avec votre appareil »** | L'APK ne contient pas l'architecture du téléphone (il était compilé pour `arm64` seulement) | **APK corrigé** (multi-architectures) : retélécharger |
+| **« Votre appareil n'est pas compatible »**, **« nécessite une version plus récente d'Android »** | Tauri vise **Android 7.0 (API 24)** minimum ; si le téléphone est plus ancien, c'est bloquant | Me dire la version d'Android (Réglages → À propos) |
+| **« Élément bloqué par Play Protect »** | Play Protect refuse un APK signé en débogage | Appuyer sur **« Installer quand même »** / **Plus de détails → Installer quand même** |
+| **« Ce fichier est dangereux »** ou l'installation ne démarre pas | Fichier incomplet (`.zip` non extrait, ou téléchargement interrompu) | Extraire l'archive, vérifier la taille (65 Mo) |
+| **« Aucune application pour ouvrir ce type de fichier »** | L'APK est encore **dans** le `.zip` | Extraire, puis ouvrir le `.apk` |
+| **« Installation bloquée par une autre application »** | Un profil professionnel ou un antivirus bloque | Désactiver temporairement, ou tester sur un autre compte |
+
+**Ce qu'il me faut de toi, même si tu ne réussis pas :**
+1. le **message exact** (une photo de l'écran suffit, ou le texte tapé à la main) ;
+2. la **version d'Android** (Réglages → À propos du téléphone → Version d'Android) ;
+3. le **modèle** du téléphone.
+
+Avec ces trois informations, je sais si le problème vient de l'APK (de mon côté) ou du téléphone (et je propose alors la mesure sur ton ProBook seulement, avec une marche de repli).
 
 ---
 
