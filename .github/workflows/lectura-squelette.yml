@@ -40,9 +40,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
 
-      - name: Compiler l'APK
+      - name: Compiler APK
         working-directory: lectura
-        run: gradle :androidApp:assembleDebug --no-daemon
+        run: |
+          set +e
+          gradle :androidApp:assembleDebug --no-daemon --stacktrace > ../journal-android.txt 2>&1
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "::error title=APK : echec===DEBUT==="
+            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-android.txt | head -18 || true
+            echo "::error title=APK : dernieres lignes==="
+            tail -18 ../journal-android.txt || true
+            exit $code
+          fi
 
       - name: Rassembler l'APK
         run: |
@@ -87,9 +98,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
 
-      - name: Compiler le paquet Debian
+      - name: Compiler paquet Debian
         working-directory: lectura
-        run: gradle :desktopApp:packageDeb --no-daemon
+        run: |
+          set +e
+          gradle :desktopApp:packageDeb --no-daemon --stacktrace > ../journal-linux.txt 2>&1
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "::error title=paquet Debian : echec===DEBUT==="
+            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-linux.txt | head -18 || true
+            echo "::error title=paquet Debian : dernieres lignes==="
+            tail -18 ../journal-linux.txt || true
+            exit $code
+          fi
 
       - name: Rassembler le .deb
         run: |
@@ -146,7 +168,18 @@ jobs:
       - name: Compiler les installateurs
         working-directory: lectura
         shell: bash
-        run: gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon
+        run: |
+          set +e
+          gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon --stacktrace > ../journal-windows.txt 2>&1
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "::error title=Installateurs Windows : echec===DEBUT==="
+            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-windows.txt | head -18 || true
+            echo "::error title=Installateurs Windows : dernieres lignes==="
+            tail -18 ../journal-windows.txt || true
+            exit $code
+          fi
 
       - name: Rassembler les installateurs
         shell: bash
