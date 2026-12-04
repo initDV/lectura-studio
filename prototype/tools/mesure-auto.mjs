@@ -74,7 +74,7 @@ try {
   // 2 — mesure complète
   const t0 = Date.now();
   await page.click('#btn-mesure');
-  await page.waitForFunction(() => document.querySelector('#etape')?.textContent?.includes('terminée') || document.querySelector('#etape')?.textContent?.includes('erreur'), { timeout: 600000 });
+  await page.waitForFunction(() => document.querySelector('#etape')?.textContent?.includes('terminée') || document.querySelector('#etape')?.textContent?.includes('erreur'), { timeout: 240000 }).catch(() => { throw new Error('La mesure n’a pas fini en 4 minutes — voir la capture.'); });
   rapport.etapes.dureeMesureS = Math.round((Date.now() - t0) / 1000);
   rapport.etapes.journal = await page.$eval('#journal', (e) => e.innerText.split('\n').filter(Boolean).slice(0, 25));
   rapport.etapes.bilan = await page.$eval('#bilan', (e) => e.innerText);
