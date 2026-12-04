@@ -121,22 +121,40 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
 
-      - name: Télécharger Linux (ce run) et Android (run indiqué)
+      # Fichiers Linux produits par le job ci-dessus, dans ce même run.
+      - name: Récupérer les paquets Linux de ce run
+        uses: actions/download-artifact@v4
+        with:
+          name: lectura-studio-mesure-linux
+          path: depot/linux
+
+      # Fichiers Android / Windows : artefacts d'autres runs, désignés à la main.
+      - name: Récupérer Android et Windows (runs indiqués)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p depot
-          cp -r "$GITHUB_WORKSPACE/../artefacts" depot/linux 2>/dev/null || true
           if [ -n "${{ inputs.run_android }}" ]; then
-            gh run download "${{ inputs.run_android }}" -R "${{ github.repository }}" -n lectura-studio-mesure-android -D depot/android || true
+            gh run download "${{ inputs.run_android }}" -R "${{ github.repository }}" \
+              -n lectura-studio-mesure-android -D depot/android \
+              || echo "::warning::Artefact Android non récupéré (run ${{ inputs.run_android }})"
           fi
           if [ -n "${{ inputs.run_windows }}" ]; then
-            gh run download "${{ inputs.run_windows }}" -R "${{ github.repository }}" -n lectura-studio-mesure-windows -D depot/windows || true
+            gh run download "${{ inputs.run_windows }}" -R "${{ github.repository }}" \
+              -n lectura-studio-mesure-windows -D depot/windows \
+              || echo "::warning::Artefact Windows non récupéré (run ${{ inputs.run_windows }})"
           fi
-          find depot -type f | head -20
+          echo "Contenu récupéré :"
+          find depot -type f | sort
+          # Les artefacts gardent leurs sous-dossiers (deb/, appimage/, apk/, ...) :
+          # on aplatit pour que les fichiers soient faciles à trouver.
+          find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) \
+            -exec cp -v {} depot/ \;
+          echo "Fichiers à publier :"
+          find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort
 
       - name: Notes et empreintes
         run: |
@@ -147,21 +165,34 @@ jobs:
             echo
             echo "| Fichier | Taille | SHA-256 |"
             echo "|---|---|---|"
-            find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
+            find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \) | sort | while read -r f; do
               echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
             done
             echo
-            echo "## Android"
-            echo "- Prendre \`app-universal-release.apk\` (toutes architectures) s'il existe."
-            echo "- Signé en débogage : Play Protect peut demander « Installer quand même »."
+            echo "## Android — quel APK prendre ?"
             echo
-            echo "## Linux"
+            echo "Plusieurs fichiers APK : chacun correspond à une architecture de processeur."
+            echo "Prendre **dans cet ordre** le premier qui existe :"
+            echo
+            echo "1. \`app-arm64-v8a-release.apk\` — téléphones récents (la quasi-totalité)"
+            echo "2. \`app-armeabi-v7a-release.apk\` — téléphones anciens / entrée de gamme 32 bits"
+            echo "3. \`app-x86_64-release.apk\` — tablette ou émulateur Intel"
+            echo
+            echo "Si l'installation est refusée avec « pas d'ABI compatible », prendre l'APK 32 bits"
+            echo "(\`armeabi-v7a\`) : c'est le signe d'un téléphone plus ancien."
+            echo
+            echo "Signé en débogage : Play Protect demandera « Installer quand même »."
+            echo
+            echo "## Linux — deux façons"
+            echo
+            echo "Sans rien installer (recommandé, pas de mot de passe) :"
+            echo '```bash'
+            echo 'chmod +x lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo './lectura-studio-mesure_0.1.0_amd64.AppImage'
+            echo '```'
+            echo "Ou installation classique :"
             echo '```bash'
             echo 'sudo apt install ./lectura-studio-mesure_0.1.0_amd64.deb'
-            echo '```'
-            echo "ou sans installation :"
-            echo '```bash'
-            echo 'chmod +x lectura-studio-mesure_0.1.0_amd64.AppImage && ./lectura-studio-mesure_0.1.0_amd64.AppImage'
             echo '```'
           } > NOTES.md
           cat NOTES.md
@@ -171,12 +202,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="phase1-mesure"
-          gh release delete "$TAG" --yes -R "${{ github.repository }}" --cleanup-tag 2>/dev/null || true
-          FICHIERS=$(find depot -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \))
+          FICHIERS=$(find depot -maxdepth 1 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.apk" -o -name "*.exe" \))
           echo "Fichiers joints :"; echo "$FICHIERS"
           if [ -z "$FICHIERS" ]; then echo "::error::Aucun fichier à publier"; exit 1; fi
-          gh release create "$TAG" $FICHIERS -R "${{ github.repository }}" \
-            --title "Phase 1 — fichiers de mesure (version de test)" \
-            --notes-file NOTES.md
+          if gh release view "$TAG" -R "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "La version existe déjà : mise à jour des fichiers."
+            gh release upload "$TAG" $FICHIERS -R "${{ github.repository }}" --clobber
+            gh release edit "$TAG" -R "${{ github.repository }}" --notes-file NOTES.md
+          else
+            gh release create "$TAG" $FICHIERS -R "${{ github.repository }}" \
+              --title "Phase 1 — fichiers de mesure (version de test)" \
+              --notes-file NOTES.md
+          fi
           gh release view "$TAG" -R "${{ github.repository }}" --json url,assets \
             --jq '"Version : " + .url, (.assets[] | "  " + .name + " — " + ((.size/1048576*10|floor)/10|tostring) + " Mo")'
