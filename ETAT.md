@@ -162,6 +162,9 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | 2026-12-04 | Mesure auto en navigateur sans écran | **WebCodecs absent** (`VideoEncoder` = undefined) → relancée sous Xvfb |
 | 2026-12-04 | Archivage des fichiers en version publique | **3 essais** (job non indexé, droit de créer, espaces dans les noms) puis **succès** : `phase1-mesure` |
 | 2026-12-04 | APK constatés **non signés** (`unsigned`) | **défaut bloquant corrigé** : signature par clé de test jetable créée pendant la compilation |
+| 2026-12-04 | Capture d'écran du téléphone (16 h 42) | **trois défauts trouvés** : niveau H.264 3.1 en dur (refus de 1080×1920), personnages hors du paquet (HTML lu comme JSON), voix facultative (vidéo muette annoncée comme réussie) |
+| 2026-12-04 | Correction des trois défauts + 10 tests de plus | **23/23 verts** ; niveau H.264 calculé, assets dans `public/`, voix obligatoire et testée au diagnostic |
+| 2026-12-04 | Contrôle automatique du contenu du paquet | 2 échecs (mes erreurs : chemin, arithmétique) → **succès** : « Voix 61 Mo et personnage présents », Linux et Android |
 | 2026-12-04 | Mesures sur les machines de l'utilisateur | **en attente** |
 
 ## 3. Décisions prises

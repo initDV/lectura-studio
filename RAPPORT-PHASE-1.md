@@ -1,5 +1,29 @@
 # Rapport de la Phase 1 — mesures
 
+## 0. Les trois défauts révélés par ta capture d'écran — corrigés
+
+Ta capture du téléphone (4 décembre 2026, 16 h 42) valait plus que dix hypothèses. Elle montrait :
+
+| Ce que la capture disait | La vraie cause | Correction |
+|---|---|---|
+| `Encodeur vidéo : H.264 INDISPONIBLE` | Le niveau H.264 était **écrit en dur à 3.1**, qui plafonne à 1280×720. Un encodeur strict refuse donc 1080×1920, **même s'il sait faire du H.264**. | Le niveau est maintenant **calculé** à partir de la taille, en macroblocs (1080×1920 → niveau 4.0). Trois codecs sont essayés, puis un repli en 720×1280, avec la réduction **écrite dans le rapport**. |
+| `Export impossible : Unexpected token '<', "<!doctype " ... is not valid JSON` | Le personnage était dans `src/assets/`, un dossier que la compilation **n'embarque pas**. La requête recevait donc la page HTML d'erreur, que le code lisait comme du JSON. | Les fichiers sont dans `public/assets/`, donc dans le paquet. Vérifié : `dist/assets/personnages/` existe. |
+| La mesure échouait avant la voix | La voix était **facultative** : en cas d'échec, l'export produisait une **vidéo muette** en annonçant une réussite. | La voix est **obligatoire**. Le diagnostic la charge réellement et la teste. Sans voix, la mesure s'arrête avec un message clair au lieu de mentir. |
+
+**Ce que j'ai vérifié moi-même, et non supposé :** la compilation publie désormais un contrôle qui
+échoue si le modèle de voix ou le personnage manque dans le paquet. Résultat du dernier passage :
+`Paquet complet : Voix 61 Mo et personnage presents dans le paquet.` — pour Linux **et** pour Android.
+
+J'ajoute que ma première version de ce contrôle était fausse (chemin `dist/` au lieu de
+`prototype/dist/`, puis arithmétique Bash fautive) : elle a bloqué deux compilations avant d'être
+corrigée. Ces deux échecs sont comptés.
+
+Deux tests ont été ajoutés pour que ces défauts ne reviennent pas : `tests/codec.test.js`
+(le niveau doit couvrir la taille) et `tests/assets.test.js` (les fichiers demandés existent
+vraiment). **23 tests, 23 verts.**
+
+---
+
 > Dernière mise à jour : 4 décembre 2026, fin de session de travail.
 > Critères appliqués : **ceux que tu as approuvés** — `PHASE-1-CRITERES.md` (C6 : **45 s** de limite, **30 s** de confort pour Linux).
 
@@ -119,6 +143,7 @@ compte GitHub et sans archive `.zip` à extraire.
 | Échecs de **compilation** | 3 (icône RGBA, Cargo, package-lock) → puis succès | 2 (SDK, `--lib` manquante) → puis succès |
 | Échecs de **conditionnement** | — | 2 (APK `arm64` seul, puis APK **non signé**) → puis succès |
 | Essais d'**archivage public** (hors budget de repli) | 3 (job non indexé, droit de créer, espace dans les noms) → puis succès | — |
+| Contrôle du **paquet** (voix présente) | 2 échecs, tous deux de **mon** fait (mauvais chemin, arithmétique Bash) → puis succès | idem |
 | Efforts sur la **mesure** (budget approuvé : 3) | **2 utilisés** : headless (WebCodecs absent), Xvfb (sans résultat) → arrêt décidé | 0 |
 | Marches de repli (budget approuvé : 2) | **0 utilisée** | 0 |
 

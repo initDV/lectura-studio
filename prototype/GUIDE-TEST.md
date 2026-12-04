@@ -84,6 +84,18 @@ La fenêtre doit s'ouvrir avec **« Lectura Studio — mesure de la Phase 1 »**
 | La scène te paraît-elle fluide (pas de saccade) ? | note sur 5 |
 | Le sous-titre est-il lisible ? | oui / non |
 
+
+### A4 bis. Si le diagnostic affiche un message en rouge
+
+Recopie-moi la ligne exacte. Voici ce que chaque cas veut dire :
+
+| Message | Sens | Suite |
+|---|---|---|
+| `H.264 INDISPONIBLE en 1080 x 1920` | Ton encodeur refuse la grande taille ; l'export tentera 720 x 1280 | Lance quand même la mesure : la vidéo sortira en 720 x 1280 et le rapport le dira |
+| `Essais de codecs : ... non · ... non` | Aucun codec H.264 accepté | Envoie-moi la ligne : c'est un NO-GO matériel, pas ta faute |
+| `Voix INUTILISABLE : ...` | Le modèle de voix ne se charge pas | Envoie-moi le message : la mesure s'arrêtera là, c'est voulu |
+| `Voix chargée et testée : ...` | Tout va bien | Continue |
+
 ### A5. Ce que tu m'envoies
 
 - `rapport-mesure.txt` et `rapport-mesure.json` (les deux, tels quels)
@@ -157,6 +169,12 @@ Tu peux retirer l'autorisation « applications inconnues » après le test.
 6. **TikTok** : ouvrir TikTok, appuyer sur **+**, choisir **Importer**, sélectionner `mesure-15s.mp4`,
    ne rien modifier, aller jusqu'à l'écran de publication.
    → **Ne publie pas.** Il suffit d'arriver à l'aperçu sans message d'erreur.
+
+### B3 bis. Si un message rouge apparaît sur le téléphone
+
+C'est le cas le plus important : recopie-moi la ligne, ou fais une capture. Les messages possibles
+sont les mêmes qu'en A4 bis (voir plus haut). Le diagnostic teste maintenant **la voix réelle**,
+donc il prend une quinzaine de secondes de plus : c'est normal, il charge 61 Mo de modèle.
 
 ### B4. Ce que tu vérifies et me dis
 
