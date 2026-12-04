@@ -7,7 +7,7 @@
 
 **Dernière mise à jour** : 4 décembre 2026
 **Phase en cours** : **Phase 1 — Prototype technique**, démarrée le 4 décembre 2026
-**Statut** : critères et plan approuvés ; D3 et D4 tranchées ; travail en cours sur la branche `phase-1-prototype`
+**Statut** : critères et plan approuvés ; D3, D4, D5 tranchées ; **prototype livré et compilé sur les trois systèmes** ; en attente des mesures sur tes machines → voir `RAPPORT-PHASE-1.md`
 
 ---
 
@@ -17,7 +17,8 @@
 |---|---|
 | Branche de travail | `arena/2d602369-lectura-studio` (aucun travail direct sur `main`) |
 | Code | Aucun. La Phase 0 ne produit que des documents. |
-| Documents produits | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md`, `PHASE-1-CRITERES.md`, `PLAN-PHASE-1.md` |
+| Documents produits | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md`, `PHASE-1-CRITERES.md`, `PLAN-PHASE-1.md`, `RAPPORT-PHASE-1.md` |
+| Prototype | `prototype/` : scène, export MP4, vérificateur, voix, tests, coquille Tauri, guide de test |
 | Technologie | **Famille A retenue comme hypothèse à tester**, pas comme décision définitive. La Phase 1 doit la confirmer ou l'infirmer. |
 | Dépôt distant | `github.com/initDV/lectura-studio` |
 | Dépôt d'origine (ancien projet) | `github.com/initDV/Lectura` — à réutiliser par petites briques, jamais à modifier |
@@ -145,6 +146,21 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 
 ---
 
+## 2 bis. Journal technique de la Phase 1
+
+| Date | Événement | Résultat |
+|---|---|---|
+| 2026-12-04 | Contrôle de caractères étrangers sur les 7 documents | **0 anomalie** (analyse par plages Unicode) |
+| 2026-12-04 | Copie des modules de l'ancien Lectura, un par un | G2P + animation + 1 personnage + police, tous MIT/OFL |
+| 2026-12-04 | Voix : sherpa-onnx essayé | **écarté** : aucun paquet WASM n'embarque de voix française (vérifié dans les versions de décembre 2026) |
+| 2026-12-04 | Voix : chaîne retenue | Piper `siwis` + **onnxruntime-web (MIT)** + G2P maison (MIT) ; modèle hors dépôt |
+| 2026-12-04 | Tests du vérificateur MP4 | 13/13 verts ; **2 erreurs d'offset MP4 corrigées** grâce aux tests |
+| 2026-12-04 | Compilation Linux | 3 échecs (icône RGBA, Cargo, lock) puis **succès** |
+| 2026-12-04 | Compilation Android | 2 échecs (SDK, `--lib`) puis **succès** |
+| 2026-12-04 | Compilation Windows | 1 échec puis **succès** (non testé) |
+| 2026-12-04 | Mesure auto en navigateur sans écran | **WebCodecs absent** (`VideoEncoder` = undefined) → relancée sous Xvfb |
+| 2026-12-04 | Mesures sur les machines de l'utilisateur | **en attente** |
+
 ## 3. Décisions prises
 
 | # | Décision | Date | Statut |
@@ -154,6 +170,8 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | D3 | **Linux d'abord**, Android juste après ; les deux restent obligatoires pour le go/no-go | 2026-12-04 | décidée |
 | D4 | **Licence reportée** : le dépôt reste sans licence ; seuls des composants à licence permissive sont intégrés | 2026-12-04 | décidée |
 | D5 | Tes éléments (SVG, maquettes, liste des fonctions) arrivent **au début de la Phase 2** | 2026-12-04 | décidée |
+| D6 | Voix hors ligne : Piper + onnxruntime-web (MIT), plutôt que sherpa-onnx ou espeak-ng | 2026-12-04 | décidée (contrainte de licence permissive respectée) |
+| D7 | `mp4-muxer` (MIT) reste pour la Phase 1 ; arbitrage avec Mediabunny (MPL-2.0) **avant la Phase 2** | 2026-12-04 | **ouverte** |
 
 ## 4. Ce qui est fait, partiel, ou absent
 
@@ -198,9 +216,9 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 
 ## 8. Ce que j'attends de toi pour continuer
 
-1. Approuver (ou corriger) les **critères** de `PHASE-1-CRITERES.md`.
-2. Approuver (ou corriger) le **plan** de `PLAN-PHASE-1.md`.
-3. Dire si la **PR #1** peut être fusionnée après ta relecture de la vision.
-4. Répondre aux décisions **D3** (ordre des plateformes) et **D4** (licence) ; D5 quand tu veux, avant la Phase 2.
+1. Télécharger le `.deb` et l'APK (liens dans `RAPPORT-PHASE-1.md`).
+2. Faire les deux tests du `prototype/GUIDE-TEST.md` (10 minutes chacun).
+3. M'envoyer `rapport-mesure.txt` de Linux et d'Android, avec tes réponses qualitatives (ouverture, synchronisation, TikTok, fluidité).
+4. Dire si la **PR #1** peut être fusionnée — je ne la fusionne pas, c'est toi qui le feras.
 
-Ensuite : branche `phase-1-prototype`, page de mesure, tests automatiques, compilation par GitHub Actions.
+Avec ces rapports : GO / NO-GO écrit, tableau des critères rempli, et décision D7 si on entre en Phase 2.

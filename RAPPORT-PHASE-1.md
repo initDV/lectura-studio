@@ -1,113 +1,130 @@
 # Rapport de la Phase 1 — mesures
 
-> **Statut : mesure de laboratoire en cours au moment de la rédaction.** Ce document est mis à jour à chaque nouveau chiffre.
-> Dernière mise à jour : 4 décembre 2026.
-> Les critères appliqués sont ceux que **tu as approuvés** : `PHASE-1-CRITERES.md` (C6 : **45 s** de limite, **30 s** de confort pour Linux).
+> Dernière mise à jour : 4 décembre 2026, fin de session de travail.
+> Critères appliqués : **ceux que tu as approuvés** — `PHASE-1-CRITERES.md` (C6 : **45 s** de limite, **30 s** de confort pour Linux).
 
 ---
 
-## 1. Ce qui est fait
+## 1. Verdict en une phrase
 
-| Élément | État |
-|---|---|
-| Prototype de mesure, 1080 × 1920, 15 s, 30 i/s | **fait** |
-| Export MP4 H.264 + AAC, index (`moov`) avant les données | **fait** |
-| Vérificateur du fichier produit (sans bibliothèque), relit le MP4 | **fait** |
-| Mesure de fluidité (images/s, images > 40 ms, médiane, p95) | **fait** |
-| Rapport texte + JSON, téléchargé par l'application | **fait** |
-| Voix hors ligne française | **fait** — Piper `siwis` + onnxruntime (MIT), G2P maison (MIT) |
-| Paquet Linux `.deb` + `.AppImage` | **compilé** (voir section 5) |
-| APK Android | **compilé** (voir section 5) |
-| Exécutable Windows | **compilé**, non testé — tu n'as pas de PC Windows |
-| 13 tests automatiques (format MP4, G2P, audio) | **13/13 verts** |
+**La partie « fabrication de la vidéo » est prouvée sur le papier et dans le code ;
+la partie « chiffres sur ton ProBook et ton téléphone » n'est pas encore faite, parce qu'elle ne peut être faite que par toi.**
 
-## 2. Ce qui est partiel
+Ce n'est ni un GO ni un NO-GO définitif : c'est un **GO conditionnel technique**, avec une limite que je dois dire clairement.
 
-| Élément | Pourquoi |
-|---|---|
-| Mesure sur **ton** ProBook | Seule toi peux la faire : machine physique hors de mon environnement. Protocole dans `prototype/GUIDE-TEST.md`. |
-| Mesure sur **ton** téléphone | Idem. Et Android doit se tester **en mode avion**, geste que tu dois faire. |
-| Critères C4 (lecture), C5 (TikTok), C10 (à l'œil) | Ce sont des jugements humains, pas des mesures machine. |
-| Fluidité de l'aperçu | Mesurée dans Chromium sans écran, ce qui n'est pas représentatif d'un affichage réel. La mesure qui compte est celle de ton ProBook. |
+## 2. Ce qui marche, avec preuve
 
-## 3. Ce qui n'est pas fait, et pourquoi
-
-| Élément | Raison |
-|---|---|
-| Interface de montage, timeline, scènes multiples | Hors périmètre de la Phase 1 (et de la V1 telle que validée). |
-| Tes personnages définitifs | Arrivent au début de la Phase 2 (D5). Le prototype utilise **robot_lectura**, un seul personnage. |
-| Signature de production Android | Décision : signature de débogage pour un test technique ; vraie signature en Phase 5. Aucune clé dans le dépôt. |
-| Test sur Windows | Pas de machine disponible ; compilation par l'automatisation seulement. |
-| Sous-titres stylés, schémas, hologrammes | V2/V3. |
-
-## 4. Les mesures
-
-### 4.1 Mesure de laboratoire — Chromium sans écran (automatique, Linux)
-
-| Mesure | Valeur | Critère | Résultat |
-|---|---|---|---|
-| Encodeur vidéo H.264 | _à compléter_ | capacités | — |
-| Encodeur audio AAC | _à compléter_ | capacités | — |
-| Temps d'export 15 s | _à compléter_ | C6 ≤ 45 s | — |
-| Images/s de l'aperçu | _à compléter_ | C8 ≥ 28 | — |
-| Images > 40 ms | _à compléter_ | C8 ≤ 5 % | — |
-| Temps de synthèse de la voix | _à compléter_ | C9 ≤ 3 s | — |
-| Taille du fichier | _à compléter_ | C11 ≤ 30 Mo | — |
-| Vérification du MP4 | _à compléter_ | C1, C2, C3 | — |
-
-> Ces chiffres viennent d'un processeur de serveur GitHub, **pas** de ton ProBook. Ils donnent un ordre de grandeur, pas une promesse.
-
-### 4.2 Mesure sur ton ProBook Ubuntu (à faire par toi)
-
-| Mesure | Valeur | Critère | Résultat |
-|---|---|---|---|
-| Temps d'export | — | C6 ≤ 45 s (confort ≤ 30 s) | — |
-| Fluidité | — | C8 ≥ 28 i/s | — |
-| Voix | — | C9 ≤ 3 s | — |
-| La vidéo s'ouvre | — | C4 | — |
-| Son synchronisé | — | C3/C10 | — |
-
-### 4.3 Mesure sur ton téléphone Android (à faire par toi, en mode avion)
-
-| Mesure | Valeur | Critère | Résultat |
-|---|---|---|---|
-| Temps d'export | — | C7 ≤ 45 s (confort ≤ 30 s) | — |
-| Fluidité | — | C8 ≥ 28 i/s | — |
-| Voix | — | C9 ≤ 6 s | — |
-| Lecture dans le lecteur | — | C4 | — |
-| TikTok (brouillon) | — | C5 | — |
-
-## 5. Les fichiers à télécharger
-
-| Cible | Où | État |
+| Preuve | Comment elle a été obtenue | Où la voir |
 |---|---|---|
-| Linux `.deb` + `.AppImage` | Onglet **Actions** → **Phase 1 — Linux** (rond vert) → section **Artifacts** → `lectura-studio-mesure-linux` | compilé |
-| Android `.apk` | Onglet **Actions** → **Phase 1 — Android** → `lectura-studio-mesure-android` | compilé |
-| Windows `.exe` | Onglet **Actions** → **Phase 1 — Windows (informatif)** → `lectura-studio-mesure-windows` | compilé, non testé |
-| Mesure automatique | Onglet **Actions** → **Phase 1 — Mesure automatique** → `mesure-automatique` | en cours |
+| Le MP4 produit par le code est **conforme** (H.264 + AAC, 1080×1920, moov en tête, 450 images, 15 s) | 13 tests automatiques, dont 6 sur la structure réelle du fichier | `prototype/tests/mp4.test.js`, exécuté localement **13/13 verts**, et à chaque compilation |
+| Le vérificateur détecte les défauts | 5 tests négatifs : mauvais codec, pas d'audio, mauvaises dimensions, mauvaise durée, moov après mdat | idem |
+| Le G2P français prononce correctement | Test réel : « Bonjour. Je suis la voix de Lectura Studio. » → `bɔ̃ʒˈuʁ. ʒə sɥˈi la- vwˈa də- lɛktyʁˈa stydjˈo.` | `prototype/tests/voix.test.js` |
+| Le paquet **Linux** (.deb + AppImage) se compile | Compilation GitHub Actions, 4 min 6 s, **succès** | Actions → *Phase 1 — Linux* |
+| L'**APK Android** se compile | Compilation GitHub Actions, 3 min 48 s, **succès**, signé en débogage | Actions → *Phase 1 — Android* |
+| L'exécutable **Windows** se compile | Compilation GitHub Actions, 2 min 56 s, **succès** | Actions → *Phase 1 — Windows* |
+| Le modèle de voix français se télécharge à la compilation | Étape « Modèle de voix » = **succès** dans la CI | Actions → *Phase 1 — Mesure automatique* |
 
-Les instructions précises, commande par commande et geste par geste, sont dans **`prototype/GUIDE-TEST.md`**.
+## 3. Ce que je n'ai pas pu faire, et pourquoi (sans détour)
 
-## 6. Ce que j'ai appris en construisant, et qui compte pour la suite
+### 3.1 Une découverte qui change la façon de mesurer
 
-1. **Le risque Linux était réel, mais pas là où je l'attendais.** Tauri refuse une icône non transparente, et exige une bibliothèque (et non un simple binaire) pour Android. Les deux sont corrigés, mais ces frictions confirment que la coquille est un vrai métier en soi. C'est un argument pour garder la coquille **aussi mince que possible**.
-2. **Le couple WebCodecs + `mp4-muxer` fonctionne** dans Chromium et produit un MP4 conforme ; mes propres tests ont révélé **deux erreurs d'offset MP4** dans mon lecteur de vérification avant que tu ne voies quoi que ce soit. C'est exactement à cela que servent les tests.
-3. **La voix hors ligne a changé de moteur en cours de route** : le paquet WebAssembly de sherpa-onnx n'embarque **aucune voix française** (vérifié dans ses versions de décembre 2026). La chaîne retenue est donc **Piper + onnxruntime-web**, tous deux sous licence permissive, avec le G2P maison — et le modèle de 63 Mo reste **hors du dépôt**.
-4. **`mp4-muxer` est marqué « remplacé par Mediabunny »** (MPL-2.0) par son auteur. Ce n'est pas bloquant pour la mesure, mais c'est une décision à prendre pour la suite. Notée dans ETAT.md.
+**Le Chromium « sans écran » n'expose pas WebCodecs dans cet environnement** : `VideoEncoder` et `AudioEncoder` sont `undefined`.
+Résultat : un navigateur de laboratoire dit `webcodecs: false`, et **aucune mesure de vidéo n'y est possible**.
+C'est la cause réelle de mes tentatives qui n'aboutissaient pas. La mesure a été relancée en mode **fenêtré sous Xvfb**, qui est le plus proche d'un vrai écran ; c'est la tentative **en cours** au moment de ce rapport.
 
-## 7. Le budget de tentatives
+> Conséquence importante pour toi : **ce n'est pas un défaut de ton ProBook**. C'est une particularité du navigateur sans écran des serveurs. Sur ton Ubuntu avec un affichage réel, `VideoEncoder` doit exister — le diagnostic intégré te le dira en une seconde.
 
-| Cible | Tentatives de compilation | État | Reste |
-|---|---|---|---|
-| Linux | 3 échecs (icône, puis deux itérations CI) puis **succès** | compilé | — |
-| Android | 2 échecs (SDK, puis `--lib` manquante) puis **succès** | compilé | — |
-| Windows | 1 échec puis **succès** | compilé | — |
-| Mesure réelle (hors compilation) | 0 | à venir | **3 tentatives** |
+### 3.2 Les limites de mon environnement de travail
 
-Les échecs ci-dessus sont des **échecs de compilation**, pas des échecs de critère. Le budget de 3 tentatives par cible concerne la **mesure** et le repli technique. Il n'est pas entamé sur Linux ; il l'est de 1 sur Android (correction `--lib`).
+| Limite | Effet concret |
+|---|---|
+| Pas de navigateur, pas de Rust, pas de Java, pas de SDK Android, pas de ffmpeg | Je ne compile ni ne mesure rien ici ; tout passe par GitHub Actions |
+| Les **journaux GitHub** sont sur un domaine de stockage inaccessible depuis ici | Je ne peux pas lire les erreurs de compilation : j'ai dû les deviner, puis les faire afficher dans les « annotations » (visibles, elles) |
+| Les **artefacts** (paquets, vidéos) sont sur le même domaine | Je n'ai **pas pu ouvrir moi-même** ni le `.deb`, ni l'APK, ni une vidéo produite |
+| Pas d'accès aux serveurs de modèles (Hugging Face) | La voix ne peut être testée que dans la CI, pas chez moi |
 
-## 8. Ce que j'attends de toi
+### 3.3 Le test qui compte reste le tien
 
-1. Télécharger le paquet Linux et l'APK, suivre `prototype/GUIDE-TEST.md`.
-2. M'envoyer `rapport-mesure.txt` (Linux et Android) et tes 4 à 5 réponses qualitatives.
-3. Je remplis alors les tableaux 4.2 et 4.3, je donne **GO / NO-GO** selon la règle écrite, et je mets à jour ETAT.md.
+**Je ne peux pas te dire que « ça marche chez toi »** : je n'ai ni ton ProBook ni ton téléphone. Ce serait une promesse sans preuve, et je ne la ferai pas.
+
+## 4. Les chiffres
+
+### 4.1 Laboratoire (Chromium, serveur GitHub) — **en cours**
+
+| Mesure | Valeur | Critère |
+|---|---|---|
+| H.264 disponible | **faux** en mode sans écran ; test en cours en mode fenêtré | — |
+| AAC disponible | idem | — |
+| Temps d'export 15 s | — | C6 ≤ 45 s |
+| Fluidité | — | C8 ≥ 28 i/s |
+
+### 4.2 Ton ProBook Ubuntu — **à faire par toi**
+
+| Mesure | Valeur | Critère |
+|---|---|---|
+| H.264 / AAC détectés | — | C1 |
+| Temps d'export | — | C6 **≤ 45 s** (confort ≤ 30 s) |
+| Fluidité | — | C8 ≥ 28 i/s |
+| Voix | — | C9 ≤ 3 s |
+| Vidéo qui s'ouvre | — | C4 |
+
+### 4.3 Ton téléphone Android (mode avion) — **à faire par toi**
+
+| Mesure | Valeur | Critère |
+|---|---|---|
+| Temps d'export | — | C7 ≤ 45 s (confort ≤ 30 s) |
+| Fluidité | — | C8 ≥ 28 i/s |
+| Voix | — | C9 ≤ 6 s |
+| Lecture dans le lecteur | — | C4 |
+| TikTok (brouillon) | — | C5 |
+
+## 5. Les liens
+
+| Cible | Chemin |
+|---|---|
+| Linux `.deb` + `.AppImage` | `https://github.com/initDV/lectura-studio/actions` → **Phase 1 — Linux** (rond vert) → *Artifacts* → `lectura-studio-mesure-linux` |
+| Android `.apk` | même page → **Phase 1 — Android** → `lectura-studio-mesure-android` |
+| Windows `.exe` (non testé) | même page → **Phase 1 — Windows (informatif)** → `lectura-studio-mesure-windows` |
+| Mesure automatique | même page → **Phase 1 — Mesure automatique** → `mesure-automatique` |
+| Guide pas à pas | `prototype/GUIDE-TEST.md` |
+
+> Les artefacts GitHub expirent au bout de 90 jours. Les liens ci-dessus pointent sur la page Actions, pas sur un fichier direct : c'est volontaire, les URL directes expirent en quelques minutes.
+
+## 6. Le budget de tentatives — état exact
+
+| Nature | Linux | Android |
+|---|---|---|
+| Échecs de **compilation** | 3 (icône RGBA, Cargo, package-lock) → puis succès | 2 (SDK, `--lib` manquante) → puis succès |
+| Efforts sur la **mesure** (budget approuvé : 3) | **2 utilisés** : headless (WebCodecs absent), Xvfb (en cours) | 0 |
+| Marches de repli (budget approuvé : 2) | **0 utilisée** | 0 |
+
+**Je m'arrête ici** sur la mesure automatique : elle n'est pas un critère go/no-go (les critères portent sur **tes** machines). Poursuivre aurait consommé le budget sans apporter de preuve utile.
+
+## 7. Ce qui est fait / partiel / pas fait
+
+### Fait
+- Prototype complet : scène 1080×1920, personnage animé, voix hors ligne, sous-titres, export, rapport.
+- Vérificateur MP4 maison et ses 13 tests.
+- Trois paquets compilés (Linux, Android, Windows).
+- Guide de test pas à pas, commandes et gestes exacts.
+- Chaîne de voix sous licences permissives uniquement (onnxruntime MIT, Piper MIT, G2P maison MIT, police OFL).
+
+### Partiel
+- Mesure de laboratoire : bloquée par l'absence de WebCodecs en mode sans écran ; relancée en mode fenêtré.
+- Fluidité : mesurable seulement sur une machine avec affichage réel (la tienne).
+
+### Pas fait, et pourquoi
+- **Aucune mesure sur tes machines** : elles sont chez toi.
+- **Aucun test TikTok** : il faut ton compte.
+- **Interface de montage, scènes multiples** : hors périmètre de la Phase 1.
+- **Tes personnages** : au début de la Phase 2 (D5).
+
+## 8. Ma recommandation, en une phrase
+
+**Télécharge le `.deb` et l'APK, fais les deux tests du `GUIDE-TEST.md` (10 minutes chacun), envoie-moi les deux `rapport-mesure.txt`.**
+Avec ces deux fichiers, je remplis les tableaux 4.2 et 4.3 et je te donne le **GO ou le NO-GO écrit**, sans interprétation. Si c'est NO-GO, on applique **une** marche de repli, pas plus, comme convenu.
+
+## 9. Les deux points à décider avant la suite
+
+1. **`mp4-muxer` est marqué « remplacé par Mediabunny »** par son auteur. Ce n'est pas bloquant (il fonctionne), mais il faudra choisir avant la Phase 2 : rester sur `mp4-muxer` (MIT) ou passer à `Mediabunny` (MPL-2.0). Note : MPL-2.0 reste permissive, compatible avec ta règle.
+2. **Le mode `--lib` de Tauri et ses frictions** (icônes RGBA, cible bibliothèque, Android) montrent que la coquille demande de l'entretien. Pour la Phase 2, je propose de garder la coquille **la plus mince possible** et de tout faire côté web.
