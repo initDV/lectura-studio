@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dessinerAtelier, DISPOSITIONS, DISPOSITION_DEFAUT } from '../src/atelier/dessin-atelier.js';
 import { placerPersonnage, LIGNE_SOL } from '../src/atelier/disposition.js';
-import { nouvelleScene, nouvelleReplique } from '../src/atelier/scenario.js';
+import { nouvelleScene, nouvelleReplique, chargerLocal, FORMATS } from '../src/atelier/scenario.js';
 import {
   contenuTitre, contenuPoints, contenuHologramme, contenuVide, contenuParDefaut,
   problemesContenu, contenuVisible, FORMES, CONTENUS, LIMITES_CONTENU,
@@ -42,6 +42,11 @@ function fauxContexte() {
     },
   };
   return ctx;
+}
+
+function contexteQuiNote() {
+  const c = fauxContexte();
+  return { c, sortie: c.appels };
 }
 
 const scene = (contenu = contenuVide()) => {
@@ -196,4 +201,53 @@ test('le contenu vide et l’hologramme sont toujours valides', () => {
   assert.deepEqual(problemesContenu(contenuVide()), []);
   assert.deepEqual(problemesContenu(contenuHologramme('barres', 'x')), []);
   assert.equal(contenuVisible(contenuHologramme('barres')), true);
+});
+
+// --- Formats et rattrapage des vieilles sauvegardes --------------------------
+
+test('chaque format a ses propres dimensions', () => {
+  assert.equal(FORMATS.vertical.largeur, 1080);
+  assert.equal(FORMATS.vertical.hauteur, 1920);
+  assert.equal(FORMATS.paysage.largeur, 1920);
+  assert.equal(FORMATS.paysage.hauteur, 1080);
+  assert.equal(FORMATS.carre.largeur, FORMATS.carre.hauteur);
+});
+
+test('la scène se dessine dans le format demandé, paysage compris', () => {
+  // Le défaut vu à l'écran : un format « Paysage 16:9 » affiché en portrait.
+  const s = nouvelleScene({ contenu: contenuTitre('Titre') });
+  s.format = 'paysage';
+  const { c, sortie } = contexteQuiNote();
+  dessinerAtelier(c, { largeur: FORMATS.paysage.largeur, hauteur: FORMATS.paysage.hauteur, scene: s, tMs: 0, personnage: image });
+  const [, x, , largeur] = c.appels.find((a) => a[0] === 'drawImage');
+  // En paysage aussi, le personnage reste dans sa bande de gauche.
+  assert.ok(x < FORMATS.paysage.largeur * 0.10, `x trop à droite en paysage : ${x}`);
+  assert.ok(x + largeur <= FORMATS.paysage.largeur * 0.40, 'le personnage déborde en paysage');
+  void sortie;
+});
+
+test('une vieille sauvegarde reçoit la disposition à gauche et un contenu', () => {
+  // Sauvegarde d'avant le 4 décembre 2026 : ni disposition, ni contenu.
+  const vieille = {
+    titre: 'Sans titre',
+    scenes: [{ id: 'sc1', decor: 'nuit', format: 'vertical', repliques: [{ id: 'r1', texte: 'Bonjour.', duree: 4 }] }],
+  };
+  const faux = { getItem: () => JSON.stringify(vieille), setItem() {}, removeItem() {} };
+  const lu = chargerLocal(faux);
+  assert.equal(lu.scenes[0].disposition, DISPOSITION_DEFAUT);
+  assert.ok(lu.scenes[0].contenu, 'aucun contenu rattrapé');
+  assert.equal(lu.scenes[0].contenu.type, 'titre');
+});
+
+test('une sauvegarde abîmée ne bloque pas et repart proprement', () => {
+  const faux = { getItem: () => 'pas du JSON{', setItem() {}, removeItem() {} };
+  const lu = chargerLocal(faux);
+  assert.equal(lu.scenes[0].disposition, DISPOSITION_DEFAUT);
+});
+
+test('une disposition inconnue retombe à gauche, pas au centre', () => {
+  const s = { titre: 'x', scenes: [{ id: 's', decor: 'nuit', format: 'vertical', disposition: 'nimporte-quoi',
+    contenu: { id: 'c', type: 'titre', texte: 'x' }, repliques: [{ id: 'r', texte: 'x', duree: 4 }] }] };
+  const lu = chargerLocal({ getItem: () => JSON.stringify(s), setItem() {}, removeItem() {} });
+  assert.equal(lu.scenes[0].disposition, 'gauche');
 });

@@ -6,7 +6,7 @@
 //
 // Ce module ne dépend pas du navigateur : il reçoit un contexte de canevas et dessine.
 
-import { DECORS, FORMATS, repliqueA } from './scenario.js';
+import { DECORS, repliqueA } from './scenario.js';
 import { contenuVisible } from './contenu.js';
 import { DISPOSITIONS, DISPOSITION_DEFAUT, LIGNE_SOL, lireDisposition, placerPersonnage } from './disposition.js';
 
@@ -55,7 +55,6 @@ export function couperEnLignes(ctx, texte, largeurMax, maxLignes = 3) {
 export function dessinerAtelier(ctx, o) {
   const { largeur: W, hauteur: H, scene, tMs } = o;
   const decor = DECORS[scene?.decor] || DECORS.nuit;
-  const format = FORMATS[scene?.format] || FORMATS.vertical;
   const d = lireDisposition(o.disposition);
 
   // --- Fond en dégradé : trois arrêts, du haut vers le bas
@@ -131,16 +130,9 @@ export function dessinerAtelier(ctx, o) {
     ctx.restore();
   }
 
-  // Rappel du format (utile quand on songe à exporter en carré ou en paysage)
-  if (format.largeur !== W || format.hauteur !== H) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, 0, W, H * 0.06);
-    ctx.fillStyle = '#f4f1ff';
-    ctx.font = `600 ${Math.round(W * 0.026)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`aperçu redimensionné — la sortie sera ${format.largeur} × ${format.hauteur}`, W / 2, H * 0.03);
-  }
+  // Plus de bandeau « aperçu redimensionné » : le canevas prend maintenant la forme
+  // exacte du format choisi (corrigé le 4 décembre 2026). Ce bandeau ne servait qu'à
+  // signaler un désaccord qui n'existe plus, et il encombrait l'aperçu.
 }
 
 function dessinerSousTitre(ctx, texte, W, H, decor) {

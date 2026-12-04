@@ -71,6 +71,8 @@ function appliquer(nouveau, { garderReplique = false } = {}) {
     repliqueActive = scene.repliques[0]?.id ?? null;
   }
   sauvegarderBientot();
+  // Le format peut avoir changé : la forme du canevas doit suivre avant de dessiner.
+  redimensionnerApercu();
   dessinerToutSaufApercu();
   dessinerApercu(performance.now());
 }
@@ -158,10 +160,20 @@ function numeroGlobal(idScene, idReplique) {
 // Centre : l'aperçu
 // ---------------------------------------------------------------------------
 
+/** Les dimensions réelles de l'image, selon le format de la scène. */
+function dimensionsScene() {
+  const f = FORMATS[sceneCourante()?.format] || FORMATS.vertical;
+  return { largeur: f.largeur, hauteur: f.hauteur };
+}
+
 function redimensionnerApercu() {
   const canevas = $('#apercu');
   const dispo = canevas.parentElement.getBoundingClientRect();
-  const ratio = LARGEUR / HAUTEUR;
+  const { largeur: lImg, hauteur: hImg } = dimensionsScene();
+  // Le canevas suit le format choisi, sinon on ment : un 16:9 montré en portrait.
+  canevas.width = lImg;
+  canevas.height = hImg;
+  const ratio = lImg / hImg;
   const hauteurMax = Math.max(240, dispo.height - 8);
   const largeurMax = Math.max(140, dispo.width - 8);
   let h = hauteurMax;
@@ -175,9 +187,10 @@ function dessinerApercu(t) {
   const canevas = $('#apercu');
   const ctx = canevas?.getContext('2d');
   if (!ctx) return;
+  const { largeur, hauteur } = dimensionsScene();
   dessinerAtelier(ctx, {
-    largeur: LARGEUR,
-    hauteur: HAUTEUR,
+    largeur,
+    hauteur,
     scene: sceneCourante(),
     tMs: tempsSec * 1000,
     personnage: imagePersonnage,
@@ -186,7 +199,6 @@ function dessinerApercu(t) {
     sousTitres,
     reperes,
   });
-  dessinerLigneDeTempsCurseur();
   majHeure();
 }
 
@@ -238,63 +250,6 @@ function mmss(sec) {
 // ---------------------------------------------------------------------------
 
 /** Une couleur stable par scène : la même scène garde la même teinte. */
-const TEINTES = ['#7c3aed', '#0d9488', '#b45309', '#be185d', '#4338ca', '#15803d'];
-
-function dessinerLigneDeTemps() {
-  const zone = $('#pistes');
-  zone.innerHTML = '';
-  const total = Math.max(1, dureeTotale(scenario));
-  const largeurPiste = zone.clientWidth || 800;
-
-  scenario.scenes.forEach((scene, i) => {
-    const piste = el('div', 'piste');
-    planningScene(scene).forEach((p) => {
-      const bloc = el('button', 'bloc');
-      bloc.type = 'button';
-      bloc.style.left = `${(p.debut / total) * 100}%`;
-      bloc.style.width = `${Math.max(0.5, ((p.fin - p.debut) / total) * 100)}%`;
-      bloc.style.background = TEINTES[i % TEINTES.length];
-      bloc.textContent = p.replique.texte?.trim() || `réplique ${numeroGlobal(scene.id, p.replique.id)}`;
-      bloc.title = `${mmss(p.debut)} → ${mmss(p.fin)}`;
-      if (p.replique.id === repliqueActive) bloc.classList.add('active');
-      bloc.onclick = () => {
-        sceneActive = scene.id;
-        repliqueActive = p.replique.id;
-        tempsSec = p.debut + 0.01;
-        dessinerToutSaufApercu();
-        dessinerApercu(performance.now());
-      };
-      piste.append(bloc);
-    });
-    zone.append(piste);
-  });
-
-  // Graduations en secondes
-  const regle = $('#regle');
-  regle.innerHTML = '';
-  const pas = total > 60 ? 10 : total > 20 ? 5 : 2;
-  for (let s = 0; s <= total; s += pas) {
-    const m = el('span', 'graduation', mmss(s));
-    m.style.left = `${(s / total) * 100}%`;
-    regle.append(m);
-  }
-  void largeurPiste;
-  dessinerLigneDeTempsCurseur();
-}
-
-function dessinerLigneDeTempsCurseur() {
-  const total = Math.max(1, dureeTotale(scenario));
-  const scene = sceneCourante();
-  // Temps global = tout ce qui précède la scène courante + le temps dans la scène
-  let avant = 0;
-  for (const s of scenario.scenes) {
-    if (s.id === scene.id) break;
-    avant += dureeScene(s);
-  }
-  const global = avant + tempsSec;
-  const curseur = $('#curseur');
-  if (curseur) curseur.style.left = `${(global / total) * 100}%`;
-}
 
 // ---------------------------------------------------------------------------
 // Colonne de droite : réglages
@@ -587,7 +542,6 @@ $('#basculer-reperes').onchange = (e) => { reperes = e.target.checked; dessinerA
 function dessinerToutSaufApercu() {
   dessinerScenario();
   dessinerReglages();
-  dessinerLigneDeTemps();
   dessinerEntete();
   dessinerEtatSysteme();
 }
@@ -612,7 +566,7 @@ async function demarrer() {
   // On enregistre dès l'ouverture : sinon un premier scénario ne serait jamais conservé,
   // puisque la sauvegarde n'était déclenchée que par une modification.
   sauvegarderBientot();
-  window.addEventListener('resize', () => { redimensionnerApercu(); dessinerApercu(performance.now()); dessinerLigneDeTemps(); });
+  window.addEventListener('resize', () => { redimensionnerApercu(); dessinerApercu(performance.now()); });
 }
 
 demarrer();

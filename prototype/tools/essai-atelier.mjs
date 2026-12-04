@@ -78,8 +78,13 @@ const messageApresScene = reg.get('problemes')._texte;
 // On remplit la seconde scène : l'export doit alors se débloquer.
 const champ2 = reg.get('champ-texte');
 const scenarioAvant = JSON.parse(globalThis.localStorage.getItem('lectura-studio:scenario'));
-// sélectionner la réplique de la scène 2 en cliquant sur son bloc de ligne de temps
-reg.get('pistes').children[1].children[0].onclick?.();
+// La ligne de temps est supprimée (demande du 4 décembre 2026) : la seule façon de
+// changer de réplique est désormais la colonne de gauche. On l'utilise, donc on la teste.
+const scene2 = reg.get('liste-scenario').children[1];          // 2e bloc « scène »
+const ligneScene2 = scene2.children.find((c) => c.className === 'replique');
+const texteScene2 = ligneScene2?.children.find((c) => c.className === 'texte-replique');
+if (!texteScene2) { console.log('ECHEC : impossible de sélectionner la scène 2 depuis la colonne de gauche'); process.exit(1); }
+texteScene2.onclick?.();
 await new Promise((r) => setTimeout(r, 50));
 champ2.value = 'Et maintenant, la deuxième scène.';
 champ2.oninput?.();
@@ -149,6 +154,23 @@ const iSceneContenu = scenesEnreg.findIndex((x) => x.contenu && x.contenu.type !
 const sceneContenu = scenesEnreg[iSceneContenu] || {};
 const contenuEnreg = sceneContenu.contenu;
 
+// --- Le format doit changer la forme réelle du canevas (défaut vu à l'écran).
+const selFormat = reg.get('select-format');
+const canevas = reg.get('apercu');
+const formeApresChargement = `${canevas.width}x${canevas.height}`;
+selFormat.value = 'paysage';
+selFormat.onchange?.();
+await new Promise((r) => setTimeout(r, 60));
+const formeEnPaysage = `${canevas.width}x${canevas.height}`;
+selFormat.value = 'carre';
+selFormat.onchange?.();
+await new Promise((r) => setTimeout(r, 60));
+const formeEnCarre = `${canevas.width}x${canevas.height}`;
+selFormat.value = 'vertical';
+selFormat.onchange?.();
+await new Promise((r) => setTimeout(r, 60));
+const formeEnVertical = `${canevas.width}x${canevas.height}`;
+
 const pb = [];
 if (!enreg) pb.push('rien enregistré');
 if (enreg?.scenes?.[0]?.repliques?.[0]?.texte !== 'Bonjour, je m’appelle Lectura.') pb.push('le texte saisi n’est pas enregistré');
@@ -166,19 +188,27 @@ if (contenuEnreg?.type !== 'hologramme') pb.push(`le contenu enregistré n’est
 if (contenuEnreg?.forme !== 'barres') pb.push(`la forme choisie n’est pas enregistrée : ${JSON.stringify(contenuEnreg?.forme)}`);
 if (contenuEnreg?.legende !== 'Énergie produite') pb.push('la légende n’est pas enregistrée');
 if (sceneContenu.disposition !== 'gauche') pb.push(`la disposition par défaut n’est pas « gauche » : ${JSON.stringify(sceneContenu.disposition)}`);
-for (const [id, quoi] of [['liste-scenario', 'scénario'], ['etat-systeme', 'état système'], ['expressions', 'pastilles'], ['pistes', 'ligne de temps']]) {
+// --- Formats : le canevas doit prendre la forme du format choisi
+if (formeEnPaysage !== '1920x1080') pb.push(`le format paysage ne change pas l’aperçu : ${formeEnPaysage}`);
+if (formeEnCarre !== '1080x1080') pb.push(`le format carré ne change pas l’aperçu : ${formeEnCarre}`);
+if (formeEnVertical !== '1080x1920') pb.push(`le retour au vertical ne restaure pas l’aperçu : ${formeEnVertical}`);
+for (const [id, quoi] of [['liste-scenario', 'scénario'], ['etat-systeme', 'état système'], ['expressions', 'pastilles']]) {
   if (!reg.get(id).children.length) pb.push(`${quoi} vide`);
 }
 console.log('image chargée :', images > 0 ? 'oui' : 'NON');
 console.log('lignes scénario :', reg.get('liste-scenario').children.length);
 console.log('état système :', reg.get('etat-systeme').children.length);
 console.log('pastilles :', reg.get('expressions').children.map((c) => c._texte).join(' | '));
-console.log('pistes :', reg.get('pistes').children.length);
+// La zone du bas doit avoir totalement disparu, markup et logique.
+if (reg.get('pistes')) pb.push('la ligne de temps existe encore dans la page');
+if (reg.get('curseur')) pb.push('le curseur de la ligne de temps existe encore');
+if (reg.get('regle')) pb.push('la règle graduée existe encore');
 console.log('heure :', reg.get('heure')._texte, '| format :', reg.get('info-format')._texte);
 console.log('contenu enregistré :', JSON.stringify(contenuEnreg));
 console.log('disposition enregistrée :', sceneContenu.disposition, '(scène', iSceneContenu + 1 + ')');
 console.log('autres scènes — contenu :', scenesEnreg.map((x, i) => `${i + 1}:${x.contenu?.type}`).join(', '));
 console.log('dispositions proposées :', dispositionsProposees.join(', '));
 console.log('formes proposées :', formesProposees.join(', '));
+console.log('forme du canevas — chargement :', formeApresChargement, '| paysage :', formeEnPaysage, '| carré :', formeEnCarre, '| vertical :', formeEnVertical);
 console.log(pb.length ? 'PROBLEMES : ' + pb.join(', ') : 'OK — l’atelier se construit.');
 process.exit(pb.length ? 1 : 0);

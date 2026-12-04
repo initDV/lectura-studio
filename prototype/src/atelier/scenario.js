@@ -14,7 +14,7 @@
 // Tout est en JavaScript pur : testable sans navigateur.
 
 import { contenuParDefaut, problemesContenu } from './contenu.js';
-import { DISPOSITION_DEFAUT } from './disposition.js';
+import { DISPOSITION_DEFAUT, DISPOSITIONS_CONNUES } from './disposition.js';
 
 /** Formats de sortie. 1080 x 1920 est celui de la Phase 1 ; les autres sont des proportions. */
 export const FORMATS = {
@@ -262,8 +262,28 @@ export function chargerLocal(stockage = undefined) {
     const lu = JSON.parse(brut);
     // Un fichier abîmé ne doit pas bloquer l'application : on repart d'un scénario neuf.
     if (!lu || !Array.isArray(lu.scenes) || lu.scenes.length === 0) return nouveauScenario();
-    return lu;
+    return completer(lu);
   } catch { return nouveauScenario(); }
+}
+
+/**
+ * Complète un scénario relu du disque.
+ *
+ * Pourquoi c'est nécessaire : une sauvegarde faite avant le 4 décembre 2026 n'a
+ * ni `disposition` ni `contenu`. Sans ce rattrapage, le personnage se dessine
+ * AU CENTRE — la mise en scène d'avant — et l'écran ne correspond plus au menu.
+ * Une vieille sauvegarde doit se lire comme une sauvegarde neuve.
+ */
+function completer(scenario) {
+  return {
+    ...scenario,
+    scenes: scenario.scenes.map((scene) => ({
+      ...scene,
+      disposition: DISPOSITIONS_CONNUES.includes(scene.disposition) ? scene.disposition : DISPOSITION_DEFAUT,
+      contenu: scene.contenu && scene.contenu.type ? scene.contenu : contenuParDefaut(),
+      repliques: Array.isArray(scene.repliques) && scene.repliques.length ? scene.repliques : [nouvelleReplique()],
+    })),
+  };
 }
 
 /** Efface la sauvegarde locale. */

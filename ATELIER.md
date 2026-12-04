@@ -6,7 +6,7 @@
 
 ## Ce que tu télécharges
 
-**Un seul fichier**, 46 ko, à ouvrir d'un double-clic :
+**Un seul fichier**, 43 ko, à ouvrir d'un double-clic :
 
 https://github.com/initDV/lectura-studio/releases/download/phase1-mesure/atelier.html
 
@@ -37,14 +37,13 @@ L'atelier est conçu pour l'écran large, pas pour le téléphone.
 
 ## Ce que tu verras
 
-Quatre zones, comme la maquette que tu as choisie :
+Trois zones, comme la maquette que tu as choisie :
 
 | Zone | Ce que c'est |
 |---|---|
 | **Gauche** | Le scénario : des lignes numérotées, une phrase par ligne, avec sa durée et son émotion |
 | **Centre** | L'aperçu 9:16, exactement ce qui sortira dans le fichier |
-| **Droite** | Les réglages : personnage, texte de la réplique, durée, décor, format |
-| **Bas** | La ligne de temps : un bloc coloré par réplique |
+| **Droite** | Les réglages : personnage, texte de la réplique, durée, décor, format, **contenu de la scène**, **disposition** |
 
 Et dans « État du système », **une ligne dit la vérité** : la voix est en orange,
 « à réparer — non testée ici ». Elle le restera tant que le moteur de voix n'est pas réparé.
@@ -56,7 +55,7 @@ Et dans « État du système », **une ligne dit la vérité** : la voix est en 
 1. **Écris une phrase** dans la case « Réplique », à droite.
    → L'aperçu doit l'afficher en sous-titre. L'aperçu est peut-être noir au départ :
    cliquer sur **▶** sous l'aperçu.
-2. **Changer la durée** (menu « Durée ») et regarder la ligne de temps s'allonger.
+2. **Changer la durée** (menu « Durée ») et regarder l'heure sous l'aperçu s'allonger.
 3. **Changer le décor** (menu « Décor ») et regarder les couleurs de l'aperçu changer.
 4. **Cliquer sur « + Nouvelle scène »**, puis **ne rien écrire** dedans.
    → Le bouton « Exporter la vidéo » doit **se bloquer**, avec le message
@@ -88,7 +87,6 @@ Si quelque chose ne va pas, **une capture d'écran** vaut mieux qu'une descripti
 | **Exporter une vraie vidéo** | **pas encore** : le bouton existe et vérifie le scénario, mais il ne produit pas de fichier |
 | **La voix** | **bloquée** : moteur de voix impossible à charger (fichier manquant dans le paquet) |
 | Enregistrer plusieurs projets | pas encore : une seule sauvegarde, dans le navigateur |
-| Déplacer les blocs de la ligne de temps | pas encore : on règle la durée par le menu |
 | **Animer le personnage** | pas encore : il est *placé* à gauche, mais il ne joue pas encore ses expressions dans l'aperçu |
 | Choisir la disposition **par scène** | oui : le menu « Disposition » s'applique à la scène sélectionnée, et chaque scène garde la sienne |
 

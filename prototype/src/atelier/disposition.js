@@ -19,6 +19,9 @@ export const DISPOSITIONS = {
 
 export const DISPOSITION_DEFAUT = 'gauche';
 
+/** Les clés valides, pour rattraper une vieille sauvegarde. */
+export const DISPOSITIONS_CONNUES = Object.keys(DISPOSITIONS);
+
 /** La ligne du sol, en fraction de la hauteur. Le personnage doit poser les pieds dessus. */
 export const LIGNE_SOL = 0.72;
 
