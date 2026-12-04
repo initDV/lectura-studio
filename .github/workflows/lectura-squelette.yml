@@ -88,15 +88,24 @@ jobs:
           fi
           gh release upload squelette paquets/* --clobber
 
+      - name: Diagnostic
+        if: always()
+        run: |
+          TROUVE=$(find lectura/androidApp/build -name '*.apk' 2>/dev/null | head -5)
+          if [ -n "$TROUVE" ]; then
+            echo "::notice title=Paquet produit::$TROUVE"
+          else
+            echo "::error title=Paquet manquant::Aucun *.apk n'a ete produit."
+            echo "=== dossiers du build ==="
+            find lectura/androidApp/build -maxdepth 3 -type d 2>/dev/null | head -25
+            echo "=== fin du journal Gradle ==="
+            grep -iE 'error|e: |failed|what went wrong|caused by|could not|unresolved|exception|FAILURE' journal-android.txt 2>/dev/null | tail -25 || echo "(journal absent)"
+          fi
+
       - name: Résultat
         if: steps.apk.outcome == 'failure'
         run: |
-          echo "::error::COMPILATION ANDROID EN ÉCHEC"
-          if [ -f journal-android.txt ]; then
-            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-android.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-android.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            echo "::error title=Journal Android::$EXTRAIT"
-          fi
+          echo "::error::COMPILATION ANDROID EN ECHEC"
           exit 1
 
   # ------------------------------------------------------------------ Linux
@@ -166,17 +175,24 @@ jobs:
           fi
           gh release upload squelette paquets/* --clobber
 
+      - name: Diagnostic
+        if: always()
+        run: |
+          TROUVE=$(find lectura/desktopApp/build -name '*.deb' 2>/dev/null | head -5)
+          if [ -n "$TROUVE" ]; then
+            echo "::notice title=Paquet produit::$TROUVE"
+          else
+            echo "::error title=Paquet manquant::Aucun *.deb n'a ete produit."
+            echo "=== dossiers du build ==="
+            find lectura/desktopApp/build -maxdepth 3 -type d 2>/dev/null | head -25
+            echo "=== fin du journal Gradle ==="
+            grep -iE 'error|e: |failed|what went wrong|caused by|could not|unresolved|exception|FAILURE' journal-linux.txt 2>/dev/null | tail -25 || echo "(journal absent)"
+          fi
+
       - name: Résultat
         if: steps.deb.outcome == 'failure'
         run: |
-          echo "::error::COMPILATION LINUX EN ÉCHEC"
-          if [ -f journal-linux.txt ]; then
-            # Les 12 dernières lignes utiles, remontées en annotation :
-            # c'est la seule voie lisible quand le journal n'est pas téléchargeable.
-            EXTRAIT=$(grep -iE "error|e: |failed|what went wrong|caused by|could not|unresolved|exception" journal-linux.txt | tail -12 | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            [ -z "$EXTRAIT" ] && EXTRAIT=$(tail -12 journal-linux.txt | tr '\n' '|' | tr -d '\r' | cut -c1-8000)
-            echo "::error title=Journal Linux::$EXTRAIT"
-          fi
+          echo "::error::COMPILATION LINUX EN ECHEC"
           exit 1
 
   # ---------------------------------------------------------------- Windows
@@ -254,20 +270,20 @@ jobs:
         if: always()
         shell: bash
         run: |
-          TROUVE=$(find lectura/desktopApp/build -name "*.msi" -o -name "*.exe" 2>/dev/null | head -5)
+          TROUVE=$(find lectura/desktopApp/build -name '*.msi' 2>/dev/null | head -5)
           if [ -n "$TROUVE" ]; then
-            echo "::notice title=Windows::Installateur trouvé : $TROUVE"
+            echo "::notice title=Paquet produit::$TROUVE"
           else
-            echo "::error title=Windows — aucun installateur::Le paquet n'a pas été produit."
-            echo "=== arborescence du build ==="
-            find lectura/desktopApp/build -maxdepth 3 -type d 2>/dev/null | head -20
-            echo "=== fin du journal ==="
-            tail -40 journal-windows.txt 2>/dev/null || echo "(journal absent)"
+            echo "::error title=Paquet manquant::Aucun *.msi n'a ete produit."
+            echo "=== dossiers du build ==="
+            find lectura/desktopApp/build -maxdepth 3 -type d 2>/dev/null | head -25
+            echo "=== fin du journal Gradle ==="
+            grep -iE 'error|e: |failed|what went wrong|caused by|could not|unresolved|exception|FAILURE' journal-windows.txt 2>/dev/null | tail -25 || echo "(journal absent)"
           fi
 
       - name: Résultat
         if: steps.msi.outcome == 'failure'
         shell: bash
         run: |
-          echo "::error::COMPILATION WINDOWS EN ÉCHEC"
+          echo "::error::COMPILATION WINDOWS EN ECHEC"
           exit 1
