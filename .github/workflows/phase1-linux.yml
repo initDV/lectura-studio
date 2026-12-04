@@ -10,14 +10,16 @@ on:
   workflow_dispatch:
     inputs:
       archiver:
-        description: "Créer une version publique téléchargeable (release) après compilation"
+        description: 'Créer une version publique téléchargeable (release)'
         type: boolean
         default: false
       run_android:
-        description: "Numéro du run Android à joindre (optionnel)"
+        description: 'Numéro du run Android à joindre (optionnel)'
+        type: string
         required: false
       run_windows:
-        description: "Numéro du run Windows à joindre (optionnel)"
+        description: 'Numéro du run Windows à joindre (optionnel)'
+        type: string
         required: false
 
 jobs:
