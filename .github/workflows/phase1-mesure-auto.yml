@@ -30,14 +30,22 @@ jobs:
       - name: Compiler l'interface
         working-directory: prototype
         run: npm run build
-      - name: Mesure
+      - name: Quel mode de lancement donne accès à WebCodecs ?
+        continue-on-error: true
+        working-directory: prototype
+        run: xvfb-run -a node tools/test-headless.mjs > ../journal-modes.txt 2>&1 || node tools/test-headless.mjs > ../journal-modes.txt 2>&1
+      - name: Mesure (fenêtré sous Xvfb, comme un vrai écran)
         id: mesure
         working-directory: prototype
         continue-on-error: true
-        run: npm run mesure:auto > ../journal-mesure.txt 2>&1
+        run: xvfb-run -a npm run mesure:auto > ../journal-mesure.txt 2>&1
       - name: Afficher le résumé dans les annotations
         if: always()
         run: |
+          if [ -f journal-modes.txt ]; then
+            M=$(tail -12 journal-modes.txt | tr '\n' '|' | tr -d '\r' | cut -c1-20000)
+            echo "::notice title=Modes de lancement::$M"
+          fi
           if [ -f journal-mesure.txt ]; then
             EXTRAIT=$(tail -60 journal-mesure.txt | tr '\n' '|' | tr -d '\r' | cut -c1-45000)
             echo "::notice title=Mesure automatique::$EXTRAIT"
@@ -50,4 +58,5 @@ jobs:
           path: |
             prototype/rapports/
             journal-mesure.txt
+            journal-modes.txt
           if-no-files-found: warn
