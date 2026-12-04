@@ -55,6 +55,25 @@ jobs:
         working-directory: prototype
         run: npm run build
 
+      - name: Vérifier que la voix est bien dans le paquet
+        run: |
+          MODELE="dist/modele/siwis.onnx"
+          if [ ! -f "$MODELE" ]; then
+            echo "::error title=Voix absente::Le modèle $MODELE n'est PAS dans le paquet. La voix ne fonctionnerait pas."
+            echo "Contenu de dist/modele :"; ls -la dist/modele 2>/dev/null || echo "(dossier absent)"
+            exit 1
+          fi
+          TAILLE=$(stat -c%s "$MODELE")
+          MO=$((TAILLE / 1048576))
+          echo "Modèle présent : ${MO} Mo"
+          if [ "$MO" -lt 20 ]; then
+            echo "::error title=Voix tronquée::Le modèle ne pèse que ${MO} Mo (attendu ~63 Mo). Téléchargement incomplet."
+            exit 1
+          fi
+          echo "=== contenu du paquet ==="
+          ls -la dist/modele dist/assets/personnages
+          echo "::notice title=Voix embarquée::Modèle ${MO} Mo et personnage présents dans le paquet."
+
       - name: Init Android
         id: init
         working-directory: prototype
