@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -63,6 +63,12 @@ fun Atelier(
 ) {
     var ouvert by remember { mutableStateOf(menuInitial) }
 
+    // Etat de la scene : le personnage et le decor choisis. Il vit ici, pas
+    // dans un menu : c'est la scene qui les affiche, et deux menus differents
+    // les modifient. Le hisser evite qu'un choix se perde en changeant d'onglet.
+    var personnage by remember { mutableStateOf(Personnage.DEPART) }
+    var decor by remember { mutableStateOf(Decor.DEPART) }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
         Row(
             // Les marges de sécurité sont appliquées ICI, sur la zone entière,
@@ -84,11 +90,19 @@ fun Atelier(
                 onChoisir = { ouvert = it },
             )
 
-            Scene(modifier = Modifier.weight(1f).fillMaxHeight())
+            Scene(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                personnage = personnage,
+                decor = decor,
+            )
 
             PanneauMenu(
                 modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
                 menu = ouvert,
+                personnage = personnage,
+                onPersonnage = { personnage = it },
+                decor = decor,
+                onDecor = { decor = it },
             )
         }
     }
@@ -170,40 +184,50 @@ private fun IconeMenu(
 /**
  * Au centre : la scène du projet.
  *
- * Elle ne change pas selon le menu ouvert : c'est le plateau, pas un panneau
- * de réglages. Seul le mot « Aperçu » est provisoire, en attendant le moteur
- * de rendu.
+ * Elle montre le plateau tel qu'il est : le décor choisi, avec le personnage
+ * dessus. Le contenu change dès qu'on sélectionne un décor ou un personnage
+ * dans le panneau de droite, mais le menu ouvert, lui, n'y change rien.
  */
 @Composable
 private fun Scene(
     modifier: Modifier,
+    personnage: Personnage,
+    decor: Decor,
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Panneau)
             .border(1.dp, Bord, RoundedCornerShape(16.dp)),
-        contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Le décor remplit la scène.
+        FondDecor(decor = decor, modifier = Modifier.fillMaxSize())
+
+        // Le personnage se tient au centre, à hauteur de plateau : ses pieds
+        // reposent sur le bas de l'aperçu, pas au milieu.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val hauteurPerso = maxHeight * 0.72f
+            val largeurPerso = hauteurPerso * 0.40f
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp),
+            ) {
+                RobotLectura(
+                    modifier = Modifier
+                        .width(largeurPerso)
+                        .height(hauteurPerso),
+                )
+            }
+
+            // Étiquette discrète : ce qu'on voit est un aperçu, pas le rendu.
             Text(
-                text = "Aperçu",
-                color = Sourdine,
-                fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "La scène du projet",
-                color = Texte,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Le moteur de rendu n'est pas encore branché.",
-                color = Sourdine,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
+                text = "Aperçu · ${decor.libelle}",
+                color = Texte.copy(alpha = 0.55f),
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 10.dp, top = 8.dp),
             )
         }
     }
@@ -214,6 +238,10 @@ private fun Scene(
 private fun PanneauMenu(
     modifier: Modifier,
     menu: Menu,
+    personnage: Personnage,
+    onPersonnage: (Personnage) -> Unit,
+    decor: Decor,
+    onDecor: (Decor) -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -241,7 +269,13 @@ private fun PanneauMenu(
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            ContenuDuMenu(menu)
+            ContenuDuMenu(
+                menu = menu,
+                personnage = personnage,
+                onPersonnage = onPersonnage,
+                decor = decor,
+                onDecor = onDecor,
+            )
         }
     }
 }
@@ -254,13 +288,21 @@ private fun PanneauMenu(
  * sans qu'on s'en apercoive.
  */
 @Composable
-private fun ContenuDuMenu(menu: Menu) {
+private fun ContenuDuMenu(
+    menu: Menu,
+    personnage: Personnage,
+    onPersonnage: (Personnage) -> Unit,
+    decor: Decor,
+    onDecor: (Decor) -> Unit,
+) {
     when (menu) {
         Menu.Projet -> ContenuProjet()
+        Menu.Personnages -> ContenuPersonnages(choisi = personnage, onChoisir = onPersonnage)
+        Menu.Decors -> ContenuDecors(choisi = decor, onChoisir = onDecor)
         Menu.Reglages -> ContenuReglages()
         Menu.Aide -> ContenuAide()
         // Les blocs suivants viendront ici, un par un.
-        Menu.Personnages, Menu.Decors, Menu.Texte, Menu.Camera, Menu.Son,
+        Menu.Texte, Menu.Camera, Menu.Son,
         Menu.Chronologie -> TexteProvisoire()
         // Voix et Export restent inertes jusqu'a la phase B.
         Menu.Voix, Menu.Export -> TexteProvisoire()
