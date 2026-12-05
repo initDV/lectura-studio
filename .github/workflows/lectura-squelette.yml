@@ -154,17 +154,6 @@ jobs:
         with:
           gradle-version: '9.4.1'
 
-      - name: Outils Android
-        shell: bash
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          echo "=== plateformes présentes ==="
-          ls "$ANDROID_HOME/platforms" || true
-          echo "=== build-tools présents ==="
-          ls "$ANDROID_HOME/build-tools" || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS" 2>&1 | tail -20
-
       - name: Compiler les installateurs
         working-directory: lectura
         shell: bash

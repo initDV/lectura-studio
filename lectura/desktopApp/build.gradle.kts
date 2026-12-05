@@ -1,5 +1,4 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Entrée bureau : Linux et Windows partagent exactement le même code.
 // Compose Desktop ne compile pas en croisé : le .deb se construit sur Linux,
@@ -11,9 +10,10 @@ plugins {
 }
 
 kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
-    }
+    // Java et Kotlin doivent viser la même version de bytecode, sinon Gradle
+    // refuse de compiler (« Inconsistent JVM Target Compatibility »).
+    // Le toolchain fixe les deux d'un coup : plus de jvmTarget séparé.
+    jvmToolchain(21)
 }
 
 dependencies {
