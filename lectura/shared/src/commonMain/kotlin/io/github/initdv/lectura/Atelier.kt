@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -63,11 +64,10 @@ fun Atelier(
 ) {
     var ouvert by remember { mutableStateOf(menuInitial) }
 
-    // Etat de la scene : le personnage et le decor choisis. Il vit ici, pas
-    // dans un menu : c'est la scene qui les affiche, et deux menus differents
-    // les modifient. Le hisser evite qu'un choix se perde en changeant d'onglet.
-    var personnage by remember { mutableStateOf(Personnage.DEPART) }
-    var decor by remember { mutableStateOf(Decor.DEPART) }
+    // Etat de la scene. Il vit ici, pas dans un menu : la scene l'affiche, et
+    // plusieurs menus le modifient. Le hisser evite qu'un choix se perde en
+    // changeant d'onglet.
+    var etat by remember { mutableStateOf(EtatScene()) }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
         Row(
@@ -92,17 +92,14 @@ fun Atelier(
 
             Scene(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                personnage = personnage,
-                decor = decor,
+                etat = etat,
             )
 
             PanneauMenu(
                 modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
                 menu = ouvert,
-                personnage = personnage,
-                onPersonnage = { personnage = it },
-                decor = decor,
-                onDecor = { decor = it },
+                etat = etat,
+                onEtat = { etat = it },
             )
         }
     }
@@ -184,45 +181,69 @@ private fun IconeMenu(
 /**
  * Au centre : la scène du projet.
  *
- * Elle montre le plateau tel qu'il est : le décor choisi, avec le personnage
- * dessus. Le contenu change dès qu'on sélectionne un décor ou un personnage
- * dans le panneau de droite, mais le menu ouvert, lui, n'y change rien.
+ * Elle montre le plateau tel qu'il est : décor choisi, personnage dessus,
+ * sous-titre réglé. Le zoom et le cadrage s'appliquent ici, et seulement ici :
+ * c'est un aperçu, aucune image n'est rendue.
  */
 @Composable
 private fun Scene(
     modifier: Modifier,
-    personnage: Personnage,
-    decor: Decor,
+    etat: EtatScene,
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .border(1.dp, Bord, RoundedCornerShape(16.dp)),
     ) {
-        // Le décor remplit la scène.
-        FondDecor(decor = decor, modifier = Modifier.fillMaxSize())
-
-        // Le personnage se tient au centre, à hauteur de plateau : ses pieds
-        // reposent sur le bas de l'aperçu, pas au milieu.
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val hauteurPerso = maxHeight * 0.72f
-            val largeurPerso = hauteurPerso * 0.40f
+            val zoom = etat.camera.zoom
+            // Le décalage est une fraction de la taille de la scène. On la
+            // borne à la marge disponible pour ne jamais découvrir le vide.
+            val dx = -etat.camera.cadrageHorizontal * maxWidth.value * 0.5f
+            val dy = -etat.camera.cadrageVertical * maxHeight.value * 0.5f
 
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp),
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = dx * density
+                        translationY = dy * density
+                    },
             ) {
-                RobotLectura(
+                FondDecor(decor = etat.decor, modifier = Modifier.fillMaxSize())
+
+                Box(
                     modifier = Modifier
-                        .width(largeurPerso)
-                        .height(hauteurPerso),
-                )
+                        .fillMaxSize(),
+                ) {
+                    val hauteurPerso = maxHeight * 0.72f
+                    val largeurPerso = hauteurPerso * 0.40f
+
+                    RobotLectura(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 6.dp)
+                            .width(largeurPerso)
+                            .height(hauteurPerso),
+                    )
+                }
             }
+
+            // Sous-titre : par-dessus le zoom, jamais agrandi. Un sous-titre
+            // qui grossit avec le cadrage serait illisible et incorrect.
+            SousTitreApercu(
+                sousTitre = etat.sousTitre,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+                    .padding(horizontal = 10.dp),
+            )
 
             // Étiquette discrète : ce qu'on voit est un aperçu, pas le rendu.
             Text(
-                text = "Aperçu · ${decor.libelle}",
+                text = "Aperçu · ${etat.decor.libelle}",
                 color = Texte.copy(alpha = 0.55f),
                 fontSize = 10.sp,
                 modifier = Modifier
@@ -233,15 +254,54 @@ private fun Scene(
     }
 }
 
+/**
+ * Le sous-titre tel qu'il apparaîtra.
+ *
+ * Le style « Contour » est obtenu en dessinant le texte plusieurs fois en noir
+ * légèrement décalé, puis une fois dans la couleur choisie. Compose ne propose
+ * pas de contour natif ; c'est l'approche qui donne le même résultat à
+ * l'écran et à l'encodage, quand le moteur arrivera.
+ */
+@Composable
+private fun SousTitreApercu(sousTitre: SousTitre, modifier: Modifier = Modifier) {
+    val poids = if (sousTitre.style == StyleTexte.Gras) FontWeight.Bold else FontWeight.Medium
+    val couleur = Color(sousTitre.couleur.argb)
+
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (sousTitre.style == StyleTexte.Contour) {
+            // Huit copies autour, décalées d'un demi-pixel d'épaisseur.
+            for (dx in listOf(-1.4f, 0f, 1.4f)) {
+                for (dy in listOf(-1.4f, 0f, 1.4f)) {
+                    if (dx == 0f && dy == 0f) continue
+                    Text(
+                        text = SousTitre.APERCU,
+                        color = Color.Black.copy(alpha = 0.85f),
+                        fontSize = sousTitre.taille.sp,
+                        fontWeight = poids,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = dx * density
+                            translationY = dy * density
+                        },
+                    )
+                }
+            }
+        }
+        Text(
+            text = SousTitre.APERCU,
+            color = couleur,
+            fontSize = sousTitre.taille.sp,
+            fontWeight = poids,
+        )
+    }
+}
+
 /** À droite : le contenu complet du menu choisi. */
 @Composable
 private fun PanneauMenu(
     modifier: Modifier,
     menu: Menu,
-    personnage: Personnage,
-    onPersonnage: (Personnage) -> Unit,
-    decor: Decor,
-    onDecor: (Decor) -> Unit,
+    etat: EtatScene,
+    onEtat: (EtatScene) -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -269,13 +329,7 @@ private fun PanneauMenu(
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            ContenuDuMenu(
-                menu = menu,
-                personnage = personnage,
-                onPersonnage = onPersonnage,
-                decor = decor,
-                onDecor = onDecor,
-            )
+            ContenuDuMenu(menu = menu, etat = etat, onEtat = onEtat)
         }
     }
 }
@@ -290,20 +344,34 @@ private fun PanneauMenu(
 @Composable
 private fun ContenuDuMenu(
     menu: Menu,
-    personnage: Personnage,
-    onPersonnage: (Personnage) -> Unit,
-    decor: Decor,
-    onDecor: (Decor) -> Unit,
+    etat: EtatScene,
+    onEtat: (EtatScene) -> Unit,
 ) {
     when (menu) {
         Menu.Projet -> ContenuProjet()
-        Menu.Personnages -> ContenuPersonnages(choisi = personnage, onChoisir = onPersonnage)
-        Menu.Decors -> ContenuDecors(choisi = decor, onChoisir = onDecor)
+        Menu.Personnages -> ContenuPersonnages(
+            choisi = etat.personnage,
+            onChoisir = { onEtat(etat.copy(personnage = it)) },
+        )
+        Menu.Decors -> ContenuDecors(
+            choisi = etat.decor,
+            onChoisir = { onEtat(etat.copy(decor = it)) },
+        )
+        Menu.Texte -> ContenuTexte(
+            etat = etat.sousTitre,
+            onChange = { onEtat(etat.copy(sousTitre = it)) },
+        )
+        Menu.Camera -> ContenuCamera(
+            etat = etat.camera,
+            onChange = { onEtat(etat.copy(camera = it)) },
+        )
+        Menu.Son -> ContenuSon(etat = etat.son, onChange = { onEtat(etat.copy(son = it)) })
+        Menu.Chronologie -> ContenuChrono(
+            scenes = etat.scenes,
+            onScenes = { onEtat(etat.copy(scenes = it)) },
+        )
         Menu.Reglages -> ContenuReglages()
         Menu.Aide -> ContenuAide()
-        // Les blocs suivants viendront ici, un par un.
-        Menu.Texte, Menu.Camera, Menu.Son,
-        Menu.Chronologie -> TexteProvisoire()
         // Voix et Export restent inertes jusqu'a la phase B.
         Menu.Voix, Menu.Export -> TexteProvisoire()
     }

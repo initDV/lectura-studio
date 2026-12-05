@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -152,13 +154,18 @@ fun ContenuDecors(choisi: Decor, onChoisir: (Decor) -> Unit) {
             ) {
                 Column {
                     // Vignette : le décor réel, en petit.
+                    // Le clip est indispensable : les décors dessinent des
+                    // lignes qui dépassent volontairement du cadre (perspective,
+                    // halos, cercles de craie). Sans lui, elles bavent sur la
+                    // ligne voisine de la liste.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .background(decor.fond, RoundedCornerShape(6.dp)),
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(decor.fond),
                     ) {
-                        FondDecor(decor = decor, modifier = Modifier.fillMaxWidth().height(52.dp))
+                        FondDecor(decor = decor, modifier = Modifier.fillMaxSize())
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
