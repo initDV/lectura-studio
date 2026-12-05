@@ -111,9 +111,8 @@ jobs:
           echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
             echo "::error title=paquet Debian en echec::Compilation interrompue."
-            grep -E '^e: ' ../journal-linux.txt | head -8 | tr '\n' ' ' | cut -c1-1000
-            grep -nE 'What went wrong|Caused by' -A2 ../journal-linux.txt | head -10
-            echo "::notice title=Fin du journal paquet Debian::$(tail -8 ../journal-linux.txt | tr '\n' ' ' | cut -c1-1500)"
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-linux.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Linux::$CAUSE"
             exit $code
           fi
 
@@ -169,9 +168,8 @@ jobs:
           echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
             echo "::error title=Installateurs Windows en echec::Compilation interrompue."
-            grep -E '^e: ' ../journal-windows.txt | head -8 | tr '\n' ' ' | cut -c1-1000
-            grep -nE 'What went wrong|Caused by' -A2 ../journal-windows.txt | head -10
-            echo "::notice title=Fin du journal Windows::$(tail -8 ../journal-windows.txt | tr '\n' ' ' | cut -c1-1500)"
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-windows.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Windows::$CAUSE"
             exit $code
           fi
 
