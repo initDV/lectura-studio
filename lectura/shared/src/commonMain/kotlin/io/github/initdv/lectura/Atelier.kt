@@ -65,10 +65,13 @@ fun Atelier(
 
     MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
         Row(
+            // Les marges de sécurité sont appliquées ICI, sur la zone entière,
+            // et non sur chaque colonne : le panneau de droite touchait le bord
+            // de l'écran parce que sa marge n'existait pas.
             modifier = modifier
                 .fillMaxSize()
                 .background(Fond)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             // Sans ces deux lignes, la Row se réduit à la hauteur de son plus
             // grand enfant (la colonne d'icônes) et l'interface n'occupe que
             // la moitié haute de la fenêtre. Vérifié sur capture.
@@ -76,15 +79,12 @@ fun Atelier(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ColonneIcones(
-                modifier = Modifier.width(56.dp).fillMaxHeight(),
+                modifier = Modifier.width(62.dp).fillMaxHeight(),
                 ouvert = ouvert,
                 onChoisir = { ouvert = it },
             )
 
-            Scene(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                menu = ouvert,
-            )
+            Scene(modifier = Modifier.weight(1f).fillMaxHeight())
 
             PanneauMenu(
                 modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
@@ -94,7 +94,7 @@ fun Atelier(
     }
 }
 
-/** Colonne de gauche : des icônes seules, avec le nom au survol/long appui. */
+/** Colonne de gauche : un pictogramme et un libellé court par menu. */
 @Composable
 private fun ColonneIcones(
     modifier: Modifier,
@@ -107,7 +107,7 @@ private fun ColonneIcones(
             .background(Panneau)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         for (menu in Menu.entries) {
             IconeMenu(
@@ -127,33 +127,51 @@ private fun IconeMenu(
 ) {
     val fond = if (actif) Violet.copy(alpha = 0.18f) else Color.Transparent
     val trait = if (actif) Violet else Color.Transparent
+    val teinte = when {
+        menu.inerte -> Sourdine
+        actif -> Violet
+        else -> Texte
+    }
 
-    Box(
+    Column(
         modifier = Modifier
-            .size(40.dp)
+            .width(56.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(fond)
             .border(1.dp, trait, RoundedCornerShape(10.dp))
             .clickable(enabled = true, onClick = onChoisir)
-            .semantics { contentDescription = menu.libelle },
-        contentAlignment = Alignment.Center,
+            // Le nom complet reste annoncé aux lecteurs d'écran, même si
+            // l'écran n'affiche que le libellé court.
+            .semantics { contentDescription = menu.libelle }
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        Pictogramme(
+            menu = menu,
+            couleur = teinte,
+            modifier = Modifier.size(19.dp),
+        )
         Text(
-            // Pas encore d'icônes dessinées : les initiales font office de
-            // symboles provisoires, en attendant les vraies au bloc suivant.
-            text = menu.libelle.take(1).uppercase(),
-            color = if (menu.inerte) Sourdine else if (actif) Violet else Texte,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            text = menu.libelleCourt,
+            color = teinte,
+            fontSize = 8.5.sp,
+            fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
         )
     }
 }
 
-/** Au centre : la scène. Un cadre vide pour l'instant, au format paysage. */
+/**
+ * Au centre : la scène du projet.
+ *
+ * Elle ne change pas selon le menu ouvert : c'est le plateau, pas un panneau
+ * de réglages. Seul le mot « Aperçu » est provisoire, en attendant le moteur
+ * de rendu.
+ */
 @Composable
 private fun Scene(
     modifier: Modifier,
-    menu: Menu,
 ) {
     Box(
         modifier = modifier
@@ -164,15 +182,15 @@ private fun Scene(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Scène",
+                text = "Aperçu",
                 color = Sourdine,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = menu.libelle,
+                text = "La scène du projet",
                 color = Texte,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.height(10.dp))
