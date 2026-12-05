@@ -105,14 +105,15 @@ jobs:
         working-directory: lectura
         run: |
           set +e
-          gradle :desktopApp:packageDeb --no-daemon --stacktrace > ../journal-linux.txt 2>&1
+          gradle :desktopApp:packageDeb --no-daemon > ../journal-linux.txt 2>&1
           code=$?
           set -e
+          echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
-            echo "::error title=paquet Debian : echec===DEBUT==="
-            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-linux.txt | head -18 || true
-            echo "::error title=paquet Debian : dernieres lignes==="
-            tail -18 ../journal-linux.txt || true
+            echo "::error title=paquet Debian en echec::Compilation interrompue."
+            grep -E '^e: ' ../journal-linux.txt | head -8 | tr '\n' ' ' | cut -c1-1000
+            grep -nE 'What went wrong|Caused by' -A2 ../journal-linux.txt | head -10
+            echo "::notice title=Fin du journal paquet Debian::$(tail -8 ../journal-linux.txt | tr '\n' ' ' | cut -c1-1500)"
             exit $code
           fi
 
@@ -162,14 +163,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon --stacktrace > ../journal-windows.txt 2>&1
+          gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon > ../journal-windows.txt 2>&1
           code=$?
           set -e
+          echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
-            echo "::error title=Installateurs Windows : echec===DEBUT==="
-            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-windows.txt | head -18 || true
-            echo "::error title=Installateurs Windows : dernieres lignes==="
-            tail -18 ../journal-windows.txt || true
+            echo "::error title=Installateurs Windows en echec::Compilation interrompue."
+            grep -E '^e: ' ../journal-windows.txt | head -8 | tr '\n' ' ' | cut -c1-1000
+            grep -nE 'What went wrong|Caused by' -A2 ../journal-windows.txt | head -10
+            echo "::notice title=Fin du journal Windows::$(tail -8 ../journal-windows.txt | tr '\n' ' ' | cut -c1-1500)"
             exit $code
           fi
 
