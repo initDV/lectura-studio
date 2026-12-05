@@ -69,9 +69,17 @@ fun Atelier(
                 .fillMaxSize()
                 .background(Fond)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
+            // Sans ces deux lignes, la Row se réduit à la hauteur de son plus
+            // grand enfant (la colonne d'icônes) et l'interface n'occupe que
+            // la moitié haute de la fenêtre. Vérifié sur capture.
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ColonneIcones(ouvert = ouvert, onChoisir = { ouvert = it })
+            ColonneIcones(
+                modifier = Modifier.width(56.dp).fillMaxHeight(),
+                ouvert = ouvert,
+                onChoisir = { ouvert = it },
+            )
 
             Scene(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -89,13 +97,12 @@ fun Atelier(
 /** Colonne de gauche : des icônes seules, avec le nom au survol/long appui. */
 @Composable
 private fun ColonneIcones(
+    modifier: Modifier,
     ouvert: Menu,
     onChoisir: (Menu) -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .width(56.dp)
-            .fillMaxHeight()
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Panneau)
             .padding(vertical = 8.dp),
