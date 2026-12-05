@@ -95,9 +95,16 @@ jobs:
           set -e
           echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
-            echo "::error title=Compilation Android en echec::Gradle a echoue."
+            # Le journal du runner n'est pas consultable : la cause doit
+            # remonter en annotation, sinon on compile a l'aveugle.
+            echo "=== erreurs Kotlin ==="
             grep -E '^e: ' ../journal-android.txt | head -10
-            grep -nE 'FAILURE|What went wrong|Caused by|Could not' ../journal-android.txt | head -8
+            echo "=== cause Gradle ==="
+            grep -E 'What went wrong|Could not|Caused by|Unresolved|error:' ../journal-android.txt | head -10
+            KO1=$(grep -E '^e: ' ../journal-android.txt | head -6 | tr '\n' '~')
+            KO2=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-android.txt | head -14 | tr '\n' '~')
+            echo "::error title=Compilation Android en echec::code $code — Kotlin : ${KO1:-(aucune erreur e:)}"
+            echo "::error title=Cause Gradle::${KO2:-(pas de bloc What went wrong)}"
             tail -12 ../journal-android.txt
             exit $code
           fi
