@@ -196,11 +196,16 @@ private fun Scene(
             .border(1.dp, Bord, RoundedCornerShape(16.dp)),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Les dimensions du receveur sont capturées tout de suite : dans un
+            // Box imbriqué, maxWidth et maxHeight ne sont plus résolubles
+            // implicitement (vérifié : DSL_SCOPE_VIOLATION au build).
+            val largeurScene = maxWidth
+            val hauteurScene = maxHeight
             val zoom = etat.camera.zoom
             // Le décalage est une fraction de la taille de la scène. On la
             // borne à la marge disponible pour ne jamais découvrir le vide.
-            val dx = -etat.camera.cadrageHorizontal * maxWidth.value * 0.5f
-            val dy = -etat.camera.cadrageVertical * maxHeight.value * 0.5f
+            val dx = -etat.camera.cadrageHorizontal * largeurScene.value * 0.5f
+            val dy = -etat.camera.cadrageVertical * hauteurScene.value * 0.5f
 
             Box(
                 modifier = Modifier
@@ -218,7 +223,7 @@ private fun Scene(
                     modifier = Modifier
                         .fillMaxSize(),
                 ) {
-                    val hauteurPerso = maxHeight * 0.72f
+                    val hauteurPerso = hauteurScene * 0.72f
                     val largeurPerso = hauteurPerso * 0.40f
 
                     RobotLectura(
