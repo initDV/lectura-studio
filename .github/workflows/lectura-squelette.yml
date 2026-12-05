@@ -253,7 +253,7 @@ jobs:
         run: |
           if [ ! -f capture.png ]; then exit 0; fi
           echo "::notice title=Taille::$(stat -c%s capture.png) octets"
-          echo "::warning title=CAPTURE::$(base64 -w0 capture.png)"
+          python3 lectura/tools/publier-capture.py capture.png
 
       - name: Journal du lancement
         if: always()
