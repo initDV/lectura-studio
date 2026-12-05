@@ -1,0 +1,109 @@
+name: Lectura — capture de l'interface
+
+# Lance réellement l'application Linux dans un écran virtuel (Xvfb), prend une
+# photographie de la fenêtre, et la remonte en annotations : c'est le seul canal
+# accessible depuis cet environnement, les artefacts n'étant pas téléchargeables.
+#
+# Ce workflow sert aussi de test d'exécution : si l'application ne démarre pas,
+# on l'apprend ici et pas sur le bureau de l'utilisateur.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Photographier la fenêtre
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils d'affichage virtuel
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick x11-utils
+
+      - name: Lancer l'application et la photographier
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+
+          cd lectura
+          ( gradle :desktopApp:run --no-daemon > ../journal-run.txt 2>&1 & ) 
+          echo "compilation et lancement en cours…"
+
+          # Attendre que la fenêtre existe vraiment, puis laisser Compose dessiner.
+          for i in $(seq 1 90); do
+            if xdotool search --name "Lectura Studio" > /dev/null 2>&1; then
+              echo "fenêtre détectée après $((i*3)) s"
+              break
+            fi
+            sleep 3
+          done
+          sleep 10
+
+          import -window root ../capture-brute.png || echo "::error title=Capture impossible::import a échoué."
+
+          if [ -f ../capture-brute.png ]; then
+            # Image réduite et quantifiée : lisible, et assez légère pour passer
+            # dans une annotation.
+            convert ../capture-brute.png -resize 1000x -colors 64 -depth 8 -strip ../capture.png
+            ls -l ../capture-brute.png ../capture.png
+            echo "TAILLE_PNG=$(stat -c%s ../capture.png)"
+          else
+            echo "::error title=Aucune image::L'application n'a probablement pas démarré."
+            tail -40 ../journal-run.txt || true
+            exit 1
+          fi
+
+      - name: Publier la capture (partie 1)
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          B64=$(base64 -w0 capture.png)
+          echo "longueur base64 : ${#B64}"
+          for i in 0 1 2 3 4 5 6 7; do
+            DEBUT=$((i*8000))
+            [ $DEBUT -ge ${#B64} ] && break
+            echo "::warning title=CAPTURE-$i::${B64:$DEBUT:8000}"
+          done
+
+      - name: Publier la capture (partie 2)
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          B64=$(base64 -w0 capture.png)
+          for i in 8 9 10 11 12 13 14 15; do
+            DEBUT=$((i*8000))
+            [ $DEBUT -ge ${#B64} ] && break
+            echo "::warning title=CAPTURE-$i::${B64:$DEBUT:8000}"
+          done
+
+      - name: Publier la capture (partie 3)
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          B64=$(base64 -w0 capture.png)
+          echo "::notice title=Fin de capture::${#B64} caracteres au total"
+          for i in 16 17 18 19 20 21 22 23; do
+            DEBUT=$((i*8000))
+            [ $DEBUT -ge ${#B64} ] && break
+            echo "::warning title=CAPTURE-$i::${B64:$DEBUT:8000}"
+          done
+
+      - name: Journal du lancement
+        if: always()
+        run: |
+          echo "=== 40 dernières lignes du lancement ==="
+          tail -40 journal-run.txt 2>/dev/null || echo "(aucun journal)"
