@@ -202,14 +202,16 @@ private fun Scene(
             val largeurScene = maxWidth
             val hauteurScene = maxHeight
             val zoom = etat.camera.zoom
-            // Le décalage est une fraction de la taille de la scène. On la
-            // borne à la marge disponible pour ne jamais découvrir le vide.
-            val dx = -etat.camera.cadrageHorizontal * largeurScene.value * 0.5f
-            val dy = -etat.camera.cadrageVertical * hauteurScene.value * 0.5f
+            // Limite selon le zoom : à ×z, le décalage maximal est (z − 1) / (2z).
+            // À ×1,0, la limite est 0. À ×2,2, elle est (1,2 / 4,4) ≈ 0,27.
+            val limite = ((zoom - 1f) / (2f * zoom)).coerceAtLeast(0f)
+            val dx = -etat.camera.cadrageHorizontal.coerceIn(-limite, limite) * largeurScene.value * 0.5f
+            val dy = -etat.camera.cadrageVertical.coerceIn(-limite, limite) * hauteurScene.value * 0.5f
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp)) // Découpage AVANT le graphicsLayer
                     .graphicsLayer {
                         scaleX = zoom
                         scaleY = zoom

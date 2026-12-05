@@ -116,24 +116,32 @@ fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
     )
 
     Spacer(Modifier.height(16.dp))
-    TitreBloc4("Cadrage horizontal")
+    TitreBloc4("Cadrage horizontal  ·  ${arrondi2(etat.camera.cadrageHorizontal)}")
+    // Limite selon le zoom : à ×z, le décalage maximal est (z − 1) / (2z).
+    // À ×1,0, la limite est 0. À ×2,2, elle est (1,2 / 4,4) ≈ 0,27.
+    val limiteH = ((etat.camera.zoom - 1f) / (2f * etat.camera.zoom)).coerceAtLeast(0f)
     Commandes4(
         onMoins = {
-            onChange(etat.copy(cadrageHorizontal = (etat.cadrageHorizontal - 0.1f).coerceAtLeast(-0.5f)))
+            val nouveau = (etat.camera.cadrageHorizontal - 0.05f).coerceIn(-limiteH, limiteH)
+            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
         },
         onPlus = {
-            onChange(etat.copy(cadrageHorizontal = (etat.cadrageHorizontal + 0.1f).coerceAtMost(0.5f)))
+            val nouveau = (etat.camera.cadrageHorizontal + 0.05f).coerceIn(-limiteH, limiteH)
+            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
         },
     )
 
     Spacer(Modifier.height(16.dp))
-    TitreBloc4("Cadrage vertical")
+    TitreBloc4("Cadrage vertical  ·  ${arrondi2(etat.camera.cadrageVertical)}")
+    val limiteV = ((etat.camera.zoom - 1f) / (2f * etat.camera.zoom)).coerceAtLeast(0f)
     Commandes4(
         onMoins = {
-            onChange(etat.copy(cadrageVertical = (etat.cadrageVertical - 0.1f).coerceAtLeast(-0.5f)))
+            val nouveau = (etat.camera.cadrageVertical - 0.05f).coerceIn(-limiteV, limiteV)
+            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
         },
         onPlus = {
-            onChange(etat.copy(cadrageVertical = (etat.cadrageVertical + 0.1f).coerceAtMost(0.5f)))
+            val nouveau = (etat.camera.cadrageVertical + 0.05f).coerceIn(-limiteV, limiteV)
+            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
         },
     )
 
@@ -316,10 +324,16 @@ fun ContenuChrono(
     )
 }
 
-/** Arrondi a une decimale, sans String.format qui n'existe pas en commun. */
+/** Arrondi a une ou deux decimales, sans String.format. */
 private fun arrondi1(v: Float): String {
     val dixiemes = (v * 10f + 0.5f).toInt()
     return "${dixiemes / 10},${dixiemes % 10}"
+}
+private fun arrondi2(v: Float): String {
+    val centiemes = (v * 100f + 0.5f).toInt()
+    val signe = if (centiemes < 0) "-" else ""
+    val abs = centiemes.absoluteValue
+    return "$signe${abs / 100},${(abs % 100).toString().padStart(2, '0')}"
 }
 
 /** 12 s, 1 min 05 s… Simple et lisible. */
