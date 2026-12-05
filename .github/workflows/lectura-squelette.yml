@@ -227,10 +227,16 @@ jobs:
           sleep 2
           cd lectura
           ( gradle :desktopApp:run --no-daemon > ../journal-run.txt 2>&1 & )
+          DETECTEE=non
           for i in $(seq 1 90); do
-            xdotool search --name "Lectura Studio" > /dev/null 2>&1 && { echo "fenetre detectee apres $((i*3)) s"; break; }
+            if xdotool search --name "Lectura Studio" > /dev/null 2>&1; then
+              DETECTEE=oui; echo "fenetre detectee apres $((i*3)) s"; break
+            fi
             sleep 3
           done
+          echo "DETECTION=$DETECTEE"
+          xdotool search --name "Lectura Studio" 2>/dev/null | head -3 || true
+          tail -15 ../journal-run.txt 2>/dev/null || true
           sleep 12
           import -window root ../capture-brute.png || echo "::error title=Capture impossible::import a echoue."
           if [ -f ../capture-brute.png ]; then
@@ -246,12 +252,8 @@ jobs:
         if: always()
         run: |
           if [ ! -f capture.png ]; then exit 0; fi
-          B64=$(base64 -w0 capture.png)
-          echo "::notice title=Taille::${#B64} caracteres de base64"
-          for i in $(seq 0 29); do
-            D=$((i*8000)); [ $D -ge ${#B64} ] && break
-            echo "::warning title=CAPTURE-$i::${B64:$D:8000}"
-          done
+          echo "::notice title=Taille::$(stat -c%s capture.png) octets"
+          echo "::warning title=CAPTURE::$(base64 -w0 capture.png)"
 
       - name: Journal du lancement
         if: always()
