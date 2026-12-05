@@ -101,10 +101,15 @@ private fun ColonneIcones(
     ouvert: Menu,
     onChoisir: (Menu) -> Unit,
 ) {
+    // Sur un ecran de faible hauteur, onze entrees ne tiennent pas : sans
+    // defilement, les derniers menus seraient tout simplement inaccessibles.
+    // Le clip est applique AVANT le scroll pour que le contenu defilant reste
+    // coupe net aux coins arrondis.
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Panneau)
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),

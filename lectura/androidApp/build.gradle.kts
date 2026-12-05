@@ -76,6 +76,8 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    // core-ktx : WindowInsetsControllerCompat, pour masquer les barres système.
+    implementation(libs.androidx.core)
     // Compose est déclaré ici explicitement : le module partagé l'expose en
     // « implementation », donc il ne se propage pas tout seul.
     implementation(compose.ui)

@@ -8,11 +8,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Lectura">
 
-        <!-- Paysage : l'atelier est une table de montage, pas une page. -->
+        <!-- Paysage : l'atelier est une table de montage, pas une page.
+             sensorLandscape autorise les DEUX sens du paysage selon le capteur,
+             et interdit le portrait. « landscape » simple verrouillerait
+             l'angle face au capteur. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="landscape"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
             android:theme="@style/Theme.Lectura">
             <intent-filter>
