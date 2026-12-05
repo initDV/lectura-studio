@@ -38,13 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Jetons repris de l'atelier Tauri, qui reste la maquette de la disposition.
-private val Fond = Color(0xFF0E0B14)
-private val Panneau = Color(0xFF161221)
-private val Carte = Color(0xFF1F1A2B)
-private val Bord = Color(0xFF2E2739)
-private val Texte = Color(0xFFEDE9F5)
-private val Sourdine = Color(0xFF8B8398)
-private val Violet = Color(0xFFA76BFF)
+internal val Fond = Color(0xFF0E0B14)
+internal val Panneau = Color(0xFF161221)
+internal val Carte = Color(0xFF1F1A2B)
+internal val Bord = Color(0xFF2E2739)
+internal val Texte = Color(0xFFEDE9F5)
+internal val Sourdine = Color(0xFF8B8398)
+internal val Violet = Color(0xFFA76BFF)
 
 /**
  * L'atelier.
@@ -241,14 +241,40 @@ private fun PanneauMenu(
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            Text(
-                text = TEXTE_PROVISOIRE,
-                color = Sourdine,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-            )
+            ContenuDuMenu(menu)
         }
     }
+}
+
+/**
+ * Le contenu propre a chaque menu.
+ *
+ * Un « when » exhaustif plutot qu'un defaut : ajouter un menu sans lui donner
+ * de contenu ferait echouer la compilation, au lieu d'afficher une page vide
+ * sans qu'on s'en apercoive.
+ */
+@Composable
+private fun ContenuDuMenu(menu: Menu) {
+    when (menu) {
+        Menu.Projet -> ContenuProjet()
+        Menu.Reglages -> ContenuReglages()
+        Menu.Aide -> ContenuAide()
+        // Les blocs suivants viendront ici, un par un.
+        Menu.Personnages, Menu.Decors, Menu.Texte, Menu.Camera, Menu.Son,
+        Menu.Chronologie -> TexteProvisoire()
+        // Voix et Export restent inertes jusqu'a la phase B.
+        Menu.Voix, Menu.Export -> TexteProvisoire()
+    }
+}
+
+@Composable
+private fun TexteProvisoire() {
+    Text(
+        text = TEXTE_PROVISOIRE,
+        color = Sourdine,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+    )
 }
 
 @Composable
