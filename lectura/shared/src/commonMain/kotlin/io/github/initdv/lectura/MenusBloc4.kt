@@ -123,11 +123,11 @@ fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
     Commandes4(
         onMoins = {
             val nouveau = (etat.camera.cadrageHorizontal - 0.05f).coerceIn(-limiteH, limiteH)
-            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
+            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = nouveau, cadrageVertical = etat.camera.cadrageVertical)))
         },
         onPlus = {
             val nouveau = (etat.camera.cadrageHorizontal + 0.05f).coerceIn(-limiteH, limiteH)
-            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
+            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = nouveau, cadrageVertical = etat.camera.cadrageVertical)))
         },
     )
 
@@ -137,11 +137,11 @@ fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
     Commandes4(
         onMoins = {
             val nouveau = (etat.camera.cadrageVertical - 0.05f).coerceIn(-limiteV, limiteV)
-            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
+            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = etat.camera.cadrageHorizontal, cadrageVertical = nouveau)))
         },
         onPlus = {
             val nouveau = (etat.camera.cadrageVertical + 0.05f).coerceIn(-limiteV, limiteV)
-            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
+            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = etat.camera.cadrageHorizontal, cadrageVertical = nouveau)))
         },
     )
 
