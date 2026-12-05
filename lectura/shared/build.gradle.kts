@@ -11,12 +11,12 @@ plugins {
 }
 
 kotlin {
-    // Le toolchain est posé sur la SEULE cible bureau. Un jvmToolchain global
-    // s'appliquerait aussi à la cible Android (qui compile en 17) et
-    // recréerait l'incohérence Java/Kotlin qu'on vient de corriger.
-    jvm {
-        jvmToolchain(21)
-    }
+    // Cible bureau laissée telle quelle : sans jvmTarget explicite, Java et
+    // Kotlin suivent tous deux le JDK courant, donc ils sont d'accord.
+    // Le toolchain est fixé dans desktopApp, qui est le module qui posait
+    // problème. Un jvmToolchain ici s'appliquerait aussi à la cible Android
+    // (en 17) et recréerait l'incohérence.
+    jvm()
 
     androidLibrary {
         namespace = "io.github.initdv.lectura.shared"
