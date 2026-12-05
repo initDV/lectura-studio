@@ -200,3 +200,59 @@ jobs:
             exit 0
           fi
           gh release upload squelette paquets/* --clobber
+
+  # ------------------------------------------------- Capture de l'interface
+  capture:
+    name: Capturer l'interface Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils d'affichage virtuel
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick x11-utils
+
+      - name: Lancer l'application et la photographier
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+          cd lectura
+          ( gradle :desktopApp:run --no-daemon > ../journal-run.txt 2>&1 & )
+          for i in $(seq 1 90); do
+            xdotool search --name "Lectura Studio" > /dev/null 2>&1 && { echo "fenetre detectee apres $((i*3)) s"; break; }
+            sleep 3
+          done
+          sleep 12
+          import -window root ../capture-brute.png || echo "::error title=Capture impossible::import a echoue."
+          if [ -f ../capture-brute.png ]; then
+            convert ../capture-brute.png -resize 900x -colors 32 -depth 8 -strip ../capture.png
+            ls -l ../capture-brute.png ../capture.png
+          else
+            echo "::error title=Aucune image::L'application n'a probablement pas demarre."
+            tail -40 ../journal-run.txt || true
+            exit 1
+          fi
+
+      - name: Publier la capture
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          B64=$(base64 -w0 capture.png)
+          echo "::notice title=Taille::${#B64} caracteres de base64"
+          for i in $(seq 0 29); do
+            D=$((i*8000)); [ $D -ge ${#B64} ] && break
+            echo "::warning title=CAPTURE-$i::${B64:$D:8000}"
+          done
+
+      - name: Journal du lancement
+        if: always()
+        run: tail -40 journal-run.txt 2>/dev/null || echo "(aucun journal)"
