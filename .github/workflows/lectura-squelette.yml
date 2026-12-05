@@ -44,14 +44,17 @@ jobs:
         working-directory: lectura
         run: |
           set +e
-          gradle :androidApp:assembleDebug --no-daemon --stacktrace > ../journal-android.txt 2>&1
+          gradle :androidApp:assembleDebug --no-daemon > ../journal-android.txt 2>&1
           code=$?
           set -e
+          echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
-            echo "::error title=APK : echec===DEBUT==="
-            grep -iE '(^e: |error:|FAILURE|What went wrong|Caused by|Could not|Unresolved|Exception|incompatible|requires)' ../journal-android.txt | head -18 || true
-            echo "::error title=APK : dernieres lignes==="
-            tail -18 ../journal-android.txt || true
+            echo "--- erreurs Kotlin ---"
+            grep -E '^e: ' ../journal-android.txt | head -10
+            echo "--- ou Gradle dit qu'il echoue ---"
+            grep -nE 'FAILURE|What went wrong|Caused by|Could not' ../journal-android.txt | head -6
+            echo "--- fin du journal ---"
+            tail -12 ../journal-android.txt
             exit $code
           fi
 
