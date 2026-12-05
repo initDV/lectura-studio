@@ -6,11 +6,42 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+// --- Signature de l'APK ---------------------------------------------------
+// Les secrets sont fournis par la CI. On les lit ici, sans aucune valeur de
+// repli : si l'un manque, le build de release doit échouer franchement plutôt
+// que de signer avec une clé aléatoire, qui changerait à chaque compilation.
+val keystoreBase64: String? = System.getenv("LECTURA_KEYSTORE_B64")
+val storePassword: String? = System.getenv("LECTURA_STORE_PASSWORD")
+val keyPassword: String? = System.getenv("LECTURA_KEY_PASSWORD")
+val aliasSignature: String? = System.getenv("LECTURA_KEY_ALIAS")
+
+// Le fichier de signature est reconstitué hors du dépôt, dans le dossier de
+// build : il ne peut donc ni être commité, ni ajouté à un artefact.
+val fichierKeystore = layout.buildDirectory.file("signature/lectura.p12")
+
+val secretsComplets = listOf(keystoreBase64, storePassword, keyPassword, aliasSignature)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "io.github.initdv.lectura"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
+    signingConfigs {
+        create("lectura") {
+            if (secretsComplets) {
+                storeFile = fichierKeystore.get().asFile
+                storePassword = System.getenv("LECTURA_STORE_PASSWORD")
+                keyAlias = System.getenv("LECTURA_KEY_ALIAS")
+                keyPassword = System.getenv("LECTURA_KEY_PASSWORD")
+                // PKCS12 : c'est le format annoncé par le dépôt.
+                storeType = "pkcs12"
+            }
+        }
+    }
+
     defaultConfig {
+        // Identifiant définitif. Le changer signifierait une autre application
+        // aux yeux d'Android, donc une autre fiche et une réinstallation.
         applicationId = "io.github.initdv.lectura"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
@@ -22,6 +53,17 @@ android {
         release {
             // Pas encore de minification : le squelette doit rester lisible.
             isMinifyEnabled = false
+            if (secretsComplets) {
+                signingConfig = signingConfigs.getByName("lectura")
+            }
+        }
+        debug {
+            // Même clé que la release quand elle est disponible : sans cela,
+            // un APK de débogage porte une signature différente à chaque
+            // compilation, et Android refuse la mise à jour.
+            if (secretsComplets) {
+                signingConfig = signingConfigs.getByName("lectura")
+            }
         }
     }
 

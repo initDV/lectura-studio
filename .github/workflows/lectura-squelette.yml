@@ -40,30 +40,105 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
 
-      - name: Compiler APK
+      # --- Secrets : sans eux, on s'arrête ici et on le dit clairement. -----
+      - name: Vérifier la présence des secrets de signature
+        env:
+          KS: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+          SP: ${{ secrets.LECTURA_STORE_PASSWORD }}
+          KP: ${{ secrets.LECTURA_KEY_PASSWORD }}
+        run: |
+          manquants=""
+          [ -z "$KS" ] && manquants="$manquants LECTURA_KEYSTORE_B64"
+          [ -z "$SP" ] && manquants="$manquants LECTURA_STORE_PASSWORD"
+          [ -z "$KP" ] && manquants="$manquants LECTURA_KEY_PASSWORD"
+          if [ -n "$manquants" ]; then
+            echo "::error title=Secrets de signature absents::Il manque :$manquants"
+            echo "Sans ces secrets, l'APK serait signé avec une clé aléatoire : refusé."
+            exit 1
+          fi
+          echo "::notice title=Secrets::Les trois secrets de signature sont présents."
+
+      - name: Reconstituer le keystore
+        env:
+          KS: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+        run: |
+          # Le fichier est écrit dans le dossier de build, jamais dans le dépôt.
+          mkdir -p lectura/androidApp/build/signature
+          printf '%s' "$KS" | base64 -d > lectura/androidApp/build/signature/lectura.p12
+          # Contrôle de forme, sans jamais afficher la clé ni les mots de passe.
+          taille=$(stat -c%s lectura/androidApp/build/signature/lectura.p12)
+          echo "keystore reconstitué : $taille octets"
+          if [ "$taille" -lt 100 ]; then
+            echo "::error title=Keystore invalide::Le fichier reconstitué est trop petit ($taille octets)."
+            exit 1
+          fi
+          # Un PKCS12 commence par 0x30. On le dit sans outil exotique.
+          entete=$(od -An -tu1 -N1 lectura/androidApp/build/signature/lectura.p12 | tr -d ' ')
+          echo "premier octet : $entete (48 attendu pour un PKCS12)"
+          if [ "$entete" != "48" ]; then
+            echo "::error title=Format inattendu::Ce n'est pas un fichier PKCS12."
+            exit 1
+          fi
+
+      - name: Compiler l'APK de release signé
+        id: build
         working-directory: lectura
+        env:
+          LECTURA_KEYSTORE_B64: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+          LECTURA_STORE_PASSWORD: ${{ secrets.LECTURA_STORE_PASSWORD }}
+          LECTURA_KEY_PASSWORD: ${{ secrets.LECTURA_KEY_PASSWORD }}
+          LECTURA_KEY_ALIAS: 'lectura'
         run: |
           set +e
-          gradle :androidApp:assembleDebug --no-daemon > ../journal-android.txt 2>&1
+          gradle :androidApp:assembleRelease --no-daemon > ../journal-android.txt 2>&1
           code=$?
           set -e
           echo "code de sortie : $code"
           if [ $code -ne 0 ]; then
-            echo "--- erreurs Kotlin ---"
+            echo "::error title=Compilation Android en echec::Gradle a echoue."
             grep -E '^e: ' ../journal-android.txt | head -10
-            echo "--- ou Gradle dit qu'il echoue ---"
-            grep -nE 'FAILURE|What went wrong|Caused by|Could not' ../journal-android.txt | head -6
-            echo "--- fin du journal ---"
+            grep -nE 'FAILURE|What went wrong|Caused by|Could not' ../journal-android.txt | head -8
             tail -12 ../journal-android.txt
             exit $code
           fi
 
       - name: Rassembler l'APK
+        id: rassembler
         run: |
           mkdir -p paquets
-          find lectura/androidApp/build/outputs/apk -name "*.apk" \
-            -exec cp {} paquets/Lectura-Studio-Android.apk \;
-          ls -lh paquets/
+          trouve=$(find lectura/androidApp/build/outputs/apk/release -name "*.apk" ! -name "*-unsigned*" | head -1)
+          if [ -z "$trouve" ]; then
+            echo "::error title=Aucun APK signe::Le build a reussi mais aucun APK signe n'existe."
+            find lectura/androidApp/build/outputs/apk -name "*.apk" || true
+            exit 1
+          fi
+          # Nom fixe : le lien de telechargement ne change pas.
+          cp "$trouve" paquets/Lectura-Studio-Android.apk
+          ls -l paquets/
+          echo "::notice title=APK construit::$(basename "$trouve") — $(stat -c%s paquets/Lectura-Studio-Android.apk) octets"
+
+      # --- L'empreinte du FICHIER EXACT qui sera publie. --------------------
+      - name: Verifier la signature du fichier publie
+        id: verifier
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK="paquets/Lectura-Studio-Android.apk"
+          ATTENDU="C5:B9:4D:2A:2A:C7:E0:93:B0:1D:B3:AA:2B:19:AE:75:43:47:25:68:D1:26:F5:FB:E2:98:F5:70:AE:52:7D:D7"
+          echo "=== apksigner verify ==="
+          "$BT/apksigner" verify --print-certs "$APK" > certificat.txt 2>&1 || true
+          cat certificat.txt
+          OBTENU=$(grep -oE 'SHA-256 digest: [0-9A-F:]+' certificat.txt | head -1 | sed 's/SHA-256 digest: //')
+          echo "attendu : $ATTENDU"
+          echo "obtenu  : ${OBTENU:-(illisible)}"
+          TAILLE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "taille  : $TAILLE octets ($((TAILLE/1024/1024)) Mo)"
+          echo "sha256  : $SHA"
+          if [ "$OBTENU" != "$ATTENDU" ]; then
+            echo "::error title=Signature non conforme::Empreinte obtenue ${OBTENU:-illisible}, attendue $ATTENDU. L'APK ne sera pas publie."
+            exit 1
+          fi
+          echo "::notice title=Signature conforme::$ATTENDU — taille $TAILLE o ($((TAILLE/1024/1024)) Mo) — sha256 $SHA"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -78,7 +153,14 @@ jobs:
             echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
             exit 0
           fi
-          gh release upload squelette paquets/* --clobber
+          gh release upload squelette paquets/Lectura-Studio-Android.apk --clobber
+          # On verifie la taille telle que GitHub la rapporte, apres envoi.
+          APRES=$(gh api repos/${{ github.repository }}/releases/tags/squelette \
+            -q '.assets[] | select(.name=="Lectura-Studio-Android.apk") | .size')
+          echo "::notice title=Fichier publie::$APRES octets sur GitHub (attendu $(( $(stat -c%s paquets/Lectura-Studio-Android.apk) )) )"
+          if [ "$APRES" != "$(stat -c%s paquets/Lectura-Studio-Android.apk)" ]; then
+            echo "::error title=Taille incoherente::GitHub annonce $APRES octets, le fichier en fait $(stat -c%s paquets/Lectura-Studio-Android.apk). C'est l'explication de l'ecart observe."
+          fi
 
   # ------------------------------------------------------------------ Linux
   linux:
