@@ -124,12 +124,19 @@ jobs:
           BT="$ANDROID_HOME/build-tools/36.0.0"
           APK="paquets/Lectura-Studio-Android.apk"
           ATTENDU="C5:B9:4D:2A:2A:C7:E0:93:B0:1D:B3:AA:2B:19:AE:75:43:47:25:68:D1:26:F5:FB:E2:98:F5:70:AE:52:7D:D7"
-          echo "=== apksigner verify ==="
+          echo "=== apksigner verify --print-certs ==="
           "$BT/apksigner" verify --print-certs "$APK" > certificat.txt 2>&1 || true
           cat certificat.txt
-          OBTENU=$(grep -oE 'SHA-256 digest: [0-9A-F:]+' certificat.txt | head -1 | sed 's/SHA-256 digest: //')
+          # La ligne peut s'appeler « SHA-256 digest » ou « certificate SHA-256 digest ».
+          # On prend la première suite hexadécimale à deux-points de 32 octets.
+          OBTENU=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' certificat.txt | head -1)
           echo "attendu : $ATTENDU"
           echo "obtenu  : ${OBTENU:-(illisible)}"
+          if [ -z "$OBTENU" ]; then
+            echo "::error title=Certificat illisible::apksigner n'a livré aucune empreinte."
+            echo "::notice title=Sortie apksigner::$(head -c 1200 certificat.txt | tr '\n' '~')"
+            exit 1
+          fi
           TAILLE=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "taille  : $TAILLE octets ($((TAILLE/1024/1024)) Mo)"
