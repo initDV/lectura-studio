@@ -1,0 +1,263 @@
+name: Lectura — squelette natif
+
+# Compile l'application native Kotlin Multiplatform.
+# Compose Desktop ne compile pas en croisé : le .deb se construit sur Linux,
+# le .msi et .exe sur Windows. D'où trois jobs.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths:
+      - 'lectura/**'
+      - '.github/workflows/lectura-squelette.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PLATEFORME: 'platforms;android-37.1'
+  OUTILS: 'platform-tools'
+  BUILD_TOOLS: 'build-tools;36.0.0'
+
+jobs:
+  # ---------------------------------------------------------------- Android
+  android:
+    name: APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
+
+      - name: Compiler APK
+        working-directory: lectura
+        run: |
+          set +e
+          gradle :androidApp:assembleDebug --no-daemon > ../journal-android.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            echo "--- erreurs Kotlin ---"
+            grep -E '^e: ' ../journal-android.txt | head -10
+            echo "--- ou Gradle dit qu'il echoue ---"
+            grep -nE 'FAILURE|What went wrong|Caused by|Could not' ../journal-android.txt | head -6
+            echo "--- fin du journal ---"
+            tail -12 ../journal-android.txt
+            exit $code
+          fi
+
+      - name: Rassembler l'APK
+        run: |
+          mkdir -p paquets
+          find lectura/androidApp/build/outputs/apk -name "*.apk" \
+            -exec cp {} paquets/Lectura-Studio-Android.apk \;
+          ls -lh paquets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-android
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+  # ------------------------------------------------------------------ Linux
+  linux:
+    name: Paquet Linux (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      # Le module partagé porte une cible Android : Gradle doit pouvoir la configurer.
+      - name: Outils Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
+
+      - name: Compiler paquet Debian
+        working-directory: lectura
+        run: |
+          set +e
+          gradle :desktopApp:packageDeb --no-daemon > ../journal-linux.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            echo "::error title=paquet Debian en echec::Compilation interrompue."
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-linux.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Linux::$CAUSE"
+            exit $code
+          fi
+
+      - name: Rassembler le .deb
+        run: |
+          mkdir -p paquets
+          trouve=$(find lectura/desktopApp/build -name "*.deb" | head -1)
+          if [ -z "$trouve" ]; then
+            echo "::error title=Aucun .deb::Gradle n'a produit de paquet."
+            find lectura/desktopApp/build -maxdepth 4 -type d | head -25
+            exit 1
+          fi
+          cp "$trouve" paquets/Lectura-Studio-Linux.deb
+          ls -lh paquets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-linux
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Paquet Windows (.msi et .exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Compiler les installateurs
+        working-directory: lectura
+        shell: bash
+        run: |
+          set +e
+          gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon > ../journal-windows.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            echo "::error title=Installateurs Windows en echec::Compilation interrompue."
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-windows.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Windows::$CAUSE"
+            exit $code
+          fi
+
+      - name: Rassembler les installateurs
+        shell: bash
+        run: |
+          mkdir -p paquets
+          msi=$(find lectura/desktopApp/build -name "*.msi" | head -1)
+          exe=$(find lectura/desktopApp/build -name "*.exe" | head -1)
+          [ -n "$msi" ] && cp "$msi" paquets/Lectura-Studio-Windows.msi
+          [ -n "$exe" ] && cp "$exe" paquets/Lectura-Studio-Windows.exe
+          if [ -z "$(ls -A paquets)" ]; then
+            echo "::error title=Aucun installateur::Gradle n'a produit ni .msi ni .exe."
+            find lectura/desktopApp/build -maxdepth 4 -type d | head -25
+            exit 1
+          fi
+          ls -lh paquets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-windows
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+  # ------------------------------------------------- Capture de l'interface
+  capture:
+    name: Capturer l'interface Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils d'affichage virtuel
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick x11-utils
+
+      - name: Lancer l'application et la photographier
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+          cd lectura
+          ( gradle :desktopApp:run --no-daemon > ../journal-run.txt 2>&1 & )
+          DETECTEE=non
+          for i in $(seq 1 90); do
+            if xdotool search --name "Lectura Studio" > /dev/null 2>&1; then
+              DETECTEE=oui; echo "fenetre detectee apres $((i*3)) s"; break
+            fi
+            sleep 3
+          done
+          echo "DETECTION=$DETECTEE"
+          xdotool search --name "Lectura Studio" 2>/dev/null | head -3 || true
+          tail -15 ../journal-run.txt 2>/dev/null || true
+          sleep 12
+          import -window root ../capture-brute.png || echo "::error title=Capture impossible::import a echoue."
+          if [ -f ../capture-brute.png ]; then
+            convert ../capture-brute.png -resize 900x -colors 32 -depth 8 -strip ../capture.png
+            ls -l ../capture-brute.png ../capture.png
+          else
+            echo "::error title=Aucune image::L'application n'a probablement pas demarre."
+            tail -40 ../journal-run.txt || true
+            exit 1
+          fi
+
+      - name: Publier la capture
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          echo "::notice title=Taille::$(stat -c%s capture.png) octets"
+          python3 lectura/tools/publier-capture.py capture.png
+
+      - name: Journal du lancement
+        if: always()
+        run: tail -40 journal-run.txt 2>/dev/null || echo "(aucun journal)"

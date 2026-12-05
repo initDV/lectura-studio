@@ -1,0 +1,247 @@
+package io.github.initdv.lectura
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Jetons repris de l'atelier Tauri, qui reste la maquette de la disposition.
+private val Fond = Color(0xFF0E0B14)
+private val Panneau = Color(0xFF161221)
+private val Carte = Color(0xFF1F1A2B)
+private val Bord = Color(0xFF2E2739)
+private val Texte = Color(0xFFEDE9F5)
+private val Sourdine = Color(0xFF8B8398)
+private val Violet = Color(0xFFA76BFF)
+
+/**
+ * L'atelier.
+ *
+ * Disposition en paysage, identique sur les trois plateformes :
+ *   [ icônes ]   [ scène ]   [ contenu du menu ]
+ *
+ * La colonne d'icônes ne porte que des symboles ; le menu choisi ouvre son
+ * contenu complet dans la colonne de droite.
+ */
+@Composable
+fun Atelier(
+    modifier: Modifier = Modifier,
+    /** Menu ouvert au départ. Surchargeable pour les tests. */
+    menuInitial: Menu = Menu.DEPART,
+) {
+    var ouvert by remember { mutableStateOf(menuInitial) }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Fond)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            // Sans ces deux lignes, la Row se réduit à la hauteur de son plus
+            // grand enfant (la colonne d'icônes) et l'interface n'occupe que
+            // la moitié haute de la fenêtre. Vérifié sur capture.
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ColonneIcones(
+                modifier = Modifier.width(56.dp).fillMaxHeight(),
+                ouvert = ouvert,
+                onChoisir = { ouvert = it },
+            )
+
+            Scene(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                menu = ouvert,
+            )
+
+            PanneauMenu(
+                modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
+                menu = ouvert,
+            )
+        }
+    }
+}
+
+/** Colonne de gauche : des icônes seules, avec le nom au survol/long appui. */
+@Composable
+private fun ColonneIcones(
+    modifier: Modifier,
+    ouvert: Menu,
+    onChoisir: (Menu) -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Panneau)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (menu in Menu.entries) {
+            IconeMenu(
+                menu = menu,
+                actif = menu == ouvert,
+                onChoisir = { onChoisir(menu) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun IconeMenu(
+    menu: Menu,
+    actif: Boolean,
+    onChoisir: () -> Unit,
+) {
+    val fond = if (actif) Violet.copy(alpha = 0.18f) else Color.Transparent
+    val trait = if (actif) Violet else Color.Transparent
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(fond)
+            .border(1.dp, trait, RoundedCornerShape(10.dp))
+            .clickable(enabled = true, onClick = onChoisir)
+            .semantics { contentDescription = menu.libelle },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            // Pas encore d'icônes dessinées : les initiales font office de
+            // symboles provisoires, en attendant les vraies au bloc suivant.
+            text = menu.libelle.take(1).uppercase(),
+            color = if (menu.inerte) Sourdine else if (actif) Violet else Texte,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Au centre : la scène. Un cadre vide pour l'instant, au format paysage. */
+@Composable
+private fun Scene(
+    modifier: Modifier,
+    menu: Menu,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Panneau)
+            .border(1.dp, Bord, RoundedCornerShape(16.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "Scène",
+                color = Sourdine,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = menu.libelle,
+                color = Texte,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Le moteur de rendu n'est pas encore branché.",
+                color = Sourdine,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** À droite : le contenu complet du menu choisi. */
+@Composable
+private fun PanneauMenu(
+    modifier: Modifier,
+    menu: Menu,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Panneau)
+            .border(1.dp, Bord, RoundedCornerShape(16.dp))
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = menu.libelle,
+            color = Texte,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+
+        if (menu.inerte) {
+            Etiquette("Pas encore branché")
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Ce menu existe et reste sans effet, comme prévu.",
+                color = Sourdine,
+                fontSize = 12.sp,
+            )
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = TEXTE_PROVISOIRE,
+                color = Sourdine,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Etiquette(texte: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Carte)
+            .border(1.dp, Bord, RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(text = texte, color = Sourdine, fontSize = 10.sp)
+    }
+}
+
+/** Texte provisoire : chaque menu sera rempli à son propre bloc. */
+private const val TEXTE_PROVISOIRE =
+    "Le contenu de ce menu viendra à l'étape suivante. Pour l'instant, il n'y a " +
+        "que la disposition et la navigation."

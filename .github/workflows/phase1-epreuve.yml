@@ -1,0 +1,48 @@
+name: Phase 1 — Épreuve vidéo (laboratoire)
+
+# Preuve minimale et autonome : Chromium dessine 450 images, encode en H.264 + AAC,
+# écrit un MP4, puis notre vérificateur relit le fichier. Aucune interface, aucun clic.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths: ['prototype/tools/epreuve-video.mjs', '.github/workflows/phase1-epreuve.yml']
+  workflow_dispatch:
+
+jobs:
+  epreuve:
+    name: Vidéo 15 s en H.264 + AAC
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Installer
+        working-directory: prototype
+        run: npm ci
+      - name: Chromium
+        working-directory: prototype
+        run: npx playwright install --with-deps chromium
+      - name: Épreuve
+        id: epreuve
+        working-directory: prototype
+        continue-on-error: true
+        run: node tools/epreuve-video.mjs > ../journal-epreuve.txt 2>&1
+      - name: Résumé lisible
+        if: always()
+        run: |
+          if [ -f journal-epreuve.txt ]; then
+            EXTRAIT=$(tail -40 journal-epreuve.txt | tr '\n' '|' | tr -d '\r' | cut -c1-40000)
+            echo "::notice title=Épreuve vidéo::$EXTRAIT"
+          else
+            echo "::warning::Aucun journal produit"
+          fi
+      - name: Publier la vidéo et le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: epreuve-video
+          path: |
+            prototype/rapports/epreuve-15s.mp4
+            prototype/rapports/epreuve-video.json
+          if-no-files-found: warn

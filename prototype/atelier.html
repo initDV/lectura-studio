@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Lectura Studio — atelier</title>
+<style>
+  /* ---------------------------------------------------------------------
+     Jetons de design repris de l'ancien Lectura (src/ui/styles/tokens.css).
+     Mêmes couleurs, mêmes rayons, même règle : interface sombre, police à
+     chasse fixe. On ne copie que ça — pas l'application, juste sa peau.
+     --------------------------------------------------------------------- */
+  :root {
+    --bg:#0d0d12; --surface:#13131a; --surface-2:#1a1a23; --border:#2a2a35;
+    --violet:#9b45e0; --violet-fill:#a04be3;
+    --text:#b0b0b8; --text-strong:#ffffff; --muted:#6b6b78; --muted-text:#8a8a98;
+    --accent-text:#c08cf5; --accent-2:#a76bff;
+    --ok:#3ddc84; --warn:#ff9f43; --danger:#ff4d4d;
+    --radius:16px; --radius-lg:20px;
+    --t-fast:150ms; --t-med:250ms;
+    --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+    --tap:44px;
+
+    /* Alias : le reste de l'atelier garde ses anciens noms. */
+    --fond:var(--bg); --panneau:var(--surface); --carte:var(--surface-2);
+    --bord:var(--border); --bord-clair:#3a3a47;
+    --texte:var(--text-strong); --sourdine:var(--muted-text);
+    --accent:var(--violet); --accent-clair:var(--accent-text);
+    --ko:var(--danger); --attention:var(--warn);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; background:var(--fond); color:var(--texte); overflow:hidden;
+    font-family:var(--font-mono); font-size:13px; letter-spacing:-.01em;
+  }
+  button { font:inherit; color:inherit; cursor:pointer; transition:background var(--t-fast), color var(--t-fast); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible {
+    outline:2px solid var(--accent-clair); outline-offset:2px;
+  }
+
+  /* ---------- Grille générale ---------- */
+  .atelier {
+    display:grid; height:100vh;
+    grid-template-columns:320px minmax(320px,1fr) 300px;
+    grid-template-rows:56px 1fr;
+    grid-template-areas:
+      "entete entete entete"
+      "scenario apercu reglages";
+  }
+
+  /* ---------- Bandeau ---------- */
+  .entete {
+    grid-area:entete; display:flex; align-items:center; gap:16px; padding:0 16px;
+    background:var(--panneau); border-bottom:1px solid var(--bord);
+  }
+  .logo { display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.01em; }
+  .logo-marque {
+    width:26px; height:26px; border-radius:7px; display:grid; place-items:center;
+    background:linear-gradient(135deg,#9b45e0,#6d28d9); font-size:13px;
+  }
+  .titre-projet {
+    flex:1; text-align:center; background:none; border:1px solid transparent; border-radius:7px;
+    padding:6px 12px; font-weight:600; color:var(--texte); max-width:380px; margin:0 auto;
+  }
+  .titre-projet:hover { border-color:var(--bord-clair); }
+  .titre-projet:focus { border-color:var(--accent); outline:none; }
+  .actions-entete { display:flex; align-items:center; gap:8px; }
+  .pastille-info {
+    display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--bord);
+    border-radius:999px; font-size:12px; color:var(--texte); background:#15121f; white-space:nowrap;
+  }
+  .point-vert { width:7px; height:7px; border-radius:50%; background:var(--ok); }
+  .bouton {
+    display:inline-flex; align-items:center; gap:7px; padding:9px 14px; border-radius:8px;
+    border:1px solid var(--bord-clair); background:#20182f; font-weight:600; font-size:13px;
+  }
+  .bouton:hover:not(:disabled) { background:#2a2040; }
+  .bouton.principal { background:var(--accent); border-color:#b06af0; }
+  .bouton.principal:hover:not(:disabled) { background:#a855f7; }
+  .bouton:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* ---------- Colonne scénario ---------- */
+  .scenario {
+    grid-area:scenario; display:flex; flex-direction:column; min-height:0;
+    background:var(--panneau); border-right:1px solid var(--bord);
+  }
+  .zone-titre {
+    display:flex; align-items:center; gap:8px; padding:12px 14px 8px;
+    font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--sourdine);
+  }
+  .liste-scenario { flex:1; overflow-y:auto; padding:0 10px 8px; }
+  .scene { margin-bottom:14px; }
+  .scene-entete { display:flex; align-items:center; gap:8px; padding:6px 4px; }
+  .scene-nom { font-weight:700; font-size:13px; }
+  .scene-duree { font-size:11px; color:var(--sourdine); }
+  .mini {
+    margin-left:auto; width:22px; height:22px; display:grid; place-items:center; padding:0;
+    border-radius:6px; border:1px solid var(--bord-clair); background:#1d1730; font-size:14px; line-height:1;
+  }
+  .mini + .mini { margin-left:4px; }
+  .mini:hover { background:#2a2040; }
+  .mini.danger:hover { background:#4a1520; border-color:#7a2030; color:#ff9a9a; }
+  /* Premier clic : le bouton demande confirmation. Second clic : il supprime. */
+  .mini.danger.arme { background:#4a1520; border-color:#a03040; color:#ff9a9a; }
+
+  .replique {
+    position:relative; display:grid; grid-template-columns:22px 1fr; gap:2px 8px;
+    padding:9px 10px; margin-bottom:6px; border-radius:9px; cursor:pointer;
+    background:var(--carte); border:1px solid var(--bord);
+  }
+  .replique:hover { border-color:var(--bord-clair); }
+  .replique.active { border-color:var(--accent); box-shadow:0 0 0 1px rgba(155,69,224,.45) inset; }
+  .numero { grid-row:1 / span 2; font-size:11px; color:var(--sourdine); padding-top:2px; }
+  .texte-replique {
+    background:none; border:0; padding:0; text-align:left; font-size:12.5px; line-height:1.45;
+    color:var(--texte); word-break:break-word;
+  }
+  .texte-replique.vide { color:#6f6a82; font-style:italic; }
+  .replique-bas { display:flex; gap:5px; margin-top:5px; }
+  .puce {
+    font-size:10px; padding:2px 6px; border-radius:999px; background:#231b37;
+    color:#b9b2cc; border:1px solid var(--bord);
+  }
+  .puce.emotion { background:#1d2a3a; color:#8fc6f5; border-color:#28405c; }
+  .bas-scenario { padding:10px; border-top:1px solid var(--bord); }
+
+  /* ---------- Centre : aperçu ---------- */
+  .apercu-zone {
+    grid-area:apercu; display:flex; flex-direction:column; min-height:0; min-width:0;
+    background:#0e0c16;
+  }
+  /* L'aperçu prend toute la place libre : marges réduites au strict nécessaire. */
+  .scene-apercu {
+    flex:1; min-height:0; padding:0; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    /* Le canevas porte lui-même sa taille : le conteneur ne doit rien imposer. */
+  }
+  #apercu {
+    max-width:100%; max-height:100%; display:block;
+    background:#000; border-radius:4px;
+    box-shadow:0 10px 34px rgba(0,0,0,.6);
+  }
+  /* Barre compacte : chaque pixel pris ici est un pixel retiré à l'aperçu. */
+  .lecture-barre {
+    display:flex; align-items:center; gap:10px; padding:4px 12px;
+    border-top:1px solid var(--bord); background:var(--panneau);
+  }
+  .rond {
+    width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
+    border:1px solid var(--bord-clair); background:#241c38; font-size:12px;
+  }
+  .rond:hover { background:#2f2547; }
+  .heure { font-variant-numeric:tabular-nums; font-size:12.5px; color:var(--texte); }
+  .bascule { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--sourdine); margin-left:auto; }
+  .bascule + .bascule { margin-left:6px; }
+  .bascule input { accent-color:var(--accent); }
+
+  /* ---------- Colonne droite ---------- */
+  .reglages {
+    grid-area:reglages; display:flex; flex-direction:column; gap:10px; padding:10px;
+    background:var(--panneau); border-left:1px solid var(--bord); overflow-y:auto;
+    /* min-width:0 : sans ça, un élément large (textarea, select) élargit la colonne
+       au lieu de rester dedans — la carte « Disposition » sortait de l'écran. */
+    min-width:0; overflow-x:hidden;
+  }
+  .reglages > *, .carte { min-width:0; }
+  .reglages textarea, .reglages input, .reglages select { max-width:100%; }
+  .reglages textarea { width:100%; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:11px; padding:12px; }
+  .carte-titre {
+    display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--sourdine); margin-bottom:10px;
+  }
+  .expressions { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .pastille {
+    padding:7px 4px; font-size:11px; border-radius:8px; border:1px solid var(--bord-clair);
+    background:#1d1730; color:#cfc8e0;
+  }
+  .pastille:hover { background:#2a2040; }
+  .pastille.active { background:var(--accent); border-color:#b06af0; color:#fff; font-weight:600; }
+  .champ-texte {
+    width:100%; min-height:72px; resize:vertical; padding:9px; border-radius:8px;
+    border:1px solid var(--bord-clair); background:#12101c; color:var(--texte);
+    font:inherit; font-size:12.5px; line-height:1.5;
+  }
+  .ligne-reglage { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .ligne-reglage label { font-size:11.5px; color:var(--sourdine); min-width:52px; }
+  select {
+    flex:1; padding:7px 8px; border-radius:7px; border:1px solid var(--bord-clair);
+    background:#1a1528; color:var(--texte); font:inherit; font-size:12px;
+  }
+  .compteur { margin-left:auto; font-size:10.5px; color:var(--sourdine); }
+
+  .etat-ligne { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--bord); font-size:12px; }
+  .etat-ligne:last-child { border-bottom:0; }
+  .point { width:8px; height:8px; border-radius:50%; flex:none; }
+  .point.ok { background:var(--ok); } .point.ko { background:var(--ko); }
+  .point.inconnu { background:var(--attention); }
+  .etat-nom { color:var(--texte); }
+  .etat-valeur { margin-left:auto; color:var(--sourdine); font-size:11px; text-align:right; }
+
+  /* ---------- Messages ---------- */
+  #problemes { font-size:11.5px; color:#ffb3b3; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #temoin-sauvegarde { font-size:10.5px; color:var(--sourdine); }
+
+  /* ---------- Petit écran : on empile, rien ne déborde ---------- */
+  @media (max-width: 1100px) {
+    body { overflow:auto; }
+    .atelier {
+      grid-template-columns:1fr; grid-template-rows:auto auto auto auto;
+      grid-template-areas:"entete" "apercu" "reglages" "scenario";
+      height:auto; min-height:100vh;
+    }
+    .scenario { border-right:0; border-top:1px solid var(--bord); }
+    .liste-scenario { max-height:340px; }
+    .reglages { border-left:0; }
+    .entete { flex-wrap:wrap; gap:8px; padding:8px 12px; }
+    .titre-projet { order:3; width:100%; }
+    .scene-apercu { padding:8px; }
+  }
+</style>
+</head>
+<body>
+<div class="atelier">
+
+  <header class="entete">
+    <div class="logo"><span class="logo-marque">▶</span> Lectura Studio</div>
+    <input id="titre-projet" class="titre-projet" type="text" maxlength="60"
+           aria-label="Nom du projet" title="Nom du projet" />
+    <div id="problemes"></div>
+    <div class="actions-entete">
+      <span class="pastille-info"><span class="point-vert"></span> Hors ligne</span>
+      <span class="pastille-info" id="info-format">1080 × 1920 · 30 i/s</span>
+      <button id="btn-exporter" class="bouton principal" type="button">⭱ Exporter la vidéo</button>
+    </div>
+  </header>
+
+  <aside class="scenario">
+    <div class="zone-titre">Scénario</div>
+    <div id="liste-scenario" class="liste-scenario"></div>
+    <div class="bas-scenario">
+      <button id="btn-nouvelle-scene" class="bouton" type="button" style="width:100%; justify-content:center">
+        + Nouvelle scène
+      </button>
+      <div id="temoin-sauvegarde" style="margin-top:6px; text-align:center">enregistré</div>
+    </div>
+  </aside>
+
+  <main class="apercu-zone">
+    <div class="scene-apercu"><canvas id="apercu" width="1080" height="1920"></canvas></div>
+    <div class="lecture-barre">
+      <button id="btn-lecture" class="rond" type="button" aria-label="Lecture">▶</button>
+      <span id="heure" class="heure">00:00 / 00:00</span>
+      <label class="bascule"><input type="checkbox" id="basculer-soustitres" checked> Sous-titres</label>
+      <label class="bascule"><input type="checkbox" id="basculer-reperes"> Repères</label>
+    </div>
+  </main>
+
+  <aside class="reglages">
+    <section class="carte">
+      <div class="carte-titre">Personnage</div>
+      <div id="expressions" class="expressions"></div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Réplique</div>
+      <textarea id="champ-texte" class="champ-texte" maxlength="280"
+                placeholder="Écris ce que dit le personnage…"></textarea>
+      <div class="ligne-reglage">
+        <span class="compteur" id="compteur">0 / 280</span>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-duree">Durée</label>
+        <select id="select-duree"></select>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-decor">Décor</label>
+        <select id="select-decor"></select>
+      </div>
+      <div class="ligne-reglage">
+        <label for="select-format">Format</label>
+        <select id="select-format"></select>
+      </div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Contenu de la scène</div>
+      <div class="ligne-reglage" style="margin-top:0">
+        <label for="select-type-contenu">Type</label>
+        <select id="select-type-contenu"></select>
+      </div>
+      <div id="champ-titre-contenu" style="display:none">
+        <textarea id="champ-titre" class="champ-texte" maxlength="90" rows="2"
+                  placeholder="Un titre court, comme sur une affiche…"></textarea>
+        <div class="ligne-reglage"><span class="compteur" id="compteur-titre">0 / 90</span></div>
+      </div>
+      <div id="champ-points-contenu" style="display:none">
+        <textarea id="champ-points" class="champ-texte" rows="5"
+                  placeholder="Un point à retenir par ligne (3 au maximum)…"></textarea>
+        <div class="ligne-reglage"><span class="compteur" id="compteur-points">0 / 3 points</span></div>
+      </div>
+      <div id="champ-hologramme-contenu" style="display:none">
+        <div class="ligne-reglage">
+          <label for="select-forme">Forme</label>
+          <select id="select-forme"></select>
+        </div>
+        <input id="champ-legende" class="champ-texte" type="text" maxlength="60"
+               placeholder="Légende (facultative)" style="resize:none; height:32px" />
+      </div>
+      <div id="remarques-contenu" style="font-size:10.5px; color:var(--sourdine); margin-top:7px"></div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Disposition</div>
+      <div class="ligne-reglage" style="margin-top:0">
+        <label for="select-disposition">Personnage</label>
+        <select id="select-disposition"></select>
+      </div>
+      <div style="font-size:10.5px; color:var(--sourdine); margin-top:7px">
+        À gauche, le personnage laisse la place au texte et aux schémas.
+      </div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">Voix</div>
+      <div class="ligne-reglage" style="margin-top:0">
+        <select id="select-voix" disabled>
+          <option>siwis — français (hors ligne)</option>
+        </select>
+      </div>
+      <button class="bouton" type="button" disabled style="width:100%; justify-content:center; margin-top:8px">
+        ♪ Écouter
+      </button>
+      <div style="font-size:10.5px; color:var(--sourdine); margin-top:7px">
+        Désactivé : le moteur de voix est bloqué par un fichier manquant.
+      </div>
+    </section>
+
+    <section class="carte">
+      <div class="carte-titre">État du système</div>
+      <div id="etat-systeme"></div>
+    </section>
+  </aside>
+
+</div>
+<script type="module" src="./src/atelier/main-atelier.js"></script>
+</body>
+</html>
