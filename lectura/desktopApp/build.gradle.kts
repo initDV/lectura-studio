@@ -30,19 +30,26 @@ compose.desktop {
 
             packageName = "lectura-studio"
             packageVersion = "0.1.0"
-            description = "Lectura Studio — montage vidéo hors ligne"
+            // ASCII pur : le champ Description du paquet Debian doit être
+            // UTF-8, et l'ASCII l'est par construction, quelle que soit la
+            // locale du serveur de compilation.
+            description = "Lectura Studio - montage video hors ligne"
             vendor = "initDV"
 
             linux {
                 // Nom du paquet Debian : minuscules et tirets uniquement.
                 packageName = "lectura-studio"
-                debMaintainer = "initdV"
+                // Format exigé par Debian : « Nom <email> ».
+                debMaintainer = "initDV <349978440+initDV@users.noreply.github.com>"
                 appCategory = "Video"
             }
 
             windows {
                 menuGroup = "Lectura Studio"
                 perUserInstall = true
+                // Identité de mise à jour du MSI : fixée une fois pour toutes.
+                // La changer casserait la mise à jour des installations.
+                upgradeUuid = "f39198f6-dbb5-49b9-b0ed-4ed683048493"
             }
         }
     }
