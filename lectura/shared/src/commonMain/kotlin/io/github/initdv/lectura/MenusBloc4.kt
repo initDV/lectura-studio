@@ -123,11 +123,11 @@ fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
     Commandes4(
         onMoins = {
             val nouveau = (etat.camera.cadrageHorizontal - 0.05f).coerceIn(-limiteH, limiteH)
-            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = nouveau, cadrageVertical = etat.camera.cadrageVertical)))
+            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
         },
         onPlus = {
             val nouveau = (etat.camera.cadrageHorizontal + 0.05f).coerceIn(-limiteH, limiteH)
-            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = nouveau, cadrageVertical = etat.camera.cadrageVertical)))
+            onChange(etat.copy(camera = etat.camera.copy(cadrageHorizontal = nouveau)))
         },
     )
 
@@ -137,17 +137,17 @@ fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
     Commandes4(
         onMoins = {
             val nouveau = (etat.camera.cadrageVertical - 0.05f).coerceIn(-limiteV, limiteV)
-            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = etat.camera.cadrageHorizontal, cadrageVertical = nouveau)))
+            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
         },
         onPlus = {
             val nouveau = (etat.camera.cadrageVertical + 0.05f).coerceIn(-limiteV, limiteV)
-            onChange(etat.copy(camera = Camera(zoom = etat.camera.zoom, cadrageHorizontal = etat.camera.cadrageHorizontal, cadrageVertical = nouveau)))
+            onChange(etat.copy(camera = etat.camera.copy(cadrageVertical = nouveau)))
         },
     )
 
     Spacer(Modifier.height(14.dp))
     RangeeActions4(
-        listOf("Réinitialiser le cadrage" to { onChange(Camera()) }),
+        listOf("Réinitialiser le cadrage" to { onChange(etat.copy(camera = Camera())) }),
     )
 
     Spacer(Modifier.height(18.dp))
