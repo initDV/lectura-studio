@@ -61,6 +61,8 @@ class DocumentSvg(
     val compteurs: Map<String, Int>,
     /** Tous les `id` du fichier, dans l'ordre, pour le test d'unicité. */
     val ids: List<String>,
+    /** id → nœud du flux de dessin : le rig d'animation s'accroche par `id`. */
+    val index: Map<String, NoeudSvg>,
 ) {
     /** Rapport largeur / hauteur du viewBox — cadrage du dessin. */
     val rapport: Float = viewBoxLargeur / viewBoxHauteur
@@ -68,6 +70,8 @@ class DocumentSvg(
 
 /** Nœud du dessin, résolu (transforms internes conservées). */
 sealed class NoeudSvg {
+    /** `id` du fichier s'il y en a un — l'animation s'y accroche. */
+    abstract val id: String?
 
     /**
      * Un groupe : transformations réappliquées à la descente, opacité
@@ -79,12 +83,14 @@ sealed class NoeudSvg {
         val opacite: Float,
         val clip: Path?,
         val enfants: List<NoeudSvg>,
+        override val id: String? = null,
     ) : NoeudSvg()
 
     /** Une forme : tracé construit, pinceau complet. */
     class Forme(
         val path: Path,
         val pinceau: PinceauSvg,
+        override val id: String? = null,
     ) : NoeudSvg()
 }
 
@@ -191,12 +197,14 @@ fun analyserDocumentSvg(source: String): DocumentSvg {
     }
     collecterDefs(racineXml)
 
+    val index = mutableMapOf<String, NoeudSvg>()
     val ctx = ContexteAnalyse(
         defs = defs,
         avertissements = avertissements,
         compteurs = compteurs,
         pileUse = listOf(),
         dansClone = false,
+        index = index,
     )
     val enfants = construire(racineXml.enfants, ctx, StyleHeredite.DEFAUT)
 
@@ -215,6 +223,7 @@ fun analyserDocumentSvg(source: String): DocumentSvg {
         avertissements = avertissements,
         compteurs = compteurs.toMap(),
         ids = ids,
+        index = index,
     )
 }
 
@@ -245,6 +254,8 @@ private data class ContexteAnalyse(
     val pileUse: List<String>,
     /** vrai pendant le clonage d'un <use> : les clones ne se comptent pas. */
     val dansClone: Boolean,
+    /** id → nœud, rempli hors clonage (une entrée par id du flux de dessin). */
+    val index: MutableMap<String, NoeudSvg>,
 )
 
 /** Héritage SVG : ces propriétés descendent des groupes vers les formes. */
@@ -313,7 +324,9 @@ private fun construire(
                 val clip = lireClip(el, ctx)
                 val styleEnfant = styleAvec(el, style, ctx)
                 val enfants = construire(el.enfants, ctx.copy(), styleEnfant)
-                sortie += NoeudSvg.Groupe(transform, opacite, clip, enfants)
+                val groupe = NoeudSvg.Groupe(transform, opacite, clip, enfants, el.attribut("id"))
+                if (!ctx.dansClone) el.attribut("id")?.let { ctx.index[it] = groupe }
+                sortie += groupe
             }
 
             "use" -> {
@@ -341,7 +354,9 @@ private fun construire(
                 val opaciteUse = lireOpacite(el, sousCtx)
                 val clipUse = lireClip(el, sousCtx)
                 val enfants = construire(listOf(cible), sousCtx, style)
-                sortie += NoeudSvg.Groupe(transformUse, opaciteUse, clipUse, enfants)
+                val groupe = NoeudSvg.Groupe(transformUse, opaciteUse, clipUse, enfants, el.attribut("id"))
+                if (!ctx.dansClone) el.attribut("id")?.let { ctx.index[it] = groupe }
+                sortie += groupe
             }
 
             "clipPath" -> {
@@ -507,7 +522,9 @@ private fun construireForme(el: ElementXml, style: StyleHeredite, ctx: ContexteA
             }
         }
     }
-    return NoeudSvg.Forme(path, pinceau)
+    val forme = NoeudSvg.Forme(path, pinceau, el.attribut("id"))
+    if (!ctx.dansClone) el.attribut("id")?.let { ctx.index[it] = forme }
+    return forme
 }
 
 // ------------------------------------------------------------ lectures d'attributs
@@ -669,8 +686,14 @@ private fun String.toFloatSvg(nom: String): Float = toFloatOrNull()
 /**
  * Dessine le document dans le Canvas courant : le viewBox est mis à
  * l'échelle pour tenir, centré (`xMidYMid meet`, défaut SVG).
+ *
+ * [overrides] : id → opérations appliquées AVANT la pose du nœud — c'est le
+ * moteur d'animation : chaque frame produit sa carte, le dessin l'applique.
  */
-fun DrawScope.dessiner(document: DocumentSvg) {
+fun DrawScope.dessiner(
+    document: DocumentSvg,
+    overrides: Map<String, List<TransfertSvg>>? = null,
+) {
     val e = minOf(
         size.width / document.viewBoxLargeur,
         size.height / document.viewBoxHauteur,
@@ -681,11 +704,38 @@ fun DrawScope.dessiner(document: DocumentSvg) {
         translate(left = dx, top = dy)
         scale(e, e, pivot = Offset.Zero)
     }) {
-        dessinerNoeud(document.racine)
+        dessinerNoeud(document.racine, overrides)
     }
 }
 
-private fun DrawScope.dessinerNoeud(noeud: NoeudSvg) {
+private fun DrawScope.dessinerNoeud(
+    noeud: NoeudSvg,
+    overrides: Map<String, List<TransfertSvg>>?,
+) {
+    val ops = overrides?.let { o -> noeud.id?.let { id -> o[id] } }
+    if (ops != null && ops.isNotEmpty()) {
+        // Delta d'animation : appliqué dans le repère du parent, avant la
+        // pose propre du nœud — la pièce bouge depuis sa place de base.
+        withTransform({
+            for (op in ops) {
+                when (op) {
+                    is TransfertSvg.Deplacer -> translate(op.x, op.y)
+                    is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
+                    is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                }
+            }
+        }) {
+            dessinerNoeudCorps(noeud, overrides)
+        }
+    } else {
+        dessinerNoeudCorps(noeud, overrides)
+    }
+}
+
+private fun DrawScope.dessinerNoeudCorps(
+    noeud: NoeudSvg,
+    overrides: Map<String, List<TransfertSvg>>?,
+) {
     when (noeud) {
         is NoeudSvg.Forme -> dessinerForme(noeud)
 
@@ -694,7 +744,7 @@ private fun DrawScope.dessinerNoeud(noeud: NoeudSvg) {
                 noeud.clip == null &&
                 noeud.opacite >= 1f
             if (sansRegle) {
-                noeud.enfants.forEach { dessinerNoeud(it) }
+                noeud.enfants.forEach { dessinerNoeud(it, overrides) }
                 return
             }
 
@@ -702,10 +752,10 @@ private fun DrawScope.dessinerNoeud(noeud: NoeudSvg) {
                 val corps = {
                     if (noeud.clip != null) {
                         clipPath(noeud.clip) {
-                            noeud.enfants.forEach { dessinerNoeud(it) }
+                            noeud.enfants.forEach { dessinerNoeud(it, overrides) }
                         }
                     } else {
-                        noeud.enfants.forEach { dessinerNoeud(it) }
+                        noeud.enfants.forEach { dessinerNoeud(it, overrides) }
                     }
                 }
                 if (noeud.opacite < 1f) {

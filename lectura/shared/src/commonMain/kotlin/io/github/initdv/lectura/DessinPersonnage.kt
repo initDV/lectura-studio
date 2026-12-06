@@ -22,8 +22,14 @@ import androidx.compose.ui.Modifier
  * selon le personnage.
  */
 @Composable
-fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
+fun DessinPersonnage(
+    personnage: Personnage,
+    modifier: Modifier = Modifier,
+    /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
+    tMs: Long? = null,
+) {
     val id = personnage.id
+    val temps = tMs ?: tempsAnime()
     val source = id?.let { CataloguePersonnages.svg[it] }
     val document = remember(id, source) {
         if (id != null && source != null) {
@@ -31,6 +37,9 @@ fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
         } else {
             null
         }
+    }
+    val overrides = remember(id, temps) {
+        if (personnage.id == null) emptyMap() else rigDuPersonnage(personnage, temps)
     }
 
     if (document == null) {
@@ -41,7 +50,7 @@ fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
     }
 
     Canvas(modifier) {
-        dessiner(document)
+        dessiner(document, overrides)
     }
 }
 
