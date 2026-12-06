@@ -359,6 +359,7 @@ jobs:
       - name: Déposer dans la version publique
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if ! gh release view squelette > /dev/null 2>&1; then
             echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
