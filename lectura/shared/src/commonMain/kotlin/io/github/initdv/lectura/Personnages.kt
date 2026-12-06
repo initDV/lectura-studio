@@ -25,22 +25,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Les personnages disponibles.
+ * Les personnages disponibles : les sept du catalogue `characters/`,
+ * dans l'ordre de `index.json` de l'ancien Lectura (v1.1.6).
  *
- * Un seul pour l'instant. L'enum existe pour que la sélection et la scène
- * n'aient pas à connaître les cas particuliers : ajouter robot_rouge ne
- * demandera qu'une entrée et un dessin.
+ * L'enum reste l'unique porte d'entrée de la sélection : la scène et le
+ * menu ne connaissent ni les fichiers, ni les rigs. Ajouter un
+ * personnage au catalogue demande une entrée ici, rien d'autre.
  *
- * Les cinq personnages humains de l'ancien Lectura sont volontairement absents :
- * leurs SVG (environ 20 Ko chacun, avec clipPath et transformations composées)
- * ne se redessinent pas à la main. La question reste ouverte — voir le rapport.
+ * Repli : Robot Lectura est encore dessiné à la main ([RobotLectura])
+ * jusqu'à validation de son rendu SVG — voir [DessinPersonnage].
  */
 enum class Personnage(
     val libelle: String,
-    /** Fiche lue par le dessin. Nulle quand le dessin n'est pas encore fait. */
+    /** Id dans le catalogue ; nul seulement si le dessin est hors catalogue. */
     val id: String?,
 ) {
+    Aicha("Aïcha", "aicha"),
+    Charlotte("Charlotte", "charlotte"),
+    Doriane("Doriane", "doriane"),
+    Monique("Monique", "monique"),
+    Prisca("Prisca", "prisca"),
     RobotLectura("Robot Lectura", FicheRobotLectura.ID),
+    RobotRouge("Robot rouge", "robot_rouge"),
     ;
 
     companion object {
@@ -94,7 +100,11 @@ fun ContenuPersonnages(
                         .background(Panneau, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    RobotLectura(modifier = Modifier.size(width = 28.dp, height = 42.dp))
+                    // Le vrai personnage en petit — le même dessin que la scène.
+                    DessinPersonnage(
+                        personnage = personnage,
+                        modifier = Modifier.size(width = 30.dp, height = 44.dp),
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -152,8 +162,9 @@ fun ContenuPersonnages(
 
     Spacer(Modifier.height(16.dp))
     Text(
-        text = "D'autres personnages viendront. Les cinq personnages humains de " +
-            "l'ancien Lectura demandent encore un choix de rendu.",
+        text = "Les sept personnages de l'ancien Lectura sont importés. " +
+            "Robot Lectura est encore dessiné à la main : son rendu SVG " +
+            "arrivera après ta validation.",
         color = Sourdine,
         fontSize = 10.sp,
         lineHeight = 14.sp,
