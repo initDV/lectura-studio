@@ -1,0 +1,119 @@
+name: Atelier — Windows
+
+# Compile l'atelier dans une vraie application Windows (.msi et .exe).
+# Aucun modèle de voix exigé : l'interface est autonome.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths:
+      - 'prototype/src/atelier/**'
+      - 'prototype/src/assets/personnages/**'
+      - 'prototype/atelier.html'
+      - 'prototype/vite.config.js'
+      - 'prototype/src-tauri/tauri.atelier.conf.json'
+      - 'prototype/src-tauri/Cargo.toml'
+      - 'prototype/src-tauri/src/**'
+      - '.github/workflows/atelier-windows.yml'
+  workflow_dispatch:
+
+# Le jeton par défaut est en lecture seule : sans cette autorisation,
+# le fichier compilé ne peut pas être déposé dans la version publique.
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Paquet Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/src-tauri
+          key: atelier-windows
+
+      - name: Installer npm
+        working-directory: prototype
+        run: npm ci
+
+      - name: Compiler l'interface
+        working-directory: prototype
+        run: npm run build:app
+
+      - name: Vérifier le paquet
+        shell: bash
+        run: |
+          if [ ! -f prototype/dist-app/index.html ]; then
+            echo "::error title=Interface absente::dist-app/index.html n'a pas été produit."
+            exit 1
+          fi
+          echo "index.html : $(stat -c%s prototype/dist-app/index.html) octets"
+
+      - name: Compiler l'application Windows
+        id: app
+        working-directory: prototype
+        continue-on-error: true
+        shell: bash
+        run: |
+          npx tauri build --config src-tauri/tauri.atelier.conf.json \
+            --bundles nsis,msi > ../journal-tauri-windows.txt 2>&1
+
+      - name: Rassembler les paquets
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p paquets
+          # Noms fixes : les liens de téléchargement doivent rester stables.
+          find prototype/src-tauri/target/release/bundle/nsis -name "*.exe" | head -1 | xargs -r -I{} cp -v {} paquets/Lectura-Studio-Atelier-Windows.exe
+          find prototype/src-tauri/target/release/bundle/msi -name "*.msi" | head -1 | xargs -r -I{} cp -v {} paquets/Lectura-Studio-Atelier-Windows.msi
+          ls -lh paquets/ || true
+
+      - name: Publier journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-atelier-windows
+          path: journal-tauri-windows.txt
+          if-no-files-found: warn
+
+      - name: Publier les paquets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-studio-atelier-windows
+          path: paquets/*
+          if-no-files-found: warn
+
+      - name: Publier dans la version publique
+        if: steps.app.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view atelier > /dev/null 2>&1; then
+            echo "::warning title=Version publique absente::Le tag « atelier » n'existe pas encore."
+            exit 0
+          fi
+          if ! gh release upload atelier paquets/* --clobber; then
+            echo "::error title=Envoi refuse::Le depot dans la version publique a echoue (droits ou reseau)."
+            exit 1
+          fi
+          echo "::notice title=Publie::Fichiers deposes dans la version « atelier »."
+
+      - name: Résultat
+        if: steps.app.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::error::COMPILATION WINDOWS EN ECHEC"
+          if [ -f journal-tauri-windows.txt ]; then
+            EXTRAIT=$(tail -40 journal-tauri-windows.txt | tr '\n' '|' | tr -d '\r' | cut -c1-30000)
+            echo "::error title=journal-tauri-windows.txt (fin)::$EXTRAIT"
+          fi
+          exit 1

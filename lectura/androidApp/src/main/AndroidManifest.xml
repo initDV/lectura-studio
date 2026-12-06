@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Aucune permission réseau : l'application est hors ligne par construction. -->
+    <application
+        android:allowBackup="false"
+        android:label="Lectura Studio"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Lectura">
+
+        <!-- Paysage : l'atelier est une table de montage, pas une page.
+             sensorLandscape autorise les DEUX sens du paysage selon le capteur,
+             et interdit le portrait. « landscape » simple verrouillerait
+             l'angle face au capteur. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:theme="@style/Theme.Lectura">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

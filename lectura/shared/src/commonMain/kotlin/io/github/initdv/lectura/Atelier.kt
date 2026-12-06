@@ -1,0 +1,413 @@
+package io.github.initdv.lectura
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Jetons repris de l'atelier Tauri, qui reste la maquette de la disposition.
+internal val Fond = Color(0xFF0E0B14)
+internal val Panneau = Color(0xFF161221)
+internal val Carte = Color(0xFF1F1A2B)
+internal val Bord = Color(0xFF2E2739)
+internal val Texte = Color(0xFFEDE9F5)
+internal val Sourdine = Color(0xFF8B8398)
+internal val Violet = Color(0xFFA76BFF)
+
+/**
+ * L'atelier.
+ *
+ * Disposition en paysage, identique sur les trois plateformes :
+ *   [ icônes ]   [ scène ]   [ contenu du menu ]
+ *
+ * La colonne d'icônes ne porte que des symboles ; le menu choisi ouvre son
+ * contenu complet dans la colonne de droite.
+ */
+@Composable
+fun Atelier(
+    modifier: Modifier = Modifier,
+    /** Menu ouvert au départ. Surchargeable pour les tests. */
+    menuInitial: Menu = Menu.DEPART,
+) {
+    var ouvert by remember { mutableStateOf(menuInitial) }
+
+    // Etat de la scene. Il vit ici, pas dans un menu : la scene l'affiche, et
+    // plusieurs menus le modifient. Le hisser evite qu'un choix se perde en
+    // changeant d'onglet.
+    var etat by remember { mutableStateOf(EtatScene()) }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
+        Row(
+            // Les marges de sécurité sont appliquées ICI, sur la zone entière,
+            // et non sur chaque colonne : le panneau de droite touchait le bord
+            // de l'écran parce que sa marge n'existait pas.
+            modifier = modifier
+                .fillMaxSize()
+                .background(Fond)
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            // Sans ces deux lignes, la Row se réduit à la hauteur de son plus
+            // grand enfant (la colonne d'icônes) et l'interface n'occupe que
+            // la moitié haute de la fenêtre. Vérifié sur capture.
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ColonneIcones(
+                modifier = Modifier.width(62.dp).fillMaxHeight(),
+                ouvert = ouvert,
+                onChoisir = { ouvert = it },
+            )
+
+            Scene(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                etat = etat,
+            )
+
+            PanneauMenu(
+                modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
+                menu = ouvert,
+                etat = etat,
+                onEtat = { etat = it },
+            )
+        }
+    }
+}
+
+/** Colonne de gauche : un pictogramme et un libellé court par menu. */
+@Composable
+private fun ColonneIcones(
+    modifier: Modifier,
+    ouvert: Menu,
+    onChoisir: (Menu) -> Unit,
+) {
+    // Sur un ecran de faible hauteur, onze entrees ne tiennent pas : sans
+    // defilement, les derniers menus seraient tout simplement inaccessibles.
+    // Le clip est applique AVANT le scroll pour que le contenu defilant reste
+    // coupe net aux coins arrondis.
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Panneau)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        for (menu in Menu.entries) {
+            IconeMenu(
+                menu = menu,
+                actif = menu == ouvert,
+                onChoisir = { onChoisir(menu) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun IconeMenu(
+    menu: Menu,
+    actif: Boolean,
+    onChoisir: () -> Unit,
+) {
+    val fond = if (actif) Violet.copy(alpha = 0.18f) else Color.Transparent
+    val trait = if (actif) Violet else Color.Transparent
+    val teinte = when {
+        menu.inerte -> Sourdine
+        actif -> Violet
+        else -> Texte
+    }
+
+    Column(
+        modifier = Modifier
+            .width(56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(fond)
+            .border(1.dp, trait, RoundedCornerShape(10.dp))
+            .clickable(enabled = true, onClick = onChoisir)
+            // Le nom complet reste annoncé aux lecteurs d'écran, même si
+            // l'écran n'affiche que le libellé court.
+            .semantics { contentDescription = menu.libelle }
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Pictogramme(
+            menu = menu,
+            couleur = teinte,
+            modifier = Modifier.size(19.dp),
+        )
+        Text(
+            text = menu.libelleCourt,
+            color = teinte,
+            fontSize = 8.5.sp,
+            fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Au centre : la scène du projet.
+ *
+ * Elle montre le plateau tel qu'il est : décor choisi, personnage dessus,
+ * sous-titre réglé. Le zoom et le cadrage s'appliquent ici, et seulement ici :
+ * c'est un aperçu, aucune image n'est rendue.
+ */
+@Composable
+private fun Scene(
+    modifier: Modifier,
+    etat: EtatScene,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Bord, RoundedCornerShape(16.dp)),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Les dimensions du receveur sont capturées tout de suite : dans un
+            // Box imbriqué, maxWidth et maxHeight ne sont plus résolubles
+            // implicitement (vérifié : DSL_SCOPE_VIOLATION au build).
+            val largeurScene = maxWidth
+            val hauteurScene = maxHeight
+            val zoom = etat.camera.zoom
+            // Limite selon le zoom : à ×z, le décalage maximal est (z − 1) / (2z).
+            // À ×1,0, la limite est 0. À ×2,2, elle est (1,2 / 4,4) ≈ 0,27.
+            val limite = ((zoom - 1f) / (2f * zoom)).coerceAtLeast(0f)
+            val dx = -etat.camera.cadrageHorizontal.coerceIn(-limite, limite) * largeurScene.value * 0.5f
+            val dy = -etat.camera.cadrageVertical.coerceIn(-limite, limite) * hauteurScene.value * 0.5f
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp)) // Découpage AVANT le graphicsLayer
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = dx * density
+                        translationY = dy * density
+                    },
+            ) {
+                FondDecor(decor = etat.decor, modifier = Modifier.fillMaxSize())
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(),
+                ) {
+                    val hauteurPerso = hauteurScene * 0.72f
+                    val largeurPerso = hauteurPerso * 0.40f
+
+                    RobotLectura(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 6.dp)
+                            .width(largeurPerso)
+                            .height(hauteurPerso),
+                    )
+                }
+            }
+
+            // Sous-titre : par-dessus le zoom, jamais agrandi. Un sous-titre
+            // qui grossit avec le cadrage serait illisible et incorrect.
+            SousTitreApercu(
+                sousTitre = etat.sousTitre,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+                    .padding(horizontal = 10.dp),
+            )
+
+            // Étiquette discrète : ce qu'on voit est un aperçu, pas le rendu.
+            Text(
+                text = "Aperçu · ${etat.decor.libelle}",
+                color = Texte.copy(alpha = 0.55f),
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 10.dp, top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Le sous-titre tel qu'il apparaîtra.
+ *
+ * Le style « Contour » est obtenu en dessinant le texte plusieurs fois en noir
+ * légèrement décalé, puis une fois dans la couleur choisie. Compose ne propose
+ * pas de contour natif ; c'est l'approche qui donne le même résultat à
+ * l'écran et à l'encodage, quand le moteur arrivera.
+ */
+@Composable
+private fun SousTitreApercu(sousTitre: SousTitre, modifier: Modifier = Modifier) {
+    val poids = if (sousTitre.style == StyleTexte.Gras) FontWeight.Bold else FontWeight.Medium
+    val couleur = Color(sousTitre.couleur.argb)
+
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (sousTitre.style == StyleTexte.Contour) {
+            // Huit copies autour, décalées d'un demi-pixel d'épaisseur.
+            for (dx in listOf(-1.4f, 0f, 1.4f)) {
+                for (dy in listOf(-1.4f, 0f, 1.4f)) {
+                    if (dx == 0f && dy == 0f) continue
+                    Text(
+                        text = SousTitre.APERCU,
+                        color = Color.Black.copy(alpha = 0.85f),
+                        fontSize = sousTitre.taille.sp,
+                        fontWeight = poids,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = dx * density
+                            translationY = dy * density
+                        },
+                    )
+                }
+            }
+        }
+        Text(
+            text = SousTitre.APERCU,
+            color = couleur,
+            fontSize = sousTitre.taille.sp,
+            fontWeight = poids,
+        )
+    }
+}
+
+/** À droite : le contenu complet du menu choisi. */
+@Composable
+private fun PanneauMenu(
+    modifier: Modifier,
+    menu: Menu,
+    etat: EtatScene,
+    onEtat: (EtatScene) -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Panneau)
+            .border(1.dp, Bord, RoundedCornerShape(16.dp))
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = menu.libelle,
+            color = Texte,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+
+        if (menu.inerte) {
+            Etiquette("Pas encore branché")
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Ce menu existe et reste sans effet, comme prévu.",
+                color = Sourdine,
+                fontSize = 12.sp,
+            )
+        } else {
+            Spacer(Modifier.height(12.dp))
+            ContenuDuMenu(menu = menu, etat = etat, onEtat = onEtat)
+        }
+    }
+}
+
+/**
+ * Le contenu propre a chaque menu.
+ *
+ * Un « when » exhaustif plutot qu'un defaut : ajouter un menu sans lui donner
+ * de contenu ferait echouer la compilation, au lieu d'afficher une page vide
+ * sans qu'on s'en apercoive.
+ */
+@Composable
+private fun ContenuDuMenu(
+    menu: Menu,
+    etat: EtatScene,
+    onEtat: (EtatScene) -> Unit,
+) {
+    when (menu) {
+        Menu.Projet -> ContenuProjet()
+        Menu.Personnages -> ContenuPersonnages(
+            choisi = etat.personnage,
+            onChoisir = { onEtat(etat.copy(personnage = it)) },
+        )
+        Menu.Decors -> ContenuDecors(
+            choisi = etat.decor,
+            onChoisir = { onEtat(etat.copy(decor = it)) },
+        )
+        Menu.Texte -> ContenuTexte(
+            etat = etat.sousTitre,
+            onChange = { onEtat(etat.copy(sousTitre = it)) },
+        )
+        Menu.Camera -> ContenuCamera(
+            etat = etat.camera,
+            onChange = { onEtat(etat.copy(camera = it)) },
+        )
+        Menu.Son -> ContenuSon(etat = etat.son, onChange = { onEtat(etat.copy(son = it)) })
+        Menu.Chronologie -> ContenuChrono(
+            scenes = etat.scenes,
+            onScenes = { onEtat(etat.copy(scenes = it)) },
+        )
+        Menu.Reglages -> ContenuReglages()
+        Menu.Aide -> ContenuAide()
+        // Voix et Export restent inertes jusqu'a la phase B.
+        Menu.Voix, Menu.Export -> TexteProvisoire()
+    }
+}
+
+@Composable
+private fun TexteProvisoire() {
+    Text(
+        text = TEXTE_PROVISOIRE,
+        color = Sourdine,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+    )
+}
+
+@Composable
+private fun Etiquette(texte: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Carte)
+            .border(1.dp, Bord, RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(text = texte, color = Sourdine, fontSize = 10.sp)
+    }
+}
+
+/** Texte provisoire : chaque menu sera rempli à son propre bloc. */
+private const val TEXTE_PROVISOIRE =
+    "Le contenu de ce menu viendra à l'étape suivante. Pour l'instant, il n'y a " +
+        "que la disposition et la navigation."

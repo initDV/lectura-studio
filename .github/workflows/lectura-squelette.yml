@@ -1,0 +1,364 @@
+name: Lectura — squelette natif
+
+# Compile l'application native Kotlin Multiplatform.
+# Compose Desktop ne compile pas en croisé : le .deb se construit sur Linux,
+# le .msi et .exe sur Windows. D'où trois jobs.
+on:
+  push:
+    branches: [arena/2d602369-lectura-studio]
+    paths:
+      - 'lectura/**'
+      - '.github/workflows/lectura-squelette.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PLATEFORME: 'platforms;android-37.1'
+  OUTILS: 'platform-tools'
+  BUILD_TOOLS: 'build-tools;36.0.0'
+
+jobs:
+  # ---------------------------------------------------------------- Android
+  android:
+    name: APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
+
+      # --- Secrets : sans eux, on s'arrête ici et on le dit clairement. -----
+      - name: Vérifier la présence des secrets de signature
+        env:
+          KS: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+          SP: ${{ secrets.LECTURA_STORE_PASSWORD }}
+          KP: ${{ secrets.LECTURA_KEY_PASSWORD }}
+        run: |
+          manquants=""
+          [ -z "$KS" ] && manquants="$manquants LECTURA_KEYSTORE_B64"
+          [ -z "$SP" ] && manquants="$manquants LECTURA_STORE_PASSWORD"
+          [ -z "$KP" ] && manquants="$manquants LECTURA_KEY_PASSWORD"
+          if [ -n "$manquants" ]; then
+            echo "::error title=Secrets de signature absents::Il manque :$manquants"
+            echo "Sans ces secrets, l'APK serait signé avec une clé aléatoire : refusé."
+            exit 1
+          fi
+          echo "::notice title=Secrets::Les trois secrets de signature sont présents."
+
+      - name: Reconstituer le keystore
+        env:
+          KS: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+        run: |
+          # Le fichier est écrit dans le dossier de build, jamais dans le dépôt.
+          mkdir -p lectura/androidApp/build/signature
+          printf '%s' "$KS" | base64 -d > lectura/androidApp/build/signature/lectura.p12
+          # Contrôle de forme, sans jamais afficher la clé ni les mots de passe.
+          taille=$(stat -c%s lectura/androidApp/build/signature/lectura.p12)
+          echo "keystore reconstitué : $taille octets"
+          if [ "$taille" -lt 100 ]; then
+            echo "::error title=Keystore invalide::Le fichier reconstitué est trop petit ($taille octets)."
+            exit 1
+          fi
+          # Un PKCS12 commence par 0x30. On le dit sans outil exotique.
+          entete=$(od -An -tu1 -N1 lectura/androidApp/build/signature/lectura.p12 | tr -d ' ')
+          echo "premier octet : $entete (48 attendu pour un PKCS12)"
+          if [ "$entete" != "48" ]; then
+            echo "::error title=Format inattendu::Ce n'est pas un fichier PKCS12."
+            exit 1
+          fi
+
+      - name: Compiler l'APK de release signé
+        id: build
+        working-directory: lectura
+        env:
+          LECTURA_KEYSTORE_B64: ${{ secrets.LECTURA_KEYSTORE_B64 }}
+          LECTURA_STORE_PASSWORD: ${{ secrets.LECTURA_STORE_PASSWORD }}
+          LECTURA_KEY_PASSWORD: ${{ secrets.LECTURA_KEY_PASSWORD }}
+          LECTURA_KEY_ALIAS: 'lectura'
+        run: |
+          set +e
+          gradle :androidApp:assembleRelease --no-daemon > ../journal-android.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            # Le journal du runner n'est pas consultable : la cause doit
+            # remonter en annotation, sinon on compile a l'aveugle.
+            echo "=== erreurs Kotlin ==="
+            grep -E '^e: ' ../journal-android.txt | head -10
+            echo "=== cause Gradle ==="
+            grep -E 'What went wrong|Could not|Caused by|Unresolved|error:' ../journal-android.txt | head -10
+            KO1=$(grep -E '^e: ' ../journal-android.txt | head -6 | tr '\n' '~')
+            KO2=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-android.txt | head -14 | tr '\n' '~')
+            echo "::error title=Compilation Android en echec::code $code — Kotlin : ${KO1:-(aucune erreur e:)}"
+            echo "::error title=Cause Gradle::${KO2:-(pas de bloc What went wrong)}"
+            tail -12 ../journal-android.txt
+            exit $code
+          fi
+
+      - name: Rassembler l'APK
+        id: rassembler
+        run: |
+          mkdir -p paquets
+          trouve=$(find lectura/androidApp/build/outputs/apk/release -name "*.apk" ! -name "*-unsigned*" | head -1)
+          if [ -z "$trouve" ]; then
+            echo "::error title=Aucun APK signe::Le build a reussi mais aucun APK signe n'existe."
+            find lectura/androidApp/build/outputs/apk -name "*.apk" || true
+            exit 1
+          fi
+          # Nom fixe : le lien de telechargement ne change pas.
+          cp "$trouve" paquets/Lectura-Studio-Android.apk
+          ls -l paquets/
+          echo "::notice title=APK construit::$(basename "$trouve") — $(stat -c%s paquets/Lectura-Studio-Android.apk) octets"
+
+      # --- L'empreinte du FICHIER EXACT qui sera publie. --------------------
+      - name: Verifier la signature du fichier publie
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK="paquets/Lectura-Studio-Android.apk"
+          ATTENDU="C5:B9:4D:2A:2A:C7:E0:93:B0:1D:B3:AA:2B:19:AE:75:43:47:25:68:D1:26:F5:FB:E2:98:F5:70:AE:52:7D:D7"
+
+          echo "=== apksigner verify --print-certs ==="
+          "$BT/apksigner" verify --print-certs "$APK" > certificat.txt 2>&1 || true
+          cat certificat.txt
+
+          # apksigner imprime en minuscules et SANS deux-points.
+          # On normalise les deux côtés : majuscules, sans séparateur.
+          OBTENU=$(grep -oiE 'certificate SHA-256 digest: [0-9a-f]+' certificat.txt \
+            | head -1 | awk '{print $NF}' | tr 'a-f' 'A-F')
+          NORMALISE=$(printf '%s' "$ATTENDU" | tr -d ':' | tr 'a-f' 'A-F')
+
+          echo "attendu (normalise) : $NORMALISE"
+          echo "obtenu  (normalise) : ${OBTENU:-(vide)}"
+
+          if [ -z "$OBTENU" ]; then
+            echo "::error title=Certificat illisible::apksigner n'a livre aucune empreinte."
+            exit 1
+          fi
+
+          TAILLE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+
+          if [ "$OBTENU" != "$NORMALISE" ]; then
+            echo "::error title=Signature non conforme::Empreinte $OBTENU, attendue $NORMALISE. L'APK n'est pas publie."
+            exit 1
+          fi
+
+          echo "::notice title=Signature conforme::$NORMALISE — taille $TAILLE octets — sha256 $SHA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-android
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/Lectura-Studio-Android.apk --clobber
+          # On verifie la taille telle que GitHub la rapporte, apres envoi.
+          APRES=$(gh api repos/${{ github.repository }}/releases/tags/squelette \
+            -q '.assets[] | select(.name=="Lectura-Studio-Android.apk") | .size')
+          echo "::notice title=Fichier publie::$APRES octets sur GitHub (attendu $(( $(stat -c%s paquets/Lectura-Studio-Android.apk) )) )"
+          if [ "$APRES" != "$(stat -c%s paquets/Lectura-Studio-Android.apk)" ]; then
+            echo "::error title=Taille incoherente::GitHub annonce $APRES octets, le fichier en fait $(stat -c%s paquets/Lectura-Studio-Android.apk). C'est l'explication de l'ecart observe."
+          fi
+
+  # ------------------------------------------------------------------ Linux
+  linux:
+    name: Paquet Linux (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      # Le module partagé porte une cible Android : Gradle doit pouvoir la configurer.
+      - name: Outils Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "$OUTILS" "$PLATEFORME" "$BUILD_TOOLS"
+
+      - name: Compiler paquet Debian
+        working-directory: lectura
+        run: |
+          set +e
+          gradle :desktopApp:packageDeb --no-daemon > ../journal-linux.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            echo "::error title=paquet Debian en echec::Compilation interrompue."
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-linux.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Linux::$CAUSE"
+            exit $code
+          fi
+
+      - name: Rassembler le .deb
+        run: |
+          mkdir -p paquets
+          trouve=$(find lectura/desktopApp/build -name "*.deb" | head -1)
+          if [ -z "$trouve" ]; then
+            echo "::error title=Aucun .deb::Gradle n'a produit de paquet."
+            find lectura/desktopApp/build -maxdepth 4 -type d | head -25
+            exit 1
+          fi
+          cp "$trouve" paquets/Lectura-Studio-Linux.deb
+          ls -lh paquets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-linux
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Paquet Windows (.msi et .exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Compiler les installateurs
+        working-directory: lectura
+        shell: bash
+        run: |
+          set +e
+          gradle :desktopApp:packageMsi :desktopApp:packageExe --no-daemon > ../journal-windows.txt 2>&1
+          code=$?
+          set -e
+          echo "code de sortie : $code"
+          if [ $code -ne 0 ]; then
+            echo "::error title=Installateurs Windows en echec::Compilation interrompue."
+            CAUSE=$(sed -n '/What went wrong/,/^\* Try:/p' ../journal-windows.txt | head -25 | tr '\n' '~' | cut -c1-2500)
+            echo "::error title=Cause Windows::$CAUSE"
+            exit $code
+          fi
+
+      - name: Rassembler les installateurs
+        shell: bash
+        run: |
+          mkdir -p paquets
+          msi=$(find lectura/desktopApp/build -name "*.msi" | head -1)
+          exe=$(find lectura/desktopApp/build -name "*.exe" | head -1)
+          [ -n "$msi" ] && cp "$msi" paquets/Lectura-Studio-Windows.msi
+          [ -n "$exe" ] && cp "$exe" paquets/Lectura-Studio-Windows.exe
+          if [ -z "$(ls -A paquets)" ]; then
+            echo "::error title=Aucun installateur::Gradle n'a produit ni .msi ni .exe."
+            find lectura/desktopApp/build -maxdepth 4 -type d | head -25
+            exit 1
+          fi
+          ls -lh paquets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectura-squelette-windows
+          path: paquets/*
+
+      - name: Déposer dans la version publique
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+
+  # ------------------------------------------------- Capture de l'interface
+  capture:
+    name: Capturer l'interface Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Outils d'affichage virtuel
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick x11-utils
+
+      - name: Lancer l'application et la photographier
+        run: |
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+          cd lectura
+          ( gradle :desktopApp:run --no-daemon > ../journal-run.txt 2>&1 & )
+          DETECTEE=non
+          for i in $(seq 1 90); do
+            if xdotool search --name "Lectura Studio" > /dev/null 2>&1; then
+              DETECTEE=oui; echo "fenetre detectee apres $((i*3)) s"; break
+            fi
+            sleep 3
+          done
+          echo "DETECTION=$DETECTEE"
+          xdotool search --name "Lectura Studio" 2>/dev/null | head -3 || true
+          tail -15 ../journal-run.txt 2>/dev/null || true
+          sleep 12
+          import -window root ../capture-brute.png || echo "::error title=Capture impossible::import a echoue."
+          if [ -f ../capture-brute.png ]; then
+            convert ../capture-brute.png -resize 900x -colors 32 -depth 8 -strip ../capture.png
+            ls -l ../capture-brute.png ../capture.png
+          else
+            echo "::error title=Aucune image::L'application n'a probablement pas demarre."
+            tail -40 ../journal-run.txt || true
+            exit 1
+          fi
+
+      - name: Publier la capture
+        if: always()
+        run: |
+          if [ ! -f capture.png ]; then exit 0; fi
+          echo "::notice title=Taille::$(stat -c%s capture.png) octets"
+          python3 lectura/tools/publier-capture.py capture.png
+
+      - name: Journal du lancement
+        if: always()
+        run: tail -40 journal-run.txt 2>/dev/null || echo "(aucun journal)"

@@ -1,0 +1,197 @@
+package io.github.initdv.lectura
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Les personnages disponibles.
+ *
+ * Un seul pour l'instant. L'enum existe pour que la sélection et la scène
+ * n'aient pas à connaître les cas particuliers : ajouter robot_rouge ne
+ * demandera qu'une entrée et un dessin.
+ *
+ * Les cinq personnages humains de l'ancien Lectura sont volontairement absents :
+ * leurs SVG (environ 20 Ko chacun, avec clipPath et transformations composées)
+ * ne se redessinent pas à la main. La question reste ouverte — voir le rapport.
+ */
+enum class Personnage(
+    val libelle: String,
+    /** Fiche lue par le dessin. Nulle quand le dessin n'est pas encore fait. */
+    val id: String?,
+) {
+    RobotLectura("Robot Lectura", FicheRobotLectura.ID),
+    ;
+
+    companion object {
+        val DEPART: Personnage = RobotLectura
+    }
+}
+
+/**
+ * Menu Personnages : une liste, un aperçu par ligne.
+ *
+ * L'aperçu de chaque ligne est le personnage lui-même, en petit. C'est plus
+ * honnête qu'une vignette d'illustration qui ne correspondrait pas au dessin.
+ */
+@Composable
+fun ContenuPersonnages(choisi: Personnage, onChoisir: (Personnage) -> Unit) {
+    Text(
+        text = "PERSONNAGES",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (personnage in Personnage.entries) {
+            val actif = personnage == choisi
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (actif) Violet else Bord,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onChoisir(personnage) }
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 46.dp)
+                        .background(Panneau, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RobotLectura(modifier = Modifier.size(width = 28.dp, height = 42.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = personnage.libelle,
+                        color = if (actif) Violet else Texte,
+                        fontSize = 12.sp,
+                        fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                    Text(
+                        text = if (personnage == choisi) "Sur la scène" else "Choisir",
+                        color = Sourdine,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = "D'autres personnages viendront. Les cinq personnages humains de " +
+            "l'ancien Lectura demandent encore un choix de rendu.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+}
+
+/**
+ * Menu Décors : la liste, chaque ligne prévisualisée par le décor lui-même.
+ * La vignette est dessinée par la même fonction que la scène : ce qu'on voit
+ * dans la liste est exactement ce qu'on aura sur la scène.
+ */
+@Composable
+fun ContenuDecors(choisi: Decor, onChoisir: (Decor) -> Unit) {
+    Text(
+        text = "DÉCORS",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (decor in Decor.entries) {
+            val actif = decor == choisi
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (actif) Violet else Bord,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onChoisir(decor) }
+                    .padding(6.dp),
+            ) {
+                Column {
+                    // Vignette : le décor réel, en petit.
+                    // Le clip est indispensable : les décors dessinent des
+                    // lignes qui dépassent volontairement du cadre (perspective,
+                    // halos, cercles de craie). Sans lui, elles bavent sur la
+                    // ligne voisine de la liste.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(decor.fond),
+                    ) {
+                        FondDecor(decor = decor, modifier = Modifier.fillMaxSize())
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = decor.libelle,
+                            color = if (actif) Violet else Texte,
+                            fontSize = 12.sp,
+                            fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        if (actif) {
+                            Spacer(Modifier.width(6.dp))
+                            Text("· sur la scène", color = Sourdine, fontSize = 10.sp)
+                        }
+                    }
+                    Text(decor.description, color = Sourdine, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(14.dp))
+    Text(
+        text = "L'ancien Lectura construisait son décor à partir de quatre " +
+            "couleurs. En ajouter un ne demande ici qu'une entrée et une fonction.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+}
