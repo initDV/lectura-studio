@@ -129,23 +129,23 @@ fun DrawScope.dessinerBouche(
         close()
     }
     val dents = Path().apply {
-        moveTo(-b * 0.88, u - 1.16)
-        lineTo(b * 0.88, (u - 1.16).toFloat())
+        moveTo((-b * 0.88).toFloat(), (u - 1.16).toFloat())
+        lineTo((b * 0.88).toFloat(), (u - 1.16).toFloat())
         quad(this, b * 0.78, u + 0.83 + 0.37 * bite, b * 0.5, u + 0.91 + 0.55 * bite)
         quad(this, 0.0, u + 1.02 + 0.57 * bite, -b * 0.57, u + 0.88 + 0.51 * bite)
         quad(this, -b * 0.75, u + 0.77 + 0.44 * bite, -b * 0.88, u - 1.16)
         close()
     }
     val langue = Path().apply {
-        moveTo(-b * 0.83, d + 0.1)
+        moveTo((-b * 0.83).toFloat(), (d + 0.1).toFloat())
         quad(this, -b * 0.32, d - 0.68 - 0.4 * tongue, 0.19, d - 0.42 - 0.79 * tongue)
         quad(this, b * 0.49, d - 0.58 - 0.3 * tongue, b * 0.83, d + 0.1)
-        lineTo(b * 0.83, (d + 2).toFloat())
-        lineTo(-b * 0.83, (d + 2).toFloat())
+        lineTo((b * 0.83).toFloat(), (d + 2).toFloat())
+        lineTo((-b * 0.83).toFloat(), (d + 2).toFloat())
         close()
     }
     val reflet = Path().apply {
-        moveTo(-b * 0.24, d + 0.92 * press)
+        moveTo((-b * 0.24).toFloat(), (d + 0.92 * press).toFloat())
         quad(this, 0.0, d + 1.26 * press, b * 0.24, d + 0.91 * press)
     }
 
