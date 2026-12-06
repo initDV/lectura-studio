@@ -41,10 +41,10 @@ actual fun extraireRgba(image: ImageBitmap): ByteArray {
     for (i in pixels.indices) {
         val p = pixels[i]
         val d = i *4
-        brut[d] = ((p shr16) and0xFF).toByte()     // R
-        brut[d +1] = ((p shr8) and0xFF).toByte()   // G
-        brut[d +2] = (p and0xFF).toByte()           // B
-        brut[d +3] = ((p shr24) and0xFF).toByte()   // A
+        brut[d] = ((p shr 16) and 0xFF).toByte()     // R
+        brut[d +1] = ((p shr 8) and 0xFF).toByte()   // G
+        brut[d +2] = (p and 0xFF).toByte()           // B
+        brut[d +3] = ((p shr 24) and 0xFF).toByte()   // A
     }
     return brut
 }

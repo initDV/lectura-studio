@@ -57,7 +57,7 @@ object EncodeurMediaCodec : Encodeur {
 
         fun drain(fin: Boolean) {
             while (true) {
-                val sortie = codec.dequeueOutputBuffer(if (fin)10_000L else 0L)
+                val sortie = codec.dequeueOutputBuffer(info, if (fin)10_000L else 0L)
                 if (sortie <0) return
                 val buffer = codec.getOutputBuffer(sortie)
                 if (buffer != null && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG ==0 && info.size >0) {
@@ -91,7 +91,7 @@ object EncodeurMediaCodec : Encodeur {
                     fini = true
                 } else {
                     val image = suivantes.next()
-                    val img: Image? = codec.getInputImage(entree)
+                    val img: Image = codec.getInputImage(entree)
                         ?: error("COLOR_FormatYUV420Flexible indisponible sur ce codec")
                     ecrireYuv420(img, image)
                     codec.queueInputBuffer(
@@ -133,21 +133,21 @@ object EncodeurMediaCodec : Encodeur {
         for (y in 0 until haut) {
             var offsetLigne = y * larg *4
             for (x in 0 until larg) {
-                val r = rgba[offsetLigne].toInt() and0xFF
-                val g = rgba[offsetLigne +1].toInt() and0xFF
-                val b = rgba[offsetLigne +2].toInt() and0xFF
+                val r = rgba[offsetLigne].toInt() and 0xFF
+                val g = rgba[offsetLigne +1].toInt() and 0xFF
+                val b = rgba[offsetLigne +2].toInt() and 0xFF
                 offsetLigne +=4
 
-                val yy = ((66 * r +129 * g +25 * b +128) shr8) +16
+                val yy = ((66 * r +129 * g +25 * b +128) shr 8) +16
                 bufY.put(y * rowY + x, yy.coerceIn(0,255).toByte())
 
                 if (y %2 ==0 && x %2 ==0) {
-                    val uu = ((-38 * r -74 * g +128 * b +128) shr8) +128
-                    val vv = ((112 * r -94 * g -18 * b +128) shr8) +128
-                    val ligneU = (y shr1) * rowU
-                    val ligneV = (y shr1) * rowV
-                    val colonneU = (x shr1) * pixU
-                    val colonneV = (x shr1) * pixV
+                    val uu = ((-38 * r -74 * g +128 * b +128) shr 8) +128
+                    val vv = ((112 * r -94 * g -18 * b +128) shr 8) +128
+                    val ligneU = (y shr 1) * rowU
+                    val ligneV = (y shr 1) * rowV
+                    val colonneU = (x shr 1) * pixU
+                    val colonneV = (x shr 1) * pixV
                     bufU.put(ligneU + colonneU, uu.coerceIn(0,255).toByte())
                     bufV.put(ligneV + colonneV, vv.coerceIn(0,255).toByte())
                 }

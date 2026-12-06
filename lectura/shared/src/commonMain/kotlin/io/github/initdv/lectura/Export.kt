@@ -183,7 +183,10 @@ fun OverlayExport(
                 modifier = Modifier
                     .size(largeurDp, hauteurDp)
                     .drawWithContent {
-                        layer.record { drawContent() }
+                        // Receiver explicite : dans le block de record,
+                        // drawContent() ne se résout pas tout seul.
+                        val contenu = this
+                        layer.record { contenu.drawContent() }
                         drawLayer(layer)
                     },
             ) {
