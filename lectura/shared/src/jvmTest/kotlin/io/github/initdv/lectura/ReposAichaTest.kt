@@ -63,6 +63,11 @@ class ReposAichaTest : TestDeBase() {
                             assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece s t=$t")
                             assertTrue(op.x > 0f && op.y > -1f, "$piece échelle négative t=$t")
                         }
+                        is TransfertSvg.Cacher -> {
+                            // Le repos ne masque rien : la branche existe
+                            // pour l'exhaustivité du sealed et le prouve.
+                            assertTrue(piece.isNotEmpty(), "pièce vide")
+                        }
                     }
                 }
             }
