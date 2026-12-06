@@ -49,6 +49,12 @@ class AnimationTest : TestDeBase() {
                         is TransfertSvg.Etirer -> {
                             assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece échelle finie à t=$t")
                         }
+                        is TransfertSvg.Cacher -> {
+                            // Masquage sans géométrie : le robot n'en
+                            // produit pas, mais le when doit rester
+                            // exhaustif face au sealed complet.
+                            assertTrue(piece.isNotEmpty(), "pièce vide")
+                        }
                     }
                 }
             }
