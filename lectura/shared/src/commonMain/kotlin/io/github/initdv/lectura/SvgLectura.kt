@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -17,8 +16,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Interprétateur SVG pour les dessins du catalogue `characters/`.
@@ -578,40 +575,15 @@ private fun lireClip(el: ElementXml, ctx: ContexteAnalyse): Path? {
 
             else -> ctx.avertissements += "clipPath : élément <${enfant.nom}> non traité"
         }
-        for (op in lireTransform(enfant, ctx)) {
-            appliquerSurPath(path, op)
+        // Périmètre : aucun clipPath du catalogue n'a de transformation
+        // interne. Si un jour il en a une, elle doit être supportée ici —
+        // jamais perdue en silence.
+        if (enfant.attribut("transform")?.isNotBlank() == true) {
+            ctx.avertissements += "clipPath : transformation interne non appliquée " +
+                "(hors périmètre du catalogue)"
         }
     }
     return path
-}
-
-/** Applique une opération SVG à un chemin (usage interne des clips). */
-private fun appliquerSurPath(path: Path, op: TransfertSvg) {
-    val m = Matrix()
-    when (op) {
-        is TransfertSvg.Deplacer -> {
-            m.m03 = op.x
-            m.m13 = op.y
-        }
-
-        is TransfertSvg.Etirer -> {
-            m.m00 = op.x
-            m.m11 = op.y
-        }
-
-        is TransfertSvg.Tourner -> {
-            val rad = Math.toRadians(op.degres.toDouble())
-            val c = cos(rad).toFloat()
-            val s = sin(rad).toFloat()
-            m.m00 = c
-            m.m01 = -s
-            m.m10 = s
-            m.m11 = c
-            m.m03 = op.pivotX - (c * op.pivotX - s * op.pivotY)
-            m.m13 = op.pivotY - (s * op.pivotX + c * op.pivotY)
-        }
-    }
-    path.transform(m)
 }
 
 // ------------------------------------------------------------ couleurs et nombres
