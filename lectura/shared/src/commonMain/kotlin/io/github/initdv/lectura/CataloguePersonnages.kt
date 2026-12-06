@@ -1448,7 +1448,7 @@ object CataloguePersonnages {
 
     /** Fiches du catalogue. */
     val fiches: Map<String, FichePersonnage> = mapOf(
-        aicha to FichePersonnage(
+        "aicha" to FichePersonnage(
             id = "aicha",
             nom = "Aïcha",
             rig = "aicha",
@@ -1468,7 +1468,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        charlotte to FichePersonnage(
+        "charlotte" to FichePersonnage(
             id = "charlotte",
             nom = "Charlotte",
             rig = "aicha",
@@ -1488,7 +1488,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        doriane to FichePersonnage(
+        "doriane" to FichePersonnage(
             id = "doriane",
             nom = "Doriane",
             rig = "aicha",
@@ -1508,7 +1508,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        monique to FichePersonnage(
+        "monique" to FichePersonnage(
             id = "monique",
             nom = "Monique",
             rig = "aicha",
@@ -1528,7 +1528,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        prisca to FichePersonnage(
+        "prisca" to FichePersonnage(
             id = "prisca",
             nom = "Prisca",
             rig = "aicha",
@@ -1548,7 +1548,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        robot_lectura to FichePersonnage(
+        "robot_lectura" to FichePersonnage(
             id = "robot_lectura",
             nom = "Robot Lectura",
             rig = null,
@@ -1568,7 +1568,7 @@ object CataloguePersonnages {
             voixVitesse = 1.0f,
             accessoires = emptyList(),
         ),
-        robot_rouge to FichePersonnage(
+        "robot_rouge" to FichePersonnage(
             id = "robot_rouge",
             nom = "Robot rouge",
             rig = null,

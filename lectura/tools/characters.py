@@ -109,7 +109,7 @@ def main() -> None:
     lignes.append("    /** Fiches du catalogue. */")
     lignes.append("    val fiches: Map<String, FichePersonnage> = mapOf(")
     for identifiant in ordre:
-        lignes.append(f"        {identifiant} to {fiche_kotlin(fiches[identifiant])},")
+        lignes.append(f'        "{identifiant}" to {fiche_kotlin(fiches[identifiant])},')
     lignes.append("    )")
     lignes.append("}")
     lignes.append("")
