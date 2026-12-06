@@ -227,9 +227,12 @@ private fun Scene(
                         .fillMaxSize(),
                 ) {
                     val hauteurPerso = hauteurScene * 0.72f
-                    val largeurPerso = hauteurPerso * 0.40f
+                    // Le cadrage suit le viewBox du dessin choisi :
+                    // 0,40 pour le robot, ~0,70 pour les lectrices.
+                    val largeurPerso = hauteurPerso * rapportDuPersonnage(etat.personnage)
 
-                    RobotLectura(
+                    DessinPersonnage(
+                        personnage = etat.personnage,
                         modifier = Modifier
                             .align(
                                 if (etat.positionPersonnage == PositionPersonnage.Gauche) {
