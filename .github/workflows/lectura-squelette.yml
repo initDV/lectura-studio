@@ -20,6 +20,42 @@ env:
   BUILD_TOOLS: 'build-tools;36.0.0'
 
 jobs:
+  # --------------------------------------------------------------- Tests
+  test:
+    name: Tests du module partagé
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Exécuter les tests (interprétateur SVG, catalogue)
+        # bash -e s'arrêterait avant le tail : code=0 d'abord, puis
+        # || code=$? capture l'échec sans interrompre le script, et le
+        # journal s'affiche dans les deux cas.
+        run: |
+          code=0
+          cd lectura
+          gradle :shared:jvmTest --no-daemon > ../journal-tests.txt 2>&1 || code=$?
+          tail -50 ../journal-tests.txt
+          exit $code
+
+      - name: Rapport de tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lectura-tests
+          path: |
+            journal-tests.txt
+            lectura/shared/build/reports/tests/
+            lectura/shared/build/test-results/
+          if-no-files-found: warn
+
   # ---------------------------------------------------------------- Android
   android:
     name: APK Android
@@ -330,7 +366,7 @@ jobs:
   # jobs de paquet sont verts et si les quatre fichiers sont tous présents.
   publication:
     name: Déposer dans la version publique
-    needs: [android, linux, windows]
+    needs: [test, android, linux, windows]
     permissions:
       contents: write
     runs-on: ubuntu-latest
