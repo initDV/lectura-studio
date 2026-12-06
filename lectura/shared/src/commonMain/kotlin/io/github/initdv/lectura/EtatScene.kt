@@ -15,12 +15,21 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class EtatScene(
     val personnage: Personnage = Personnage.DEPART,
+    val positionPersonnage: PositionPersonnage = PositionPersonnage.Droite,
     val decor: Decor = Decor.DEPART,
     val sousTitre: SousTitre = SousTitre(),
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,
 )
+
+// -------------------------------------------------------------- personnage
+
+/** Côté de la scène où le personnage se place. Défaut : à droite. */
+enum class PositionPersonnage(val libelle: String) {
+    Gauche("Personnage à gauche"),
+    Droite("Personnage à droite"),
+}
 
 // ------------------------------------------------------------------ texte
 

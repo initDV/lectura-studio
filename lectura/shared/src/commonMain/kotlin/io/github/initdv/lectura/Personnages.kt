@@ -55,7 +55,12 @@ enum class Personnage(
  * honnête qu'une vignette d'illustration qui ne correspondrait pas au dessin.
  */
 @Composable
-fun ContenuPersonnages(choisi: Personnage, onChoisir: (Personnage) -> Unit) {
+fun ContenuPersonnages(
+    choisi: Personnage,
+    onChoisir: (Personnage) -> Unit,
+    position: PositionPersonnage,
+    onPosition: (PositionPersonnage) -> Unit,
+) {
     Text(
         text = "PERSONNAGES",
         color = Sourdine,
@@ -105,6 +110,42 @@ fun ContenuPersonnages(choisi: Personnage, onChoisir: (Personnage) -> Unit) {
                         fontSize = 10.sp,
                     )
                 }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = "POSITION",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (cote in PositionPersonnage.entries) {
+            val actif = cote == position
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (actif) Violet else Bord,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onPosition(cote) }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = cote.libelle,
+                    color = if (actif) Violet else Texte,
+                    fontSize = 12.sp,
+                    fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                )
             }
         }
     }

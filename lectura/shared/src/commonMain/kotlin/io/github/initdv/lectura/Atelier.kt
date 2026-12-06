@@ -231,7 +231,13 @@ private fun Scene(
 
                     RobotLectura(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
+                            .align(
+                                if (etat.positionPersonnage == PositionPersonnage.Gauche) {
+                                    Alignment.BottomStart
+                                } else {
+                                    Alignment.BottomEnd
+                                },
+                            )
                             .padding(bottom = 6.dp)
                             .width(largeurPerso)
                             .height(hauteurPerso),
@@ -360,6 +366,8 @@ private fun ContenuDuMenu(
         Menu.Personnages -> ContenuPersonnages(
             choisi = etat.personnage,
             onChoisir = { onEtat(etat.copy(personnage = it)) },
+            position = etat.positionPersonnage,
+            onPosition = { onEtat(etat.copy(positionPersonnage = it)) },
         )
         Menu.Decors -> ContenuDecors(
             choisi = etat.decor,
