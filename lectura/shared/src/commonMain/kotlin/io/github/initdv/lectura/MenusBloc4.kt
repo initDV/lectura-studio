@@ -104,14 +104,14 @@ private fun couleurArgbs(argb: Int) = androidx.compose.ui.graphics.Color(argb)
 // ------------------------------------------------------------ Caméra
 
 @Composable
-fun ContenuCamera(etat: Camera, onChange: (Camera) -> Unit) {
-    TitreBloc4("Zoom  ·  ×" + arrondi1(etat.zoom))
+fun ContenuCamera(etat: EtatScene, onChange: (EtatScene) -> Unit) {
+    TitreBloc4("Zoom  ·  ×" + arrondi1(etat.camera.zoom))
     Commandes4(
         onMoins = {
-            onChange(etat.copy(zoom = (etat.zoom - 0.2f).coerceAtLeast(Camera.ZOOM_MIN)))
+            onChange(etat.copy(camera = etat.camera.copy(zoom = (etat.camera.zoom - 0.2f).coerceAtLeast(Camera.ZOOM_MIN))))
         },
         onPlus = {
-            onChange(etat.copy(zoom = (etat.zoom + 0.2f).coerceAtMost(Camera.ZOOM_MAX)))
+            onChange(etat.copy(camera = etat.camera.copy(zoom = (etat.camera.zoom + 0.2f).coerceAtMost(Camera.ZOOM_MAX))))
         },
     )
 
