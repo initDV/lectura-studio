@@ -1,7 +1,7 @@
 # Feuille de route — Lectura Studio
 
 > **Une seule phase à la fois.** Une phase n'est terminée que quand tu l'as validée. Une branche par phase. Aucun travail annexe.
-> Dernière mise à jour : 4 décembre 2026 · Phase 0 clôturée · Phase 1 suspendue sans verdict · **Phase 2 ouverte sur ta décision (D8)**.
+> Dernière mise à jour : 6 décembre 2026 · Phase 0 clôturée · Phase 1 suspendue (D8) et devenue sans objet en pratique · **Phase 2 en cours : étape 1 (documents) faite, étape 2 (rendu animé) en attente**.
 
 ---
 
@@ -19,16 +19,20 @@
 | Phase | Objectif | Ce que je verrai | Le test que je ferai | Statut | Date de validation |
 |---|---|---|---|---|---|
 | **0 — Cadrage** | Vision, comparatif technologique, feuille de route, fichier d'état | VISION.md, COMPARAISON-TECHNOLOGIES.md, ROADMAP.md, ETAT.md | Je relis et je valide la vision | **validé** (vision) — PR #1 en attente de fusion après relecture | 2026-12-04 |
-| **1 — Prototype technique** | Prouver que la famille A produit une vidéo **15 s, 9:16, MP4 H.264 + AAC** sur Linux et Android, avec un temps d'export et une fluidité mesurés | Le critère écrit (`PHASE-1-CRITERES.md`), le plan (`PLAN-PHASE-1.md`), puis un paquet Linux, un APK Android, une vidéo de 15 s, un rapport de mesure et un tableau GO / NO-GO | J'installe sur mon ProBook, je clique sur « Lancer la mesure », j'ouvre la vidéo ; je fais pareil sur mon téléphone **en mode avion**, puis je téléverse la vidéo en brouillon sur TikTok | **suspendu sans verdict** (décision D8 : la Phase 2 passe devant) — 3 défauts corrigés, voix encore bloquée par un fichier du moteur absent du paquet | |
-| **2 — Cœur de la V1 sur ordinateur** | De « je colle un texte » à « voici un MP4 » : interface réelle, texte découpé, personnage, voix, sous-titres | Une application Linux installable : je colle un texte, je choisis une voix, je clique sur Exporter, j'obtiens une 1080 × 1920 sous-titrée | Je colle un de mes textes de cours (30 à 90 s), j'exporte, j'ouvre sur mon téléphone et je juge sur pièce | **en cours** — étapes 1 et 2 livrées : l'atelier (scénario, aperçu au format choisi), puis la **scène à contenu** (personnage resserré à gauche, titre / points à retenir / hologrammes à droite) ; restent le rendu animé du personnage, la voix, le branchement de l'export | |
-| **3 — Android et Windows** | Porter le même cœur sur Android et Windows ; vérifier le hors ligne réel | Un APK et un exécutable Windows avec les mêmes fonctions qu'en phase 2 | En **mode avion**, j'installe l'APK, je crée une vidéo, je l'exporte, je la lis et je la partage | à faire | |
-| **4 — Personnages et maquettes (V1 complète)** | Intégrer tes personnages vectoriels et tes maquettes, élément par élément, en modules propres | L'application de la V1 conforme à tes maquettes, avec ton catalogue de personnages | Je fais ma première vraie vidéo de cours, sans aide, et je la publie | à faire — dépend de D5 | |
+| **1 — Prototype technique** | Prouver que la famille A produit une vidéo **15 s, 9:16, MP4 H.264 + AAC** sur Linux et Android, avec un temps d'export et une fluidité mesurés | Le critère écrit (`PHASE-1-CRITERES.md`), le plan (`PLAN-PHASE-1.md`), puis un paquet Linux, un APK Android, une vidéo de 15 s, un rapport de mesure et un tableau GO / NO-GO | J'installe sur mon ProBook, je clique sur « Lancer la mesure », j'ouvre la vidéo ; je fais pareil sur mon téléphone **en mode avion**, puis je téléverse la vidéo en brouillon sur TikTok | **suspendu sans verdict** (D8) — et **sans objet en pratique** depuis la directive du 6 décembre : l'application est native KMP, la famille A n'est plus en jeu. À clore formellement si tu le décides | |
+| **2 — Cœur de la V1 sur ordinateur** | De « je colle un texte » à « voici un MP4 » : interface réelle, texte découpé, personnage, voix, sous-titres | Une application Linux installable : je colle un texte, je choisis une voix, je clique sur Exporter, j'obtiens une 1080 × 1920 sous-titrée | Je colle un de mes textes de cours (30 à 90 s), j'exporte, j'ouvre sur mon téléphone et je juge sur pièce | **en cours, par étapes** — livré et validé : interface et navigation (11 menus, colonne défilable, paysage, plein écran), robot et trois décors, menus du bloc 4, cadrage caméra corrigé (run 47653877760), position gauche/droite du personnage, petites corrections (icônes, paquets Debian/Windows). Restent : **étape 2 — rendu animé du personnage**, **étape 3 — export vertical**. La voix est reportée (« pas maintenant ») | |
+| **3 — Android et Windows** | Porter le même cœur sur Android et Windows ; vérifier le hors ligne réel | Un APK et un exécutable Windows avec les mêmes fonctions qu'en phase 2 | En **mode avion**, j'installe l'APK, je crée une vidéo, je l'exporte, je la lis et je la partage | **en grande partie fait** : l'application native tourne déjà sur les trois systèmes depuis le même code ; Android validé sur le Redmi, Linux validé, Windows compilé mais **jamais testé** ; reste le test Windows et la vérification du hors ligne en mode avion | |
+| **4 — Personnages et maquettes (V1 complète)** | Intégrer tes personnages vectoriels et tes maquettes, élément par élément, en modules propres | L'application de la V1 conforme à tes maquettes, avec ton catalogue de personnages | Je fais ma première vraie vidéo de cours, sans aide, et je la publie | à faire — dépend de **D5** (ouverte) ; reporté après l'étape 3 (ordre du 6 décembre : « pas maintenant ») | |
 | **5 — Fiabilisation et publication** | Qualité, accessibilité, réglages, gestion d'erreurs, vraie signature Android, installation propre | Une version numérotée, notes de version, captures, paquets signés | J'installe sur une machine vierge et sur mon téléphone, en mode avion, et je refais une vidéo | à faire | |
 | **Après — V2 / V3** | Le studio de montage (scènes, chronologie, dialogues, caméra, son), puis la couche pédagogique (schémas, hologrammes) | À définir ensemble après la V1 | À définir ensemble | hors périmètre actuel | |
 
 ---
 
 ## Détail de la Phase 1 — Prototype technique
+
+> **Statut au 6 décembre 2026** : phase **suspendue sans verdict (D8)** et **sans objet en pratique** —
+> l'application est native Kotlin/Compose Multiplatform ; la famille A (web + Tauri) n'est plus en jeu.
+> Ce qui suit reste documenté pour l'historique.
 
 **Le critère de réussite est écrit avant les mesures** : voir `PHASE-1-CRITERES.md`. Dix critères obligatoires (C1 à C10), cinq informatifs (C11 à C15), une règle de décision et une échelle de repli en cinq marches.
 

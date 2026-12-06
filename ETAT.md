@@ -5,11 +5,12 @@
 
 ---
 
-**Dernière mise à jour** : 4 décembre 2026
-**Phase en cours** : **Phase 2 — Interface** (ouverte par ta décision du 4 décembre 2026), la Phase 1 reste **suspendue sans verdict**.
-**Statut** : **Phase 0 validée** ; prototype compilé sur les trois systèmes ; **fichiers publiés dans une version stable** ; **Phase 1 en attente de tes deux mesures** → voir `RAPPORT-PHASE-1.md`.
-**Décision écrite de toi, le 4 décembre 2026** : « On va construire l'interface d'abord. » Choix **B** : la Phase 2 s'ouvre, la décision GO/NO-GO est **reportée**, pas annulée.
-**Ce que cette décision change** : on construit l'interface sur un socle **prouvé sur ton téléphone** (H.264 accepté en 1080×1920, AAC présent, personnage chargé). Le point non prouvé — la **voix** — reste à corriger.
+**Dernière mise à jour** : 6 décembre 2026
+**Phase en cours** : **Phase 2, étape par étape** — validation sur téléphone à la fin de chaque étape. Étape 1 (documents) faite le 6 décembre ; étape 2 (rendu animé du personnage) en attente de proposition ; étape 3 (export vertical) ensuite. **Reportés sans date** (« pas maintenant », après l'étape 3) : voix Phase B, personnages humains, hologrammes.
+**Phase 1** : **suspendue sans verdict (D8)** et **sans objet en pratique** depuis la directive du 6 décembre : application **native Kotlin/Compose Multiplatform, sans WebView** ; l'atelier Tauri n'est plus qu'une maquette.
+**Statut au 6 décembre** : application native compilée et publiée (release `squelette`) ; **5 exécutions CI vertes consécutives** (47638423791 → 47653877760) ; APK : **24 064 080 octets**, SHA-256 `0e7c0a207ff3abd9c829c800ea787f2be04206946fbe7f09f139331df5be3a69` (mis à jour le 6/12 à 13:19 UTC).
+**Validations utilisateur** : squelette, 11 menus, colonne défilable, paysage, plein écran, robot, Projet/Réglages/Aide/Personnages/Décors/Texte/Son/Chrono, position gauche-droite, Bloc 2 sur Linux et Android — accord général du 6 décembre sur tout le travail livré.
+**Décisions encore ouvertes** : **D4** (licence), **D5** (tes éléments SVG/maquettes), **D7** (muxer MP4, à trancher avant l'étape 3).
 
 ---
 
@@ -17,29 +18,35 @@
 
 | Élément | État |
 |---|---|
-| Branche de travail | `arena/2d602369-lectura-studio` (aucun travail direct sur `main`) |
-| Code | Aucun. La Phase 0 ne produit que des documents. |
-| Documents produits | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md`, `PHASE-1-CRITERES.md`, `PLAN-PHASE-1.md`, `RAPPORT-PHASE-1.md` |
-| Prototype | `prototype/` : scène, export MP4, vérificateur, voix, tests, coquille Tauri, guide de test |
-| Technologie | **Famille A retenue comme hypothèse à tester**, pas comme décision définitive. La Phase 1 doit la confirmer ou l'infirmer. |
-| Dépôt distant | `github.com/initDV/lectura-studio` |
-| Dépôt d'origine (ancien projet) | `github.com/initDV/Lectura` — à réutiliser par petites briques, jamais à modifier |
+| Branche active (session) | `arena/cc3f1f3d-lectura-studio` — toute la ligne verte du 6 décembre s'y trouve |
+| Autres branches | `arena/2d602369-lectura-studio` s'arrête à `68d519f` (Phase B, **ne compile pas**) — non touchée ; `main` = commit initial ; `phase-b` **n'existe pas** ; `phase-1-prototype` supprimée le 6/12 (contenu entièrement fusionné, restaurable) |
+| Pull request n°1 | ouverte, titre « Phase 0 » obsolète, tête `68d519f` — **non touchée** (règle du 6 décembre) |
+| Code | Oui. `lectura/` = application native KMP : 11 menus, scène, robot, décors, caméra, position du personnage. `prototype/` = ancien atelier web, **maquette seulement** |
+| Documents | `README.md`, `VISION.md`, `COMPARAISON-TECHNOLOGIES.md`, `ROADMAP.md`, `ETAT.md` (à jour le 6/12), `PHASE-1-CRITERES.md`, `PLAN-PHASE-1.md`, `RAPPORT-PHASE-1.md` (historique Phase 1) |
+| Release | `squelette` : APK 24 064 080 o (SHA-256 `0e7c0a20…`), .deb, .msi, .exe — tout mis à jour le 6/12 13:19 UTC par le run 47653877760, job publication (release modifiée uniquement par un run entièrement vert) |
+| Technologie | **Famille D — Kotlin Multiplatform + Compose Multiplatform, application native sans WebView** (directive du 6 décembre). L'atelier Tauri = maquette. La Phase 1 (famille A) est sans objet |
+| Signature APK | Clé du dépôt via les secrets GitHub (alias `lectura`), empreinte `C5:B9:4D:2A:…:D7`, identifiant `io.github.initdv.lectura` (ne jamais changer) — vérifiée à chaque compilation par la CI |
+| Dépôt d'origine | `github.com/initDV/Lectura` — à réutiliser par petites briques, jamais à modifier (étape 2 : moteur d'animation, version 1.1.6) |
 
-## 2. Démarrage de la Phase 1 : les trois feux verts nécessaires
+## 2. Plan en cours — ordre du 6 décembre 2026
 
-| # | Ce qu'il faut | État |
+| Étape | Contenu | Statut |
 |---|---|---|
-| 1 | Vision relue par toi | ☑ validée (le 4 décembre 2026) |
-| 2 | Critères de réussite approuvés (`PHASE-1-CRITERES.md`) | ☑ approuvés le 4 décembre (C6 : 45 s / 30 s) |
-| 3 | Plan de la Phase 1 approuvé (`PLAN-PHASE-1.md`) | ☑ approuvé le 4 décembre |
+| 1 | Remettre `ETAT.md`, `README.md`, `ROADMAP.md` à la vérité ; consigner D4, D5, D7 | **faite le 6 décembre 2026** |
+| 2 | **Rendu animé du personnage** : reprendre le moteur de l'ancien Lectura **v1.1.6** (animation au repos, bouche synchronisée avec un fichier audio importé, gestes de base, émotions), fluide sur le Redmi Note 11 Pro 5G. Je regarde d'abord ce qui existe dans l'ancien dépôt et **te propose ce que je compte reprendre ; tu valides, puis je code** | à faire |
+| 3 | **Export vidéo vertical** (MP4 TikTok 9:16, lisible dans la galerie Android et WhatsApp), en reprenant l'export de l'ancien Lectura, branché sur l'animation de l'étape 2 | après validation de l'étape 2 |
 
-> Règle : aucun code de Phase 1 avant les cases 2 et 3.
+**Pas maintenant** (reprendre après la validation de l'étape 3) : la voix HD (Phase B), les personnages humains (D5), les hologrammes.
+
+**Accord général reçu le 6 décembre** sur tout le travail livré. Tests restants, quand tu voudras : caméra à ×1,0 et ×2,0 sur l'APK de la release ; `dpkg -I` sur le .deb pour le champ Maintainer.
 
 ---
 
 ## Décisions ouvertes — en français simple
 
 Chaque décision ci-dessous t'appartient. Je donne ma recommandation et **ce qu'elle change concrètement**, y compris ses inconvénients. Tu réponds en connaissance de cause, et tu peux me contredire.
+
+**État au 6 décembre 2026** : D1 validée · D2 tranchée en pratique (natif KMP, sans WebView) · D3 décidée (Linux d'abord) · **D4 ouverte** (licence) · **D5 ouverte** (tes éléments) · D6 décidée (voix) · **D7 ouverte** (muxer MP4) · D8 décidée (Phase 2 d'abord).
 
 ---
 
@@ -66,7 +73,7 @@ La garder telle quelle pour l'instant, et n'apporter les corrections que si elle
 **En français simple**
 C'est la façon de construire le logiciel : une seule base web emballée pour chaque système (famille A), un moteur de jeu (famille B), des applications natives séparées (famille C), ou un langage unique compilé pour tous (famille D).
 
-**Mon état** : tu as choisi **A comme hypothèse à tester**, pas comme engagement. C'est la bonne posture : on ne saura qu'après avoir mesuré.
+**Mon état (6 décembre 2026)** : **tranchée en pratique par ta directive** : application **native Kotlin Multiplatform + Compose Multiplatform, sans WebView** (famille D) ; l'atelier Tauri n'est plus qu'une maquette ; l'hypothèse A et la Phase 1 sont devenues sans objet. Rien à tester ici — il n'y a plus de choix technologique en suspens.
 
 **Ma recommandation**
 Tester A **en premier**, avec les critères de `PHASE-1-CRITERES.md` déjà écrits. Décider **définitivement** à la fin de la Phase 1 :
@@ -110,7 +117,7 @@ Sur quel système on construit d'abord sérieusement : ton ordinateur Linux, ou 
 **En français simple**
 Une licence, c'est le document qui dit ce que les autres ont le droit de faire avec ton code : le lire, le modifier, le revendre, en faire un produit fermé.
 
-**Mon état** : **décision prise le 4 décembre 2026 : on reporte**. Le dépôt reste **sans licence** pour l'instant. Ce n'est pas neutre : sans licence, la loi interdit la réutilisation par défaut, et le statut du logiciel devient flou si tu veux un jour collaborer ou publier un paquet.
+**Mon état (6 décembre 2026)** : **toujours ouverte — tu ne l'as pas tranchée** (report du 4 décembre). Le dépôt reste **sans licence**. Ce n'est pas neutre : sans licence, la loi interdit la réutilisation par défaut, et le statut du logiciel devient flou si tu veux un jour collaborer ou publier un paquet.
 
 **Ma recommandation (non retenue pour l'instant)**
 **MIT**, comme l'ancien `Lectura`. Trois raisons : c'est la plus simple à comprendre (faire ce qu'on veut, garder la mention de copyright), c'est cohérent avec l'existant, et elle ne te ferme aucune porte — y compris commerciale.
@@ -133,10 +140,10 @@ Une licence, c'est le document qui dit ce que les autres ont le droit de faire a
 **En français simple**
 Ce sont tes personnages (dessins vectoriels SVG), tes maquettes d'interface, et la liste des fonctions de la première version.
 
-**Mon état** : pas encore fournis. La Phase 1 n'en a pas besoin (un dessin simple suffit), la Phase 2 peut s'en passer, mais **la Phase 4 est bloquée sans eux**.
+**Mon état (6 décembre 2026)** : **toujours ouverte — tes éléments ne sont pas encore fournis**. La Phase 2 avance sans eux (un seul robot) ; les cinq personnages humains sont explicitement « pas maintenant » (après l'étape 3). **La Phase 4 reste bloquée sans eux.**
 
 **Ma recommandation**
-Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau technique n'est pas prouvé, enrichir les dessins ne sert à rien et risque de faire perdre du temps si la technologie change.
+Les fournir **au début de la Phase 4**, pas avant. Raison : l'ordre du 6 décembre repousse les personnages et les maquettes après l'animation et l'export ; fournir les SVG plus tôt ne servirait qu'à une intégration qu'il faudra refaire si la scène change.
 
 **Ce que ça change**
 - **Fournis tôt** : le prototype ressemble davantage au produit, ce qui aide à se projeter ; mais si la famille change, une partie de l'effort d'intégration est perdue.
@@ -148,7 +155,25 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 
 ---
 
-## 2 bis. Journal technique de la Phase 1
+### D7 — Le muxer MP4 (bibliothèque d'écriture de la vidéo)
+
+**En français simple**
+Pour produire le fichier MP4, il faut une bibliothèque qui assemble images et son dans un conteneur. C'est elle qu'on choisit avant de coder l'export.
+
+**Mon état** : **ouverte**. `mp4-muxer` (MIT) est celle du prototype web ; Mediabunny (MPL-2.0) est l'alternative. L'étape 3 (export) utilisera l'approche de l'ancien Lectura adaptée au natif : l'arbitrage bibliothèque reste à faire avec toi.
+
+**Ma recommandation**
+Trancher **avant de coder l'étape 3**. Peser la licence (MPL-2.0 est un copyleft léger, contraignant si tu distribues modifié) et le déjà-fait (mp4-muxer a produit les vidéos du prototype, vérifiées par tests).
+
+**Ce que ça change**
+- **mp4-muxer (MIT)** : déjà éprouvé dans le prototype, licence libre de contrainte.
+- **Mediabunny (MPL-2.0)** : plus complet et plus moderne, mais licence plus lourde.
+
+**Conséquence si on ne décide pas** : je ne peux pas commencer l'étape 3 sans savoir quelle bibliothèque écrira le fichier — d'où cette décision, à trancher en même temps que la validation de l'étape 2.
+
+---
+
+## 2 bis. Journal technique de la Phase 1 (historique — phase sans objet en pratique)
 
 | Date | Événement | Résultat |
 |---|---|---|
@@ -174,42 +199,48 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 |---|---|---|---|
 | D1 | Vision validée, corrections à venir si besoin | 2026-12-04 | validée |
 | — | **Phase 0 validée par l'utilisateur** (la PR #1 reste ouverte sur GitHub : la fusion n'a pas été enregistrée) | 2026-12-04 | validée |
-| D2 | Famille A (web + Tauri) retenue **comme hypothèse à tester** | 2026-12-04 | hypothèse, décision différée après Phase 1 |
+| D2 | Famille technologique : hypothèse A (web+Tauri) à tester | 2026-12-04 | **tranchée en pratique le 6 décembre** : natif KMP sans WebView (famille D), atelier Tauri = maquette ; Phase 1 sans objet |
 | D3 | **Linux d'abord**, Android juste après ; les deux restent obligatoires pour le go/no-go | 2026-12-04 | décidée |
-| D4 | **Licence reportée** : le dépôt reste sans licence ; seuls des composants à licence permissive sont intégrés | 2026-12-04 | décidée |
-| D5 | Tes éléments (SVG, maquettes, liste des fonctions) arrivent **au début de la Phase 2** | 2026-12-04 | décidée |
-| D6 | Voix hors ligne : Piper + onnxruntime-web (MIT), plutôt que sherpa-onnx ou espeak-ng | 2026-12-04 | décidée (contrainte de licence permissive respectée) |
-| D7 | `mp4-muxer` (MIT) reste pour la Phase 1 ; arbitrage avec Mediabunny (MPL-2.0) **avant la Phase 2** | 2026-12-04 | **ouverte** |
+| D4 | **Licence reportée** : le dépôt reste sans licence ; seuls des composants à licence permissive sont intégrés | 2026-12-04 | **ouverte** — à trancher avant toute diffusion publique (au plus tard Phase 5) |
+| D5 | Tes éléments (SVG, maquettes, liste des fonctions) | 2026-12-04 | **ouverte** — pas encore fournis ; bloque la Phase 4 ; « pas maintenant » (après l'étape 3) |
+| D6 | Voix hors ligne : Piper + onnxruntime-web (MIT), plutôt que sherpa-onnx ou espeak-ng | 2026-12-04 | décidée (mais Phase B reportée : « pas maintenant ») |
+| D7 | `mp4-muxer` (MIT) contre Mediabunny (MPL-2.0) pour l'écriture du MP4 | 2026-12-04 | **ouverte** — à trancher **avant l'étape 3** (export) |
+| D8 | Phase 2 avant la fin de la Phase 1 (mesures reportées) | 2026-12-04 | décidée |
 
-## 4. Ce qui est fait, partiel, ou absent
+## 4. Ce qui est fait, partiel, ou absent (au 6 décembre 2026)
 
 ### Fait
-- Analyse du dépôt (vide) et de `initDV/Lectura` (225 commits, 393 fichiers, PWA + Android + Linux).
-- Vision, comparatif technologique, feuille de route, fichier d'état.
-- **Critères de réussite de la Phase 1, écrits avant toute mesure** (`PHASE-1-CRITERES.md`).
-- **Plan de la Phase 1** (`PLAN-PHASE-1.md`).
-- Vérification des faits sensibles : WebCodecs, WebKitGTK, Godot MovieWriter, FFmpegKit, licences Piper/Kokoro/sherpa-onnx, Compose Multiplatform.
-- Vérification de l'environnement de travail : ni navigateur, ni Rust, ni Java/SDK Android, ni ffmpeg → la compilation passera par GitHub Actions.
+- **Phase 0** : vision, comparatif technologique, feuille de route, fichier d'état — validée le 4/12.
+- **Application native KMP** (`lectura/`) : squelette et navigation ; 11 menus avec icônes dessinées ; colonne d'icônes défilable ; paysage dans les deux sens ; plein écran (F11) ; robot redessiné et rempli ; trois décors ; menus Texte, Caméra, Son, Chrono, Projet, Réglages, Aide ; **cadrage caméra** (découpage au cadre avant zoom, décalage limité à (z−1)/(2z) de la taille, valeurs affichées) ; **position gauche/droite** du personnage (défaut à droite) ; icônes et libellés agrandis.
+- **CI** : job « publication » qui ne touche la release **que** si les trois paquets sont verts et si les quatre fichiers sont présents ; `GH_REPO` explicite ; empreinte du certificat vérifiée à chaque compilation (erreur = job rouge) ; **5 runs verts consécutifs** le 6/12 (47638423791 → 47653877760).
+- **Paquets** : Debian — description ASCII (donc UTF-8), Maintainer « initDV email » via le format de jpackage ; Windows — `upgradeUuid` fixe `f39198f6-dbb5-49b9-b0ed-4ed683048493` ; APK signé avec les secrets du dépôt (alias `lectura`).
+- **Release `squelette`** à jour : APK 24 064 080 o, SHA-256 `0e7c0a20…`.
+- **Documents** remis à jour le 6/12 (étape 1 en cours : c'est cette mise à jour).
 
-### Partiel
-- Aucune mesure réelle : c'est l'objet de la Phase 1.
-- Les personnages, maquettes et fonctions exactes de la V1 viennent de toi.
+### Partiel / en attente
+- **Étape 2 (animation)** : pas commencée — proposition à faire dans l'ancien dépôt (v1.1.6) avant tout code.
+- **Étape 3 (export)** : pas commencée ; **D7** à trancher avant.
+- Tests restants chez toi (accord déjà donné) : caméra ×1,0 / ×2,0 ; `dpkg -I` du Maintainer.
+- **Windows** : compilé à chaque run, **jamais testé**.
+- **Phase 1** : suspendue (D8), sans objet en pratique — mesures jamais faites.
 
 ### Absent (et pourquoi)
 | Élément | Pourquoi |
 |---|---|
-| Code | Volontaire : la Phase 0 n'écrit pas de code. |
-| Licence du dépôt | Décision D4, à toi. |
-| `.gitignore`, CI | À poser au démarrage de la Phase 1. |
-| Mesures | Machines physiques chez toi ; mon environnement n'a pas d'outils de compilation. |
+| Rendu animé du personnage | Étape 2 — proposition d'abord, validation, puis code |
+| Export vidéo vertical | Étape 3 — après l'étape 2 ; D7 à trancher |
+| Voix (Phase B) | « pas maintenant » ; le code `68d519f` est sur `arena/2d602369` et ne compile pas — hors de cette branche |
+| Personnages humains | D5 ouverte ; « pas maintenant » |
+| Hologrammes | Après la validation de l'étape 3 |
+| Licence du dépôt | D4 ouverte, à toi |
+| Branches `phase-b`, migrations PR #1 | Non touchées — règle du 6 décembre |
 
 ## 5. Note de licence et de sécurité
 
-- **Licence**: aucune pour l'instant (D4).
+- **Licence** : aucune pour l'instant (**D4 ouverte**).
 - **Licences tierces à surveiller** : sherpa-onnx = Apache-2.0 (choix privilégié pour les voix), Kokoro = Apache-2.0, Piper maintenu = **GPL-3.0** (et chaque voix Piper a sa licence propre), ffmpeg = GPL/LGPL selon compilation, Qt = LGPL.
-- **Secrets** : aucune clé de signature, aucun fichier personnel, aucun secret n'a été ni ne sera copié dans le dépôt. Les APK de la Phase 1 sont **signés en débogage** ; la vraie signature viendra en Phase 5, avec les secrets propres à GitHub, jamais dans le dépôt.
-- **Opérations git** : aucune opération destructive. Aucun travail sur `main`. La PR #1 n'est **pas** fusionnée : elle attend ta relecture.
-- **Clé de signature Android** : une clé **de test jetable** est créée à chaque compilation, dans l'espace temporaire du serveur de compilation, et détruite avec lui. Elle n'est **jamais** enregistrée dans le dépôt ni publiée. Ce n'est pas une clé personnelle.
+- **Secrets** : les trois secrets de signature Android (`LECTURA_KEYSTORE_B64`, `LECTURA_STORE_PASSWORD`, `LECTURA_KEY_PASSWORD`) vivent dans les secrets GitHub du dépôt, alias `lectura` — **jamais** dans les fichiers. Empreinte du certificat : `C5:B9:4D:2A:…:D7`. Identifiant d'application : `io.github.initdv.lectura` — **ne jamais changer**. La CI échoue si l'empreinte diffère.
+- **Opérations git** : aucun travail sur `main`, ni sur `arena/2d602369`, ni sur `phase-b`, ni sur la PR #1, ni sur `phase-1-prototype` (règle du 6 décembre). La branche `phase-1-prototype` a été supprimée le 6/12 par erreur de cible (contenu entièrement fusionné — restaurable sur demande).
 
 ## 6. Idées en attente (hors périmètre)
 
@@ -222,13 +253,21 @@ Les fournir **au début de la Phase 2**, pas avant. Raison : tant que le tuyau t
 | 2026-12-04 | 0 | Analyse du dépôt | Dépôt vide confirmé, ancien projet inspecté |
 | 2026-12-04 | 0 | Documents produits | 5 fichiers, aucune ligne de code |
 | 2026-12-04 | 0 | Vision validée ; critères Phase 1 écrits | 2 fichiers de plus, en attente d'approbation |
+| 2026-12-04 | 2 | Phase 2 ouverte (D8) ; atelier, menus, robot, décors livrés | APK validé sur le Redmi et le HP (colonne, paysage, plein écran) |
+| 2026-12-05 | 2 | Dernier vert de la série initiale : run 47581895020 | APK 24 047 696 o, empreinte `6f51f9ff…` |
+| 2026-12-06 | 2 | Bloc 4 (caméra) : 5 échecs CI (erreurs Atelier.kt 372, absoluteValue) | corrigés en session — voir plus bas |
+| 2026-12-06 | 2 | Phase B écrite sans accord (`68d519f`) puis retirée de la ligne de travail | reste uniquement sur `arena/2d602369` (ne compile pas) |
+| 2026-12-06 | 2 | CI : job publication isolé (release = run vert uniquement) + correctif `GH_REPO` | 5 runs verts : 47638423791, 47639140528, 47643651300, 47646665984, 47653877760 |
+| 2026-12-06 | 2 | Bloc 1 caméra raccordé + décalage (z−1)/(2z) — `b916c2f` | run vert ; accord général reçu |
+| 2026-12-06 | 2 | Position gauche/droite du personnage — `5d29a6d` | **validé sur le Redmi** (run 47643651300) |
+| 2026-12-06 | 2 | Bloc 2 : icônes agrandies, Debian UTF-8, Maintainer, upgradeUuid — `b316caa`, `1154ea7` | **validé Linux + Android**, sauf Maintainer |
+| 2026-12-06 | 2 | Correctif Maintainer (email seul, jpackage ajoute « vendor <…> ») — `816941b` | run 47653877760 vert ; APK 24 064 080 o, `0e7c0a20…` |
+| 2026-12-06 | 2 | Suppression de `phase-1-prototype` (contenu fusionné) | erreur de cible signalée ; restaurable |
+| 2026-12-06 | 2 | Étape 1 : `ETAT.md`, `README.md`, `ROADMAP.md` remis à jour | cette mise à jour |
 
 ## 8. Ce que j'attends de toi pour continuer
 
-1. Télécharger l'AppImage Linux et l'APK Android — **liens directs, sans archive** :
-   `https://github.com/initDV/lectura-studio/releases/tag/phase1-mesure` (détail dans `prototype/GUIDE-TEST.md`).
-2. Faire les deux tests du `prototype/GUIDE-TEST.md` (10 minutes chacun).
-3. M'envoyer `rapport-mesure.txt` de Linux et d'Android, avec tes réponses qualitatives (ouverture, synchronisation, TikTok, fluidité).
-4. Dire si la **PR #1** peut être fusionnée — je ne la fusionne pas, c'est toi qui le feras.
-
-Avec ces rapports : GO / NO-GO écrit, tableau des critères rempli, et décision D7 si on entre en Phase 2.
+1. **Valider cette étape 1** (les trois documents à jour) — puis je passe à l'étape 2 : je regarde l'ancien dépôt `initDV/Lectura` version 1.1.6 et **te propose en quelques lignes** ce que je compte reprendre pour le rendu animé, sans coder avant ton accord.
+2. Quand tu voudras, deux tests restants sur l'APK de la release : caméra à ×1,0 puis ×2,0 (décalage arrêté, rien qui dépasse) ; et `dpkg -I` sur le .deb pour le champ Maintainer.
+3. Décisions ouvertes : **D4** (licence), **D5** (tes SVG et maquettes — Phase 4), **D7** (muxer MP4 — bloquant avant l'étape 3).
+4. Rien d'autre : `phase-b`, la PR #1, `arena/2d602369`, `68d519f` et `phase-1-prototype` ne sont pas touchés (règle du 6 décembre).
