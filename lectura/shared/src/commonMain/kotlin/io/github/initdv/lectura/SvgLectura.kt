@@ -302,7 +302,12 @@ private fun construire(
 
             "g" -> {
                 noter()
-                if (el.estMasque()) continue // règle SVG : compté, non dessiné
+                if (el.estMasque()) {
+                    // display="none" : tout le sous-arbre est lu et compté
+                    // (les balises sont dans le fichier), jamais dessiné.
+                    el.enfants.forEach { noterArbre(it, ctx) }
+                    continue
+                }
                 val transform = lireTransform(el, ctx)
                 val opacite = lireOpacite(el, ctx)
                 val clip = lireClip(el, ctx)
@@ -313,7 +318,10 @@ private fun construire(
 
             "use" -> {
                 noter()
-                if (el.estMasque()) continue
+                if (el.estMasque()) {
+                    el.enfants.forEach { noterArbre(it, ctx) }
+                    continue
+                }
                 val ref = (el.attribut("href") ?: el.attribut("xlink:href"))?.removePrefix("#")
                 if (ref == null) {
                     ctx.avertissements += "<use> sans href"
@@ -357,6 +365,18 @@ private fun construire(
         }
     }
     return sortie
+}
+
+/** Compte tout un sous-arbre (balises et attributs) sans le dessiner. */
+private fun noterArbre(el: ElementXml, ctx: ContexteAnalyse) {
+    if (ctx.dansClone) return
+    ctx.compteurs[el.nom] = (ctx.compteurs[el.nom] ?: 0) + 1
+    for (nom in el.attributs.keys) {
+        if (nom !in ATTRIBUTS_CONNUS) {
+            ctx.avertissements += "<${el.nom}> : attribut inconnu \"$nom\""
+        }
+    }
+    el.enfants.forEach { noterArbre(it, ctx) }
 }
 
 private fun styleAvec(el: ElementXml, parent: StyleHeredite, ctx: ContexteAnalyse): StyleHeredite {
@@ -472,10 +492,12 @@ private fun construireForme(el: ElementXml, style: StyleHeredite, ctx: ContexteA
         }
 
         "path" -> {
-            val d = el.attribut("d") ?: throw SvgInvalide("path sans d")
-            if (d.isBlank()) {
-                ctx.avertissements += "path avec d vide"
-            } else {
+            // Sans d : pièce vide. C'est un état réel du catalogue — les
+            // lèvres, doigts et cavité des cinq lectrices sont des paths
+            // vides dans le SVG, remplis par le moteur d'animation. Le
+            // dessin actuel les ignore, comme l'ancien Lectura au repos.
+            val d = el.attribut("d")
+            if (!d.isNullOrBlank()) {
                 try {
                     val construit = PathParser().parsePathString(d).toPath()
                     path.addPath(construit, Offset.Zero)

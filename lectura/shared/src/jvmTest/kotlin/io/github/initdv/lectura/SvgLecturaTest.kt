@@ -71,8 +71,9 @@ class SvgLecturaTest : TestDeBase() {
         // 2 formes portent display="none" et ne doivent pas apparaître.
         assertEquals(6, formes, "formes dessinées")
         val groupes = compterGroupes(doc.racine)
-        // scene, le groupe du use, et forme-def cloné ; le groupe masqué est absent.
-        assertEquals(3, groupes, "groupes dessinés")
+        // la racine du document + scene + le groupe du use + forme-def
+        // cloné ; le groupe masqué est absent (4, pas 3 : la racine compte).
+        assertEquals(4, groupes, "groupes dessinés")
     }
 
     @Test
