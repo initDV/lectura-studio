@@ -46,10 +46,22 @@ jobs:
           gradle :shared:jvmTest --no-daemon > ../journal-tests.txt 2>&1 || code=$?
           tail -50 ../journal-tests.txt
           if [ "$code" -ne 0 ]; then
-            grep -E "FAILED|tests completed|e: file|What went wrong|> Task" ../journal-tests.txt \
-              | head -30 | { while IFS= read -r ligne; do
-                  echo "::error title=Test du module::$ligne"
+            grep -E "FAILED|tests completed|e: file|What went wrong" ../journal-tests.txt \
+              | head -20 | { while IFS= read -r ligne; do
+                  echo "::error title=Journal::$ligne"
                 done; true; } || true
+            python3 - <<'PY'
+          import glob, re, html
+          for chemin in glob.glob("shared/build/test-results/jvmTest/*.xml"):
+              texte = open(chemin, encoding="utf-8").read()
+              for cas in re.finditer(r'<testcase[^>]*name="([^"]*)"[^>]*>(.*?)</testcase>', texte, re.S):
+                  if "<failure" not in cas.group(2):
+                      continue
+                  msg = re.search(r'message="([^"]*)"', cas.group(2))
+                  detail = html.unescape(msg.group(1)) if msg else cas.group(2)[:500]
+                  nom = cas.group(1).replace("\n", " ")[:80]
+                  print(f"::error title={nom}::{detail[:700]}")
+          PY
           fi
           exit $code
 
