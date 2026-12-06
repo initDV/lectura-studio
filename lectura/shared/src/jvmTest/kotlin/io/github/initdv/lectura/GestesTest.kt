@@ -25,7 +25,7 @@ class GestesTest : TestDeBase() {
         assertEquals("question", cues[1].kind)
         // Les cues se suivent sans trou ni chevauchement.
         assertEquals(0.0, cues[0].debut,1e-9)
-        for (i in1 until cues.size) {
+        for (i in 1 until cues.size) {
             assertEquals(cues[i -1].fin, cues[i].debut,1e-9, "trou/chevauchement à $i")
         }
         assertTrue(cues.last().fin <=12_000L /1000.0 +1e-9, "dépasse la durée")
