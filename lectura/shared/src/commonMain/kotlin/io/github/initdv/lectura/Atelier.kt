@@ -202,11 +202,12 @@ private fun Scene(
             val largeurScene = maxWidth
             val hauteurScene = maxHeight
             val zoom = etat.camera.zoom
-            // Limite selon le zoom : à ×z, le décalage maximal est (z − 1) / (2z).
+            // Décalage = cadrage × taille de la scène. Limite selon le zoom :
+            // à ×z, le décalage maximal est (z − 1) / (2z) de la taille.
             // À ×1,0, la limite est 0. À ×2,2, elle est (1,2 / 4,4) ≈ 0,27.
             val limite = ((zoom - 1f) / (2f * zoom)).coerceAtLeast(0f)
-            val dx = -etat.camera.cadrageHorizontal.coerceIn(-limite, limite) * largeurScene.value * 0.5f
-            val dy = -etat.camera.cadrageVertical.coerceIn(-limite, limite) * hauteurScene.value * 0.5f
+            val dx = -etat.camera.cadrageHorizontal.coerceIn(-limite, limite) * largeurScene.value
+            val dy = -etat.camera.cadrageVertical.coerceIn(-limite, limite) * hauteurScene.value
 
             Box(
                 modifier = Modifier
@@ -369,8 +370,8 @@ private fun ContenuDuMenu(
             onChange = { onEtat(etat.copy(sousTitre = it)) },
         )
         Menu.Camera -> ContenuCamera(
-            etat = etat.camera,
-            onChange = { onEtat(etat.copy(camera = it)) },
+            etat = etat,
+            onChange = { onEtat(it) },
         )
         Menu.Son -> ContenuSon(etat = etat.son, onChange = { onEtat(etat.copy(son = it)) })
         Menu.Chronologie -> ContenuChrono(
