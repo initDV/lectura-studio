@@ -60,7 +60,10 @@ fun decoderWav(donnees: ByteArray): PisteAudio {
         when (etiquette) {
             "fmt " -> {
                 if (taille < 16) throw WavInvalide("chunk fmt trop court")
-                format = entier(debut)
+                // Les champs de fmt sont des entiers de16 bits sauf la
+                // cadence (32 bits) : lire4 octets masque avec le champ
+                // voisin (format=1 + canaux=1 donnait65537 = 0x00010001).
+                format = entier(debut).let { it and 0xFFFF }
                 canaux = entier(debut + 2).let { it and 0xFFFF }
                 cadence = entier(debut + 4)
                 bits = entier(debut + 14).let { it and 0xFFFF }
