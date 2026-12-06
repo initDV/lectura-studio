@@ -27,7 +27,7 @@ class CatalogueTest {
         assertEquals(sept, CataloguePersonnages.svg.keys.toList(), "dessins")
         assertEquals(sept, CataloguePersonnages.fiches.keys.toList(), "fiches")
         for (id in sept) {
-            assertTrue(CataloguePersonnages.svg[id].isNotBlank(), "$id : svg vide")
+            assertTrue(CataloguePersonnages.svg[id]?.isNotBlank() == true, "$id : svg vide")
         }
     }
 
@@ -147,7 +147,7 @@ class CatalogueTest {
 
     @Test
     fun lesFichesPortentLesNomsAffiches() {
-        val noms = sept.associate { CataloguePersonnages.fiches.getValue(it).nom }
+        val noms = sept.associateWith { CataloguePersonnages.fiches.getValue(it).nom }
         assertEquals(
             mapOf(
                 "aicha" to "Aïcha",
