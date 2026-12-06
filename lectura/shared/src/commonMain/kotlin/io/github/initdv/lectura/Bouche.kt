@@ -53,7 +53,7 @@ private fun curve(
 )
 
 private fun quad(p: Path, x1: Double, y1: Double, x2: Double, y2: Double) =
-    p.quadTo(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat())
+    p.quadraticBezierTo(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat())
 
 private fun upper(p: Path, b: Double, b0: Double, b1: Double, u: Double, r: Double) {
     curve(p, -b * b0, u, -b * b1, u, 0.0, u)
