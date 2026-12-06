@@ -44,5 +44,13 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        // Les tests de l'interprétateur SVG construisent des Path Compose :
+        // sans implémentation graphique sur le classpath JVM, chaque analyse
+        // lève « No Compose UI graphics implementation is registered ».
+        // currentOs apporte skiko au test seulement — l'application ne
+        // change pas.
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+        }
     }
 }
