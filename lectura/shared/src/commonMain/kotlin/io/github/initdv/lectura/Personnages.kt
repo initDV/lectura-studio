@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.sp
  * menu ne connaissent ni les fichiers, ni les rigs. Ajouter un
  * personnage au catalogue demande une entrée ici, rien d'autre.
  *
- * Repli : Robot Lectura est encore dessiné à la main ([RobotLectura])
- * jusqu'à validation de son rendu SVG — voir [DessinPersonnage].
+ * Les sept passent par l'interprétateur, Robot Lectura compris
+ * (validé le 6 décembre). Le dessin à la main ([RobotLectura]) reste en
+ * réserve dans le dépôt, servi seulement si un fichier manque —
+ * voir [DessinPersonnage].
  */
 enum class Personnage(
     val libelle: String,
@@ -162,9 +164,9 @@ fun ContenuPersonnages(
 
     Spacer(Modifier.height(16.dp))
     Text(
-        text = "Les sept personnages de l'ancien Lectura sont importés. " +
-            "Robot Lectura est encore dessiné à la main : son rendu SVG " +
-            "arrivera après ta validation.",
+        text = "Les sept personnages de l'ancien Lectura sont importés, " +
+            "Robot Lectura compris (validé le 6 décembre). Le dessin à la " +
+            "main reste en réserve dans le dépôt.",
         color = Sourdine,
         fontSize = 10.sp,
         lineHeight = 14.sp,

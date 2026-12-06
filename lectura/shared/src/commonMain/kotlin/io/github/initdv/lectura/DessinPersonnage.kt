@@ -10,12 +10,14 @@ import androidx.compose.ui.Modifier
  * scène : le dessin réel de la sélection, jamais une illustration de
  * remplacement.
  *
- * Repli conservé : **Robot Lectura reste dessiné à la main**
- * ([RobotLectura], `DessinRobot.kt`) tant que son rendu SVG n'a pas été
- * validé. Tous les autres passent par l'interprétateur, avec le document
- * analysé une seule fois puis gardé en mémoire.
+ * Validation du 6 décembre : les sept dessins passent par
+ * l'interprétateur, **Robot Lectura compris**. Le dessin à la main
+ * (`DessinRobot.kt`, [RobotLectura]) reste dans le dépôt comme filet :
+ * si un fichier du catalogue venait à manquer, le robot maison
+ * l'assure. Le document n'est analysé qu'une fois, puis gardé en
+ * mémoire ([MemoireSvg]).
  *
- * Le `remember` est appelé à chaque recomposition, repli compris : une
+ * Le `remember` est appelé à chaque recomposition, filet compris : une
  * condition placée avant lui ferait changer le nombre d'enregistrements
  * selon le personnage.
  */
@@ -24,7 +26,7 @@ fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
     val id = personnage.id
     val source = id?.let { CataloguePersonnages.svg[it] }
     val document = remember(id, source) {
-        if (id != null && source != null && personnage != Personnage.RobotLectura) {
+        if (id != null && source != null) {
             MemoireSvg.document(id, source)
         } else {
             null
@@ -32,7 +34,8 @@ fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
     }
 
     if (document == null) {
-        // Repli : le dessin maison, celui qui est validé depuis le début.
+        // Filet : catalogue absent — le dessin maison, validé depuis le
+        // premier jour, prend le relais.
         RobotLectura(modifier = modifier)
         return
     }
@@ -45,12 +48,12 @@ fun DessinPersonnage(personnage: Personnage, modifier: Modifier = Modifier) {
 /**
  * Rapport largeur / hauteur du cadrage d'un personnage, pour que la
  * scène puisse proportionner la zone sans déformer le dessin.
- * Repli : le viewBox du robot dessiné à la main (240 × 600).
+ * Filet : le viewBox du robot dessiné à la main (240 × 600).
  */
 fun rapportDuPersonnage(personnage: Personnage): Float {
     val id = personnage.id
     val source = id?.let { CataloguePersonnages.svg[it] }
-    if (id == null || source == null || personnage == Personnage.RobotLectura) {
+    if (id == null || source == null) {
         return FicheRobotLectura.VIEWBOX_LARGEUR / FicheRobotLectura.VIEWBOX_HAUTEUR
     }
     return MemoireSvg.document(id, source).rapport
