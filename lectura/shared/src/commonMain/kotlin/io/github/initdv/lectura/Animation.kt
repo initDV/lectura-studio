@@ -70,11 +70,16 @@ fun rigRobot(tMs: Long): Map<String, List<TransfertSvg>> {
 
 /**
  * Rig du personnage à l'instant [tMs] : la carte d'overrides du dessin.
- * Repos statique (vide) tant que le rig n'est pas porté — 2b.2 pour les
- * lectrices.
+ * Robots = [rigRobot] (mêmes pièces sur les deux fichiers) ;
+ * lectrices = [rigAicha] (repos du moteur v1.1.6) ; [document] sert à
+ * déterminer si le personnage porte des lunettes.
  */
-fun rigDuPersonnage(personnage: Personnage, tMs: Long): Map<String, List<TransfertSvg>> =
+fun rigDuPersonnage(
+    personnage: Personnage,
+    tMs: Long,
+    document: DocumentSvg? = null,
+): Map<String, List<TransfertSvg>> =
     when (personnage) {
-        Personnage.RobotLectura -> rigRobot(tMs)
-        else -> emptyMap()
+        Personnage.RobotLectura, Personnage.RobotRouge -> rigRobot(tMs)
+        else -> rigAicha(tMs, lunettesDuDocument(document))
     }

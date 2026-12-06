@@ -1,0 +1,275 @@
+package io.github.initdv.lectura
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Repos des lectrices — port fidèle du moteur v1.1.6.
+ *
+ * `AichaMotion.pose()` évalué sur un plan vide (aucune cue, aucune marche,
+ * aucune parole) avec le gain de présence : il ne reste que la vie —
+ * respiration, micro-poids, fatigue, clignements, regard, cheveux. Les
+ * formules et constantes sont celles du moteur d'origine (fenêtres
+ * GLASSES/FATIGUE/TERMINAL/HIP_REST, BLINKS, cycles de17,4 s), appliquées
+ * aux pièces du SVG du catalogue.
+ *
+ * Écart assumé et documenté : le moteur d'origine redessinait les
+ * contours (paupières, bouche, membres). Ici le repos s'exprime en
+ * transformations sur les ids — le clignement est un aplatissement de
+ * l'œil, la bouche reste au repos du fichier. Le redessin exact viendra
+ * avec la parole (bouche synchronisée,2b.3).
+ */
+
+// ------------------------------------------------------------ helpers
+// Identiques à AichaMotion : bound, mix, smooth, pulse.
+
+private fun bound(v: Double, lo: Double, hi: Double): Double = min(hi, max(lo, v))
+
+private fun smooth(a: Double, b: Double, t: Double): Double {
+    val u = bound((t - a) / (b - a), 0.0, 1.0)
+    return u * u * (3 - 2 * u)
+}
+
+private fun pulse(t: Double, a: Double, b: Double, c: Double, d: Double): Double =
+    smooth(a, b, t) * (1 - smooth(c, d, t))
+
+private val GLASSES = doubleArrayOf(2.62, 3.52, 3.94, 4.88)
+private val FATIGUE = doubleArrayOf(5.64, 6.74, 7.18, 7.99)
+private val TERMINAL = doubleArrayOf(9.62, 10.24, 10.73, 11.46)
+private val HIP_REST = doubleArrayOf(12.08, 13.15, 15.54, 16.86)
+private val BLINKS = doubleArrayOf(1.19, 4.02, 7.15, 10.76)
+
+/** Clignements du moteur d'origine : quatre pics sur un cycle de 13,55 s. */
+private fun blink(t: Double): Double {
+    val q = t % 13.55
+    var v = 0.0
+    for (b in BLINKS) v = max(v, pulse(q, b - 0.061, b, b + 0.019, b + 0.132))
+    return v
+}
+
+// ------------------------------------------------------------ pose
+
+/** La pose de repos, champs exacts de `AichaMotion.Pose`. */
+internal data class PoseRepos(
+    val t: Double,
+    val breath: Double,
+    val weight: Double,
+    val settle: Double,
+    val hip: Double,
+    val chest: Double,
+    val torse: Double,
+    val neckDeg: Double,
+    val tilt: Double,
+    val yawDeg: Double,
+    val pitchDeg: Double,
+    val gazeX: Double,
+    val gazeY: Double,
+    val hairL: Double,
+    val hairR: Double,
+    val lunettes: Double,
+    val ajuste: Double,
+    val blinkL: Double,
+    val blinkR: Double,
+    val coup: Double,
+    val tete: Double,
+    val ourlet: Double,
+    val hancheR: Double,
+)
+
+/**
+ * `AichaMotion.pose()` en plan vide, gain1 : la vie sans geste.
+ * [portLunettes] : le personnage porte des lunettes (la pièce
+ * `lunettes` du fichier contient des enfants, comme le déterminait
+ * l'ancien rig).
+ */
+fun poseRepos(tMs: Long, portLunettes: Boolean): PoseRepos {
+    val t = tMs / 1000.0
+    val activity = smooth(0.0, 0.32, t)
+    val foyer = sin(t * 0.91 - 0.32) + 0.27 * sin(t * 1.63)
+    val q = t % 17.4
+
+    fun free(fen: DoubleArray): Double = pulse(q, fen[0], fen[1], fen[2], fen[3])
+
+    val coup = activity * pulse(q, 0.74, 1.0, 1.58, 2.07)
+    val tete = coup * coup
+    val attire = free(GLASSES)
+    val lunettes = if (portLunettes) attire else 0.0
+    val ourlet = if (portLunettes) 0.0 else 0.88 * attire
+    val hanche = free(HIP_REST) // bound(1.34·k) = 1 pour k = 1
+    val appui = free(FATIGUE)
+    val fatigue = appui
+    val talon = smooth(0.28, 1.0, appui)
+    val relache = if (q > FATIGUE[2]) bound(fatigue - talon, 0.0, 1.0) else 0.0
+    val regard = free(TERMINAL)
+    val tourne = regard * smooth(9.85, 10.42, q)
+    val bassin = 1.95 * fatigue
+    val repos = activity * (0.64 + 0.36 * cos(0.51 * t - 0.23))
+    val dehanche = 2.35 * repos * (1 - appui) + 4.4 * hanche
+    val torse = bound(13 * repos - 27 * hanche, -33.0, 33.0)
+    val lids = max(0.58 * talon, 0.62 * relache)
+
+    val breath = activity * (0.52 * sin(1.83 * t - 0.29) + 0.16 * sin(2.43 * t + 0.30)) +
+        5.2 * talon - 8 * relache
+    val weight = activity * 0.88 * foyer + dehanche - 0.5 * lunettes - 4.6 * fatigue
+    val settle = 0.26 * activity * (1 - cos(t * 1.19)) + 1.9 * fatigue + 1.1 * activity
+    val hip = activity * -0.46 * foyer - 0.45 * dehanche + bassin
+    val chest = activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin
+    val neckDeg = 0.64 * tete + 1.35 * tourne
+    val tilt = activity * 0.56 * sin(t * 1.51) + 1.15 * tete - 0.75 * lunettes + 2.15 * hanche
+    val yawDeg = bound(2.4 * tete + 14.6 * tourne - 6.4 * hanche, -19.0, 19.0)
+    val pitchDeg = bound(1.4 * lunettes + 3.4 * fatigue, -13.0, 13.0)
+    val gazeX = bound(coup + 1.72 * regard, -1.8, 1.8)
+    val gazeY = 0.75 * talon + 1.3 * relache + 0.45 * regard
+    val hairL = activity * 0.24 * sin(t * 2.3)
+    val hairR = activity * 0.29 * sin(t * 2.11 + 0.5)
+    val ajuste = -0.9 * lunettes * pulse(q, GLASSES[1], 3.78, GLASSES[2], 4.23)
+    val blinkL = max(lids, blink(t))
+    val blinkR = max(lids, blink(t - 0.009))
+    val hancheR = max(0.0, hanche)
+
+    return PoseRepos(
+        t = t,
+        breath = breath,
+        weight = weight,
+        settle = settle,
+        hip = hip,
+        chest = chest,
+        torse = torse,
+        neckDeg = neckDeg,
+        tilt = tilt,
+        yawDeg = yawDeg,
+        pitchDeg = pitchDeg,
+        gazeX = gazeX,
+        gazeY = gazeY,
+        hairL = hairL,
+        hairR = hairR,
+        lunettes = lunettes,
+        ajuste = ajuste,
+        blinkL = blinkL,
+        blinkR = blinkR,
+        coup = coup,
+        tete = tete,
+        ourlet = ourlet,
+        hancheR = hancheR,
+    )
+}
+
+// ------------------------------------------------------------ géométrie (AichaGeometry)
+
+private fun rot(x: Double, y: Double, degres: Double, px: Double, py: Double): Pair<Double, Double> {
+    if (degres == 0.0) return x to y
+    val r = degres * PI / 180.0
+    val c = cos(r)
+    val s = sin(r)
+    val dx = x - px
+    val dy = y - py
+    return px + dx * c - dy * s to py + dx * s + dy * c
+}
+
+/** `AichaGeometry.neck` : le cou porte la tête. */
+private fun neckPoint(p: PoseRepos, x: Double, y: Double): Pair<Double, Double> {
+    val (rx, ry) = rot(x, y, p.neckDeg, 0.0, 28.0)
+    return rx + 0.015 * p.yawDeg to ry - 0.31 * p.breath
+}
+
+/** Repères des tresses (AichaRig.STRANDS), en coordonnées du viewBox. */
+private val STRANDS = listOf(-10.0 to -12.0, -12.0 to -8.0, -13.5 to -3.0)
+
+// ------------------------------------------------------------ rig
+
+/**
+ * Le repos des lectrices : la carte d'overrides du dessin, calculée avec
+ * les formules ci-dessus et la géométrie d'origine (pivots bassin0/77,
+ * buste0/72, crâne0/16.9, cou0/28 — coordonnées du viewBox, comme le
+ * moteur d'origine qui remplaçait la matrice du nœud).
+ */
+fun rigAicha(tMs: Long, portLunettes: Boolean): Map<String, List<TransfertSvg>> {
+    val p = poseRepos(tMs, portLunettes)
+
+    // Tête (AichaGeometry.Head) — origin, angle, échelles.
+    val yawRad = p.yawDeg * PI / 180.0
+    val h = abs(p.pitchDeg)
+    val angle = p.tilt + 0.38 * p.neckDeg
+    val (nx, ny) = neckPoint(p, 0.0, 16.9)
+    val originY = ny - 16.9
+    val up = 0.132 * p.pitchDeg
+    val sx = cos(yawRad)
+    val sy = 1 - 0.0041 * h
+    val faceX = 2.36 * sin(yawRad) / 0.33
+    val faceY = 0.12 * p.pitchDeg
+    val rx = 1 - 0.059 * abs(p.yawDeg) / 20
+    val ry = 1 - 0.006 * h
+
+    // Cage du sweat (AichaGeometry.Cage) : matrice [c 0 0 / 0 slope1 / 0 0 1].
+    val torseRad = p.torse * PI / 180.0
+    val cageC = cos(torseRad)
+    val cageSlope = 0.38 * sin(torseRad)
+
+    val ops = mutableMapOf<String, List<TransfertSvg>>()
+
+    ops["bassin"] = listOf(
+        TransfertSvg.Deplacer(p.weight.toFloat(), p.settle.toFloat()),
+        TransfertSvg.Tourner(p.hip.toFloat(), 0f, 77f),
+    )
+    ops["buste"] = listOf(
+        TransfertSvg.Deplacer(0f, (0.8 * p.settle).toFloat()),
+        TransfertSvg.Tourner(p.chest.toFloat(), 0f, 72f),
+    )
+    ops["sweat"] = listOf(
+        TransfertSvg.Etirer(cageC.toFloat(), cageSlope.toFloat()),
+        TransfertSvg.Deplacer(0f, 1f),
+        TransfertSvg.Etirer(
+            (1 + 0.0086 * p.breath).toFloat(),
+            (1 + 0.0105 * p.breath).toFloat(),
+        ),
+    )
+    ops["tete"] = listOf(
+        TransfertSvg.Deplacer(0f, originY.toFloat()),
+        TransfertSvg.Tourner(angle.toFloat(), 0f, 16.9f),
+        TransfertSvg.Deplacer(0f, up.toFloat()),
+        TransfertSvg.Etirer(sx.toFloat(), sy.toFloat()),
+    )
+    ops["plan-visage"] = listOf(
+        TransfertSvg.Deplacer(faceX.toFloat(), faceY.toFloat()),
+        TransfertSvg.Etirer(rx.toFloat(), ry.toFloat()),
+    )
+    if (portLunettes) {
+        ops["lunettes"] = listOf(TransfertSvg.Deplacer(0f, p.ajuste.toFloat()))
+    }
+
+    // Regard : l'iris droit vit dans le repère miroir de son œil.
+    val gx = p.gazeX.toFloat()
+    val gy = p.gazeY.toFloat()
+    ops["iris-l"] = listOf(TransfertSvg.Deplacer(gx, gy))
+    ops["iris-r"] = listOf(TransfertSvg.Deplacer(-gx, gy))
+
+    // Clignement : aplatissement vertical de l'œil autour de son centre
+    // (écart assumé au redessin exact des paupières — voir l'en-tête).
+    ops["oeil-l"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkL).toFloat()))
+    ops["oeil-r"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkR).toFloat()))
+
+    // Tresses : rotation autour des pivots d'origine, miroir à droite.
+    for (i in STRANDS.indices) {
+        val (px, py) = STRANDS[i]
+        val facteur = 1 - 0.061 * i
+        val fris = 0.21 * sin(p.t * 4.2 + i * 0.95) * abs(p.hairL + p.hairR) * 0.16
+        ops["tresse-l-$i"] = listOf(
+            TransfertSvg.Tourner((p.hairL * facteur + fris).toFloat(), px.toFloat(), py.toFloat()),
+        )
+        ops["tresse-r-$i"] = listOf(
+            TransfertSvg.Tourner((-p.hairR * facteur + fris).toFloat(), px.toFloat(), py.toFloat()),
+        )
+    }
+
+    return ops
+}
+
+/** La pièce `lunettes` porte des enfants : le personnage a des lunettes. */
+fun lunettesDuDocument(document: DocumentSvg?): Boolean {
+    val noeud = document?.index?.get("lunettes") ?: return false
+    return noeud is NoeudSvg.Groupe && noeud.enfants.isNotEmpty()
+}

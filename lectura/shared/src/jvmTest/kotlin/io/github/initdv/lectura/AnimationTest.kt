@@ -67,14 +67,10 @@ class AnimationTest : TestDeBase() {
     }
 
     @Test
-    fun lesAutresPersonnagesRestentStatiques() {
-        for (p in Personnage.entries) {
-            if (p == Personnage.RobotLectura) continue
-            assertTrue(
-                rigDuPersonnage(p, 1_000L).isEmpty(),
-                "$p : rig inattendu (port 2b.2)",
-            )
-        }
+    fun robotRougeRecoitLeMemeRigRobot() {
+        val rig = rigDuPersonnage(Personnage.RobotRouge,1_000L)
+        assertTrue(rig.isNotEmpty(), "robot rouge : rig vide")
+        assertTrue(rig.containsKey("body"), "robot rouge : body absent")
     }
 
     @Test

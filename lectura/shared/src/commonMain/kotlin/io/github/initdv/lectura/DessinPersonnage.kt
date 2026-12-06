@@ -38,8 +38,8 @@ fun DessinPersonnage(
             null
         }
     }
-    val overrides = remember(id, temps) {
-        if (personnage.id == null) emptyMap() else rigDuPersonnage(personnage, temps)
+    val overrides = remember(id, temps, document) {
+        rigDuPersonnage(personnage, temps, document)
     }
 
     if (document == null) {
