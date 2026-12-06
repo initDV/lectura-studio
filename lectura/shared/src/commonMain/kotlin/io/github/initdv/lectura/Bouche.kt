@@ -167,14 +167,14 @@ private fun DrawScope.verser(path: Path, document: DocumentSvg, id: String, alph
     p.remplissage?.let { couleur ->
         drawPath(
             path = path,
-            color = couleur.copy(alpha = (couleur.alpha * a).toFloat()),
+            color = couleur.copy(alpha = (couleur.alpha.toDouble() * a).toFloat()),
             style = Fill,
         )
     }
     p.trait?.let { trait ->
         drawPath(
             path = path,
-            color = trait.copy(alpha = (trait.alpha * a).toFloat()),
+            color = trait.copy(alpha = (trait.alpha.toDouble() * a).toFloat()),
             style = Stroke(width = p.epaisseur),
         )
     }
