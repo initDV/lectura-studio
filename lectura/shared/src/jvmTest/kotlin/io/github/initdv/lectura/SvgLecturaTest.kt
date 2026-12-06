@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * Le test des sept fichiers réels est CatalogueTest ; celui-ci prouve que
  * l'interprèteur lui-même est complet avant même de lire le catalogue.
  */
-class SvgLecturaTest {
+class SvgLecturaTest : TestDeBase() {
 
     private val essai = """
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">

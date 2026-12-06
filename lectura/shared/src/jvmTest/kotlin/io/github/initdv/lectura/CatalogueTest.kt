@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  * transformation n'est ignoré en silence sur les fichiers livrés, et
  * chaque pièce attendue par les deux rigs existe bien dans le dessin.
  */
-class CatalogueTest {
+class CatalogueTest : TestDeBase() {
 
     private val sept = listOf(
         "aicha", "charlotte", "doriane", "monique", "prisca",
