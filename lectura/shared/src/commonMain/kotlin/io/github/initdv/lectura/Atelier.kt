@@ -263,6 +263,9 @@ private fun Scene(
                             .width(largeurPerso)
                             .height(hauteurPerso),
                         niveauVoix = audio.niveau,
+                        texteScene = etat.texteScene,
+                        dureeAudioMs = audio.dureeMs,
+                        tAudio = if (audio.enLecture) audio.positionMs() else null,
                     )
                 }
             }
@@ -271,6 +274,7 @@ private fun Scene(
             // qui grossit avec le cadrage serait illisible et incorrect.
             SousTitreApercu(
                 sousTitre = etat.sousTitre,
+                texte = etat.texteScene.ifBlank { SousTitre.APERCU },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 14.dp)
@@ -299,7 +303,7 @@ private fun Scene(
  * l'écran et à l'encodage, quand le moteur arrivera.
  */
 @Composable
-private fun SousTitreApercu(sousTitre: SousTitre, modifier: Modifier = Modifier) {
+private fun SousTitreApercu(sousTitre: SousTitre, texte: String, modifier: Modifier = Modifier) {
     val poids = if (sousTitre.style == StyleTexte.Gras) FontWeight.Bold else FontWeight.Medium
     val couleur = Color(sousTitre.couleur.argb)
 
@@ -310,7 +314,7 @@ private fun SousTitreApercu(sousTitre: SousTitre, modifier: Modifier = Modifier)
                 for (dy in listOf(-1.4f, 0f, 1.4f)) {
                     if (dx == 0f && dy == 0f) continue
                     Text(
-                        text = SousTitre.APERCU,
+                        text = texte,
                         color = Color.Black.copy(alpha = 0.85f),
                         fontSize = sousTitre.taille.sp,
                         fontWeight = poids,
@@ -323,7 +327,7 @@ private fun SousTitreApercu(sousTitre: SousTitre, modifier: Modifier = Modifier)
             }
         }
         Text(
-            text = SousTitre.APERCU,
+            text = texte,
             color = couleur,
             fontSize = sousTitre.taille.sp,
             fontWeight = poids,
@@ -400,6 +404,8 @@ private fun ContenuDuMenu(
         Menu.Texte -> ContenuTexte(
             etat = etat.sousTitre,
             onChange = { onEtat(etat.copy(sousTitre = it)) },
+            texteScene = etat.texteScene,
+            onTexteScene = { onEtat(etat.copy(texteScene = it)) },
         )
         Menu.Camera -> ContenuCamera(
             etat = etat,
