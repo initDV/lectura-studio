@@ -164,23 +164,6 @@ jobs:
           name: lectura-squelette-android
           path: paquets/*
 
-      - name: Déposer dans la version publique
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view squelette > /dev/null 2>&1; then
-            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
-            exit 0
-          fi
-          gh release upload squelette paquets/Lectura-Studio-Android.apk --clobber
-          # On verifie la taille telle que GitHub la rapporte, apres envoi.
-          APRES=$(gh api repos/${{ github.repository }}/releases/tags/squelette \
-            -q '.assets[] | select(.name=="Lectura-Studio-Android.apk") | .size')
-          echo "::notice title=Fichier publie::$APRES octets sur GitHub (attendu $(( $(stat -c%s paquets/Lectura-Studio-Android.apk) )) )"
-          if [ "$APRES" != "$(stat -c%s paquets/Lectura-Studio-Android.apk)" ]; then
-            echo "::error title=Taille incoherente::GitHub annonce $APRES octets, le fichier en fait $(stat -c%s paquets/Lectura-Studio-Android.apk). C'est l'explication de l'ecart observe."
-          fi
-
   # ------------------------------------------------------------------ Linux
   linux:
     name: Paquet Linux (.deb)
@@ -234,16 +217,6 @@ jobs:
           name: lectura-squelette-linux
           path: paquets/*
 
-      - name: Déposer dans la version publique
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view squelette > /dev/null 2>&1; then
-            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
-            exit 0
-          fi
-          gh release upload squelette paquets/* --clobber
-
   # ---------------------------------------------------------------- Windows
   windows:
     name: Paquet Windows (.msi et .exe)
@@ -293,17 +266,6 @@ jobs:
         with:
           name: lectura-squelette-windows
           path: paquets/*
-
-      - name: Déposer dans la version publique
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view squelette > /dev/null 2>&1; then
-            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
-            exit 0
-          fi
-          gh release upload squelette paquets/* --clobber
 
   # ------------------------------------------------- Capture de l'interface
   capture:
@@ -362,3 +324,52 @@ jobs:
       - name: Journal du lancement
         if: always()
         run: tail -40 journal-run.txt 2>/dev/null || echo "(aucun journal)"
+
+  # ------------------------------------------------------------ Publication
+  # La release n'est modifiée que par ce job, qui n'exécute que si les trois
+  # jobs de paquet sont verts et si les quatre fichiers sont tous présents.
+  publication:
+    name: Déposer dans la version publique
+    needs: [android, linux, windows]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer les paquets des artefacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: lectura-squelette-*
+          path: paquets
+          merge-multiple: true
+
+      - name: Vérifier les quatre paquets attendus
+        run: |
+          if [ -z "$(ls -A paquets 2>/dev/null)" ]; then
+            echo "::error title=Dossier vide::Aucun artefact lectura-squelette-* récupéré."
+            exit 1
+          fi
+          ls -l paquets/
+          for f in Lectura-Studio-Android.apk Lectura-Studio-Linux.deb Lectura-Studio-Windows.msi Lectura-Studio-Windows.exe; do
+            if [ ! -f "paquets/$f" ]; then
+              echo "::error title=Paquet manquant::$f absent des artefacts."
+              exit 1
+            fi
+          done
+
+      - name: Déposer dans la version publique
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view squelette > /dev/null 2>&1; then
+            echo "::warning title=Version absente::Le tag « squelette » n'existe pas."
+            exit 0
+          fi
+          gh release upload squelette paquets/* --clobber
+          APK="paquets/Lectura-Studio-Android.apk"
+          APRES=$(gh api repos/${{ github.repository }}/releases/tags/squelette \
+            -q '.assets[] | select(.name=="Lectura-Studio-Android.apk") | .size')
+          echo "::notice title=Fichier publie::$APRES octets sur GitHub (attendu $(stat -c%s "$APK"))"
+          if [ "$APRES" != "$(stat -c%s "$APK")" ]; then
+            echo "::error title=Taille incoherente::GitHub annonce $APRES octets, le fichier en fait $(stat -c%s "$APK")."
+            exit 1
+          fi
