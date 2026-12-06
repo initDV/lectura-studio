@@ -227,18 +227,18 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
     return ActingGeste(
         intensity = intensity,
         face = face,
-        gazeX = (side * look * (if (listen)1.8 else1.35) * eyes).coerceIn(-1.8,1.8),
+        gazeX = (side * look * (if (listen)1.8 else 1.35) * eyes).coerceIn(-1.8,1.8),
         gazeY = look * head[3],
-        neck = side * neck * (if (listen)1.94 else1.41) * turn,
+        neck = side * neck * (if (listen)1.94 else 1.41) * turn,
         tilt = side * skull * head[1] * turn,
         yaw = (side * skull * head[0] * turn).coerceIn(-19.0,19.0),
         pitch = nod * head[2],
-        weight = side * support * (if (compare) turn else1.0) * (body?.get(1) ?:2.66),
+        weight = side * support * (if (compare) turn else 1.0) * (body?.get(1) ?:2.66),
         hip =0.0,
         chest = if (body != null) {
-            .42 * (side * support * (if (compare) turn else1.0) * body[1])
+            .42 * (side * support * (if (compare) turn else 1.0) * body[1])
         } else {
-            (if (g[0].size >4 && g[0][4] >.4) -1.33 else1.25) * side * support
+            (if (g[0].size >4 && g[0][4] >.4) -1.33 else 1.25) * side * support
         },
         torse = (body?.get(0) ?:10.0) * side * support * turn,
         appui = support,
@@ -259,23 +259,23 @@ internal fun handsGeste(cue: CueGeste?, t: Double): Pair<DoubleArray, DoubleArra
     val open = force.coerceIn(0.0,1.0)
     val h = open * pulseGeste(u, .16, .46, .65,1.0)
     val late = force * v[5] * pulseGeste(u, if (play).13 else .29, if (play).49 else .64, .72,1.0)
-    val side = if (cue.cote <0)0 else1
+    val side = if (cue.cote <0)0 else 1
     val m = if (side ==0) vide.copyOf() else vide.copyOf()
     val o = if (side ==0) vide.copyOf() else vide.copyOf()
     m[0] = v[0] * force * pulseGeste(u, .025, .33, .55,1.0)
     m[1] = v[1] * force * pulseGeste(u, .07, .42 + .05 * v[4], if (compare).51 else .63,1.0) *
-        (if (compare)1 - .30 * smoothGeste(.49, .73, u) else1.0)
-    m[2] = v[2] * h * (if (compare)1 - .30 * smoothGeste(.48, .72, u) else1.0)
-    m[3] = v[3] * h * (if (cue.kind == "salut") sin((u - .4) * PI *6) else1.0)
+        (if (compare)1 - .30 * smoothGeste(.49, .73, u) else 1.0)
+    m[2] = v[2] * h * (if (compare)1 - .30 * smoothGeste(.48, .72, u) else 1.0)
+    m[3] = v[3] * h * (if (cue.kind == "salut") sin((u - .4) * PI *6) else 1.0)
     m[4] = v[4] * smoothGeste(0.0, .6, force) * pulseGeste(u,0.0, .26, .72,1.0)
     m[5] = v[6] * open * pulseGeste(u, .32, .48, .58, .78)
     m[6] =0.0
-    o[0] = (if (play)8.0 else if (compare)5.0 else3.0) * late
-    o[1] = (if (play)40.0 else if (compare)33 +20 * smoothGeste(.52, .76, u) else27.0) * late
-    o[2] = (if (play || compare).88 else.67) * late
+    o[0] = (if (play)8.0 else if (compare)5.0 else 3.0) * late
+    o[1] = (if (play)40.0 else if (compare)33 +20 * smoothGeste(.52, .76, u) else 27.0) * late
+    o[2] = (if (play || compare).88 else .67) * late
     o[3] = (if (play)10.0 else if (compare)17.0 else -3.0) * late
-    o[4] = (if (play).12 else if (compare).16 else0.0) * late
+    o[4] = (if (play).12 else if (compare).16 else 0.0) * late
     o[5] =0.0
-    o[6] = if (cue.kind == "illustre") open.coerceIn(0.0,1.25) * pulseGeste(u, .015, .33, .69, .96) else0.0
+    o[6] = if (cue.kind == "illustre") open.coerceIn(0.0,1.25) * pulseGeste(u, .015, .33, .69, .96) else 0.0
     return m to o
 }
