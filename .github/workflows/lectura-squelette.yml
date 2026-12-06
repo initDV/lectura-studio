@@ -37,12 +37,20 @@ jobs:
       - name: Exécuter les tests (interprétateur SVG, catalogue)
         # bash -e s'arrêterait avant le tail : code=0 d'abord, puis
         # || code=$? capture l'échec sans interrompre le script, et le
-        # journal s'affiche dans les deux cas.
+        # journal s'affiche dans les deux cas. Les lignes d'échec sont
+        # reprises en annotations : les logs du run ne sont pas lisibles
+        # depuis l'extérieur (domaine de stockage bloqué).
         run: |
           code=0
           cd lectura
           gradle :shared:jvmTest --no-daemon > ../journal-tests.txt 2>&1 || code=$?
           tail -50 ../journal-tests.txt
+          if [ "$code" -ne 0 ]; then
+            grep -E "FAILED|tests completed|e: file|What went wrong|> Task" ../journal-tests.txt \
+              | head -30 | { while IFS= read -r ligne; do
+                  echo "::error title=Test du module::$ligne"
+                done; true; } || true
+          fi
           exit $code
 
       - name: Rapport de tests

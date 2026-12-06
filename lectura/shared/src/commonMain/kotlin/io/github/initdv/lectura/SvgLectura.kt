@@ -890,7 +890,11 @@ private class LecteurXml(private val texte: String, private val avertissements: 
                 val debut = pos
                 while (pos < texte.length && texte[pos] != '<') pos++
                 val noyau = texte.substring(debut, pos)
-                if (noyau.isNotBlank()) {
+                // title et desc SONT du texte : leur contenu est lu puis
+                // écarté volontairement (accessibilité). Ailleurs, un texte
+                // entre balises reste un avertissement — nos huit fichiers
+                // n'en contiennent pas.
+                if (noyau.isNotBlank() && nomParent !in TEXTES_VOLONTAIRES) {
                     avertissements += "texte entre balises écarté : \"${noyau.trim().take(40)}\""
                 }
             }
@@ -940,6 +944,9 @@ private class LecteurXml(private val texte: String, private val avertissements: 
 }
 
 // ------------------------------------------------------------ périmètre
+
+/** Balises dont le texte est le contenu même, lu puis écarté volontairement. */
+private val TEXTES_VOLONTAIRES = setOf("title", "desc")
 
 /**
  * Balises du périmètre — mesurées sur les huit fichiers du catalogue.
