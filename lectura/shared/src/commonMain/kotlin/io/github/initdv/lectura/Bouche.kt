@@ -109,17 +109,17 @@ fun DrawScope.dessinerBouche(
     // Ordre du fichier : lèvres, cavité, dents, langue, reflet.
     val levreHaute = Path().apply {
         moveTo(b.toFloat(), r.toFloat())
-        quad(b * 0.61, u - 1.02 * press, b * 0.29, u - 0.8 * press)
-        quad(0.0, u - (1.57 + 0.28 * round) * press, -b * 0.29, u - 0.8 * press)
-        quad(-b * 0.64, u - 0.97 * press, -b, l)
+        quad(this, b * 0.61, u - 1.02 * press, b * 0.29, u - 0.8 * press)
+        quad(this, 0.0, u - (1.57 + 0.28 * round) * press, -b * 0.29, u - 0.8 * press)
+        quad(this, -b * 0.64, u - 0.97 * press, -b, l)
         upper(this, b, b0, b1, u, r)
         close()
     }
     val levreBasse = Path().apply {
         moveTo(b.toFloat(), r.toFloat())
         lower(this, b, b0, b1, d, l)
-        quad(-b * 0.72, d + 1.3 * press, 0.0, d + 1.71 * press - 0.23 * bite)
-        quad(b * 0.72, d + 1.3 * press, b, r)
+        quad(this, -b * 0.72, d + 1.3 * press, 0.0, d + 1.71 * press - 0.23 * bite)
+        quad(this, b * 0.72, d + 1.3 * press, b, r)
         close()
     }
     val cavite = Path().apply {
@@ -131,22 +131,22 @@ fun DrawScope.dessinerBouche(
     val dents = Path().apply {
         moveTo(-b * 0.88, u - 1.16)
         lineTo(b * 0.88, (u - 1.16).toFloat())
-        quad(b * 0.78, u + 0.83 + 0.37 * bite, b * 0.5, u + 0.91 + 0.55 * bite)
-        quad(0.0, u + 1.02 + 0.57 * bite, -b * 0.57, u + 0.88 + 0.51 * bite)
-        quad(-b * 0.75, u + 0.77 + 0.44 * bite, -b * 0.88, u - 1.16)
+        quad(this, b * 0.78, u + 0.83 + 0.37 * bite, b * 0.5, u + 0.91 + 0.55 * bite)
+        quad(this, 0.0, u + 1.02 + 0.57 * bite, -b * 0.57, u + 0.88 + 0.51 * bite)
+        quad(this, -b * 0.75, u + 0.77 + 0.44 * bite, -b * 0.88, u - 1.16)
         close()
     }
     val langue = Path().apply {
         moveTo(-b * 0.83, d + 0.1)
-        quad(-b * 0.32, d - 0.68 - 0.4 * tongue, 0.19, d - 0.42 - 0.79 * tongue)
-        quad(b * 0.49, d - 0.58 - 0.3 * tongue, b * 0.83, d + 0.1)
+        quad(this, -b * 0.32, d - 0.68 - 0.4 * tongue, 0.19, d - 0.42 - 0.79 * tongue)
+        quad(this, b * 0.49, d - 0.58 - 0.3 * tongue, b * 0.83, d + 0.1)
         lineTo(b * 0.83, (d + 2).toFloat())
         lineTo(-b * 0.83, (d + 2).toFloat())
         close()
     }
     val reflet = Path().apply {
         moveTo(-b * 0.24, d + 0.92 * press)
-        quad(0.0, d + 1.26 * press, b * 0.24, d + 0.91 * press)
+        quad(this, 0.0, d + 1.26 * press, b * 0.24, d + 0.91 * press)
     }
 
     verser(cavite, document, "cavite", 0.6 + 0.4 * smooth(0.01, 0.32, o))
