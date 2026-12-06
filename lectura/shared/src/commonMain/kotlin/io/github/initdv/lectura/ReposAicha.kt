@@ -86,7 +86,7 @@ internal data class PoseRepos(
  * `lunettes` du fichier contient des enfants, comme le déterminait
  * l'ancien rig).
  */
-fun poseRepos(tMs: Long, portLunettes: Boolean): PoseRepos {
+internal fun poseRepos(tMs: Long, portLunettes: Boolean): PoseRepos {
     val t = tMs / 1000.0
     val activity = smooth(0.0, 0.32, t)
     val foyer = sin(t * 0.91 - 0.32) + 0.27 * sin(t * 1.63)
