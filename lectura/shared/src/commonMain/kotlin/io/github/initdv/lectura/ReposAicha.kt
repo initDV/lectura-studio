@@ -182,13 +182,42 @@ private val STRANDS = listOf(-10.0 to -12.0, -12.0 to -8.0, -13.5 to -3.0)
 // ------------------------------------------------------------ rig
 
 /**
- * Le repos des lectrices : la carte d'overrides du dessin, calculée avec
- * les formules ci-dessus et la géométrie d'origine (pivots bassin0/77,
- * buste0/72, crâne0/16.9, cou0/28 — coordonnées du viewBox, comme le
- * moteur d'origine qui remplaçait la matrice du nœud).
+ * Le repos des lectrices — et leurs gestes : la carte d'overrides du
+ * dessin, calculée avec les formules ci-dessus et la géométrie d'origine
+ * (pivots bassin0/77, buste0/72, crâne0/16.9, cou0/28 — coordonnées du
+ * viewBox, comme le moteur d'origine qui remplaçait la matrice du nœud).
+ *
+ * [cue] : la geste active à cet instant — les termes de `acting()` et
+ * `hands()` s'ajoutent au repos (port2b.4). Null = repos pur.
  */
-fun rigAicha(tMs: Long, portLunettes: Boolean): Map<String, List<TransfertSvg>> {
-    val p = poseRepos(tMs, portLunettes)
+fun rigAicha(
+    tMs: Long,
+    portLunettes: Boolean,
+    cue: CueGeste? = null,
+): Map<String, List<TransfertSvg>> {
+    val base = poseRepos(tMs, portLunettes)
+    val a = actingGeste(cue, tMs / 1000.0)
+    val (mainL, mainR) = handsGeste(cue, tMs / 1000.0)
+
+    // Fusion repos + geste : pose() avec marches absentes (libres =1).
+    val p = base.copy(
+        neckDeg = base.neckDeg + a.neck,
+        tilt = base.tilt + a.tilt,
+        yawDeg = bound(base.yawDeg + a.yaw, -19.0, 19.0),
+        pitchDeg = bound(base.pitchDeg + a.pitch, -13.0, 13.0),
+        gazeX = bound(base.gazeX + a.gazeX, -1.8, 1.8),
+        gazeY = base.gazeY + a.gazeY,
+        weight = base.weight + a.weight,
+        hip = base.hip + a.hip,
+        chest = base.chest + a.chest,
+        torse = bound(base.torse + a.torse, -33.0, 33.0),
+    )
+    // Bras : rotation d'épaule et de poignet (warp de manche non porté —
+    // écart assumé, voir l'en-tête de Gestes.kt).
+    val armL = 0.55 + mainL[0]
+    val armR = 0.25 + mainR[0]
+    val wristL = bound(-0.9 + mainL[3] + 5 * base.ourlet, -19.0, 19.0)
+    val wristR = bound(0.3 + mainR[3], -19.0, 19.0)
 
     // Tête (AichaGeometry.Head) — origin, angle, échelles.
     val yawRad = p.yawDeg * PI / 180.0
@@ -262,6 +291,24 @@ fun rigAicha(tMs: Long, portLunettes: Boolean): Map<String, List<TransfertSvg>> 
         )
         ops["tresse-r-$i"] = listOf(
             TransfertSvg.Tourner((-p.hairR * facteur + fris).toFloat(), px.toFloat(), py.toFloat()),
+        )
+    }
+
+    // Bras : delta depuis la pose de base du fichier (épaule ±22.5 /35,
+    // poignet à l'extrémité de la manche ; le bras droit vit dans son
+    // repère miroir, d'où l'angle inversé).
+    if (cue != null) {
+        ops["bras-l"] = listOf(
+            TransfertSvg.Tourner((armL - 0.55).toFloat(), -22.5f, 35f),
+        )
+        ops["bras-r"] = listOf(
+            TransfertSvg.Tourner((-(armR - 0.25)).toFloat(), 22.5f, 35f),
+        )
+        ops["poignet-l"] = listOf(
+            TransfertSvg.Tourner(wristL.toFloat(), -33.1f, 101.7f),
+        )
+        ops["poignet-r"] = listOf(
+            TransfertSvg.Tourner((-wristR).toFloat(), -33.1f, 101.7f),
         )
     }
 

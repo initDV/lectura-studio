@@ -46,7 +46,40 @@ import kotlin.math.absoluteValue
 // ------------------------------------------------------------ Texte
 
 @Composable
-fun ContenuTexte(etat: SousTitre, onChange: (SousTitre) -> Unit) {
+fun ContenuTexte(
+    etat: SousTitre,
+    onChange: (SousTitre) -> Unit,
+    texteScene: String,
+    onTexteScene: (String) -> Unit,
+) {
+    TitreBloc4("Texte de la scène")
+    var saisie by remember(texteScene) { mutableStateOf(texteScene) }
+    BasicTextField(
+        value = saisie,
+        onValueChange = {
+            saisie = it
+            onTexteScene(it)
+        },
+        textStyle = androidx.compose.ui.text.TextStyle(
+            color = Texte,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+        ),
+        cursorBrush = SolidColor(Violet),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Carte, RoundedCornerShape(8.dp))
+            .border(1.dp, Bord, RoundedCornerShape(8.dp))
+            .padding(8.dp),
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = "Les gestes du personnage suivent ce texte.",
+        color = Sourdine,
+        fontSize = 10.sp,
+    )
+
+    Spacer(Modifier.height(16.dp))
     TitreBloc4("Style")
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (style in StyleTexte.entries) {

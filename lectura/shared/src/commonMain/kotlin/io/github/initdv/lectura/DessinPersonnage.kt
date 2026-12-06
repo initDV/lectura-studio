@@ -29,6 +29,12 @@ fun DessinPersonnage(
     tMs: Long? = null,
     /** Niveau de la parole0..1 : pilote la bouche synchronisée. */
     niveauVoix: Float = 0f,
+    /** Texte de la scène : source des gestes. */
+    texteScene: String = "",
+    /** Durée de l'audio importé (0 = estimation du texte). */
+    dureeAudioMs: Long = 0L,
+    /** Position audio quand elle pilote les gestes (null = temps propre). */
+    tAudio: Long? = null,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -40,8 +46,22 @@ fun DessinPersonnage(
             null
         }
     }
-    val overrides = remember(id, temps, document) {
-        rigDuPersonnage(personnage, temps, document)
+    val plan = remember(texteScene, dureeAudioMs) {
+        if (texteScene.isBlank()) {
+            emptyList()
+        } else {
+            val duree = if (dureeAudioMs > 0) {
+                dureeAudioMs
+            } else {
+                // Estimation : ~14 caractères seconde (150 mots/minute).
+                maxOf(5_000L, texteScene.length * 60L / 14)
+            }
+            planGestes(texteScene, duree)
+        }
+    }
+    val cue = cueAuTemps(plan, (tAudio ?: temps) / 1000.0)
+    val overrides = remember(id, temps, document, cue) {
+        rigDuPersonnage(personnage, temps, document, cue)
     }
 
     if (document == null) {

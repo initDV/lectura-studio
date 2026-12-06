@@ -73,6 +73,9 @@ class EtatAudio {
         niveau = 0f
     }
 
+    /** Position de lecture en millisecondes (0 hors lecture). */
+    fun positionMs(): Long = lecteur?.positionMs() ?: 0L
+
     /**
      * À chaque frame de la scène : le niveau au point de lecture.
      * Appelé depuis une boucle `withFrameNanos` (jamais depuis la

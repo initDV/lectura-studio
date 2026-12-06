@@ -18,6 +18,11 @@ data class EtatScene(
     val positionPersonnage: PositionPersonnage = PositionPersonnage.Droite,
     val decor: Decor = Decor.DEPART,
     val sousTitre: SousTitre = SousTitre(),
+    /**
+     * Le texte de la scène : ce qui sera dit. Le sous-titre d'aperçu
+     * l'affiche, et les gestes (bloc2b) s'en déduisent.
+     */
+    val texteScene: String = "",
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,
