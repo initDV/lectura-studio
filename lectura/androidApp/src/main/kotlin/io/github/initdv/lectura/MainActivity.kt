@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -17,6 +18,16 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var controleur: WindowInsetsControllerCompat
 
+    // Sélecteur de fichier audio (menu Son) : enregistré avant l'état
+    // STARTED, comme l'exige l'API des résultats d'activité.
+    private val selecteurAudio = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            ImportAudio.depuisUri(uri, contentResolver)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -26,6 +37,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         controleur = WindowCompat.getInsetsController(window, window.decorView)
+        ImportAudio.lancer = { types -> selecteurAudio.launch(types) }
 
         setContent {
             Atelier(

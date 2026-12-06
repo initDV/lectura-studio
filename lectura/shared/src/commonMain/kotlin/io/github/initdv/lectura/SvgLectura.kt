@@ -99,6 +99,13 @@ sealed class TransfertSvg {
     data class Deplacer(val x: Float, val y: Float) : TransfertSvg()
     data class Etirer(val x: Float, val y: Float) : TransfertSvg()
     data class Tourner(val degres: Float, val pivotX: Float, val pivotY: Float) : TransfertSvg()
+
+    /**
+     * Pas une transformation : masque le nœud. Sert à la bouche animée —
+     * les lèvres du repos du fichier ne doivent pas se superposer à la
+     * bouche redessinée quand elle parle.
+     */
+    data object Cacher : TransfertSvg()
 }
 
 /** Le pinceau complet d'une forme, héritage SVG compris. */
@@ -713,6 +720,9 @@ private fun DrawScope.dessinerNoeud(
     overrides: Map<String, List<TransfertSvg>>?,
 ) {
     val ops = overrides?.let { o -> noeud.id?.let { id -> o[id] } }
+    if (ops != null && ops.contains(TransfertSvg.Cacher)) {
+        return // masqué par l'override : jamais dessiné cette frame.
+    }
     if (ops != null && ops.isNotEmpty()) {
         // Delta d'animation : appliqué dans le repère du parent, avant la
         // pose propre du nœud — la pièce bouge depuis sa place de base.
@@ -722,6 +732,7 @@ private fun DrawScope.dessinerNoeud(
                     is TransfertSvg.Deplacer -> translate(op.x, op.y)
                     is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
                     is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                    is TransfertSvg.Cacher -> Unit // filtré ci-dessus
                 }
             }
         }) {
@@ -785,6 +796,7 @@ private fun DrawScope.dessinerNoeudCorps(
                             is TransfertSvg.Deplacer -> translate(op.x, op.y)
                             is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
                             is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                            is TransfertSvg.Cacher -> Unit // hors des transforms du fichier
                         }
                     }
                 }) {

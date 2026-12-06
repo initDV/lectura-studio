@@ -27,9 +27,9 @@ import kotlin.math.sin
 // ------------------------------------------------------------ helpers
 // Identiques à AichaMotion : bound, mix, smooth, pulse.
 
-private fun bound(v: Double, lo: Double, hi: Double): Double = min(hi, max(lo, v))
+internal fun bound(v: Double, lo: Double, hi: Double): Double = min(hi, max(lo, v))
 
-private fun smooth(a: Double, b: Double, t: Double): Double {
+internal fun smooth(a: Double, b: Double, t: Double): Double {
     val u = bound((t - a) / (b - a), 0.0, 1.0)
     return u * u * (3 - 2 * u)
 }

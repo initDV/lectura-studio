@@ -33,10 +33,11 @@ import kotlin.math.absoluteValue
 /**
  * Contenus des quatre menus du bloc 4.
  *
- * Aucun moteur ici. Texte et Caméra agissent pour de vrai sur l'aperçu — c'est
- * la seule façon de juger un style de sous-titre ou un cadrage. Son et Chrono
- * affichent et mémorisent, mais ne produisent rien : aucun audio n'est joué,
- * rien n'est monté.
+ * Aucun moteur d'encodage ici. Texte et Caméra agissent pour de vrai sur
+ * l'aperçu — c'est la seule façon de juger un style de sous-titre ou un
+ * cadrage. Son importe un WAV et le joue (bouche synchronisée) ; les
+ * volumes et la musique restent mémorisés sans être lus. Chrono n'est
+ * qu'un modèle.
  *
  * Aucune boîte de dialogue système : tout se règle dans le panneau de droite,
  * y compris la saisie des durées et des nouveaux titres.
@@ -164,7 +165,62 @@ fun ContenuCamera(etat: EtatScene, onChange: (EtatScene) -> Unit) {
 // ---------------------------------------------------------------- Son
 
 @Composable
-fun ContenuSon(etat: Son, onChange: (Son) -> Unit) {
+fun ContenuSon(etat: Son, onChange: (Son) -> Unit, audio: EtatAudio) {
+    TitreBloc4("Bouche synchronisée")
+    Spacer(Modifier.height(6.dp))
+    if (audio.erreur != null) {
+        Text(
+            text = audio.erreur ?: "",
+            color = androidx.compose.ui.graphics.Color(0xFFFF8A80),
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+    }
+    Bouton4(
+        texte = audio.nom ?: "Importer un audio (WAV)…",
+        choisi = audio.charge,
+        onClic = {
+            ImportAudio.rappel = { nom, donnees -> audio.charger(nom, donnees) }
+            ImportAudio.ouvrir()
+        },
+    )
+    if (audio.charge) {
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Bouton4(
+                texte = if (audio.enLecture) "Pause" else "Lecture",
+                choisi = audio.enLecture,
+                onClic = { audio.basculerLecture() },
+            )
+            // Barre de niveau : le même signal que la bouche du dessin.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .background(Carte, RoundedCornerShape(3.dp)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(audio.niveau.coerceIn(0f, 1f))
+                        .height(6.dp)
+                        .background(Violet, RoundedCornerShape(3.dp)),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Durée : ${formaterDuree((audio.dureeMs / 1000L).toInt())}",
+            color = Sourdine,
+            fontSize = 10.sp,
+        )
+    }
+
+    Spacer(Modifier.height(16.dp))
     TitreBloc4("Voix  ·  ${etat.volumeVoix} %")
     Commandes4(
         onMoins = { onChange(etat.copy(volumeVoix = (etat.volumeVoix - 5).coerceIn(0, 100))) },
@@ -212,9 +268,9 @@ fun ContenuSon(etat: Son, onChange: (Son) -> Unit) {
 
     Spacer(Modifier.height(16.dp))
     Text(
-        text = "Ce menu est inerte, comme convenu : les valeurs sont " +
-            "mémorisées mais aucun son n'est joué. Aucun fichier audio n'est " +
-            "embarqué.",
+        text = "Volumes et piste de musique : réglages mémorisés, rien " +
+            "n'est encore lu. La bouche, elle, suit l'audio importé " +
+            "(WAV) — aucun fichier n'est embarqué dans l'application.",
         color = Sourdine,
         fontSize = 10.sp,
         lineHeight = 14.sp,

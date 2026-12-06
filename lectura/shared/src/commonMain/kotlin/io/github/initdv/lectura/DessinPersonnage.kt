@@ -27,6 +27,8 @@ fun DessinPersonnage(
     modifier: Modifier = Modifier,
     /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
     tMs: Long? = null,
+    /** Niveau de la parole0..1 : pilote la bouche synchronisée. */
+    niveauVoix: Float = 0f,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -50,7 +52,28 @@ fun DessinPersonnage(
     }
 
     Canvas(modifier) {
-        dessiner(document, overrides)
+        // La bouche animée n'existe que sur le visage des lectrices —
+        // les robots n'ont pas de plan-visage, leur bouche reste celle du fichier.
+        val aBouche = document.index.containsKey("plan-visage")
+        val parle = aBouche && boucheParle(niveauVoix.toDouble())
+        val carte = if (parle) {
+            overrides + mapOf(
+                "levres-repos" to listOf(TransfertSvg.Cacher),
+                "bouche" to listOf(TransfertSvg.Cacher),
+            )
+        } else {
+            overrides
+        }
+        dessiner(document, carte)
+        if (parle) {
+            val mouth = boucheAuNiveau(niveauVoix.toDouble())
+            dessinerCoucheBouche(
+                document = document,
+                overrides = overrides,
+                mouth = mouth,
+                levres = niveauVoix.toDouble() * 1.4,
+            )
+        }
     }
 }
 

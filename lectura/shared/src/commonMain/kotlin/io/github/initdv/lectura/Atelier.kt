@@ -23,10 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +71,10 @@ fun Atelier(
     // changeant d'onglet.
     var etat by remember { mutableStateOf(EtatScene()) }
 
+    // Audio importé (menu Son) : piste, lecture, niveau — hors EtatScene,
+    // la position avance en dehors des réglages.
+    val audio = remember { EtatAudio() }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
         Row(
             // Les marges de sécurité sont appliquées ICI, sur la zone entière,
@@ -93,6 +99,7 @@ fun Atelier(
             Scene(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 etat = etat,
+                audio = audio,
             )
 
             PanneauMenu(
@@ -100,6 +107,7 @@ fun Atelier(
                 menu = ouvert,
                 etat = etat,
                 onEtat = { etat = it },
+                audio = audio,
             )
         }
     }
@@ -189,6 +197,7 @@ private fun IconeMenu(
 private fun Scene(
     modifier: Modifier,
     etat: EtatScene,
+    audio: EtatAudio,
 ) {
     Box(
         modifier = modifier
@@ -196,6 +205,15 @@ private fun Scene(
             .border(1.dp, Bord, RoundedCornerShape(16.dp)),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Niveau de la parole à chaque frame — la bouche du dessin
+            // s'ouvre dessus. Boucle hors composition (jamais d'état écrit
+            // depuis le corps d'un composable).
+            LaunchedEffect(audio) {
+                while (true) {
+                    withFrameNanos { audio.majNiveau() }
+                }
+            }
+
             // Les dimensions du receveur sont capturées tout de suite : dans un
             // Box imbriqué, maxWidth et maxHeight ne sont plus résolubles
             // implicitement (vérifié : DSL_SCOPE_VIOLATION au build).
@@ -244,6 +262,7 @@ private fun Scene(
                             .padding(bottom = 6.dp)
                             .width(largeurPerso)
                             .height(hauteurPerso),
+                        niveauVoix = audio.niveau,
                     )
                 }
             }
@@ -319,6 +338,7 @@ private fun PanneauMenu(
     menu: Menu,
     etat: EtatScene,
     onEtat: (EtatScene) -> Unit,
+    audio: EtatAudio,
 ) {
     Column(
         modifier = modifier
@@ -346,7 +366,7 @@ private fun PanneauMenu(
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            ContenuDuMenu(menu = menu, etat = etat, onEtat = onEtat)
+            ContenuDuMenu(menu = menu, etat = etat, onEtat = onEtat, audio = audio)
         }
     }
 }
@@ -363,6 +383,7 @@ private fun ContenuDuMenu(
     menu: Menu,
     etat: EtatScene,
     onEtat: (EtatScene) -> Unit,
+    audio: EtatAudio,
 ) {
     when (menu) {
         Menu.Projet -> ContenuProjet()
@@ -384,7 +405,11 @@ private fun ContenuDuMenu(
             etat = etat,
             onChange = { onEtat(it) },
         )
-        Menu.Son -> ContenuSon(etat = etat.son, onChange = { onEtat(etat.copy(son = it)) })
+        Menu.Son -> ContenuSon(
+            etat = etat.son,
+            onChange = { onEtat(etat.copy(son = it)) },
+            audio = audio,
+        )
         Menu.Chronologie -> ContenuChrono(
             scenes = etat.scenes,
             onScenes = { onEtat(etat.copy(scenes = it)) },
