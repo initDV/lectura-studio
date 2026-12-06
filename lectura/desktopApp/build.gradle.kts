@@ -39,8 +39,9 @@ compose.desktop {
             linux {
                 // Nom du paquet Debian : minuscules et tirets uniquement.
                 packageName = "lectura-studio"
-                // Format exigé par Debian : « Nom <email> ».
-                debMaintainer = "initDV <349978440+initDV@users.noreply.github.com>"
+                // jpackage forme le champ : « vendor <email> » — on lui
+                // donne donc l'email seul, sans nom ni chevrons.
+                debMaintainer = "349978440+initDV@users.noreply.github.com"
                 appCategory = "Video"
             }
 
