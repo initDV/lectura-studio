@@ -435,7 +435,7 @@ private fun formaterDuree(secondes: Int): String {
 // ------------------------------------------------------------- briques
 
 @Composable
-private fun TitreBloc4(texte: String) {
+fun TitreBloc4(texte: String) {
     Text(
         text = texte.uppercase(),
         color = Sourdine,

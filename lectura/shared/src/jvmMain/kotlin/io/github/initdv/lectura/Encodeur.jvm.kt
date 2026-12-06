@@ -1,7 +1,7 @@
 package io.github.initdv.lectura
 
 /**
- * Linux et Windows : aucune implémentation pour l'instant.
- * L'export reste inerte, comme demandé.
+ * Linux, Windows, macOS : ffmpeg (choix D7 — voir EncodeurFfmpeg).
+ * Sans ffmpeg, l'export est indisponible avec une raison lisible.
  */
-actual fun encodeurDeLaPlateforme(): Encodeur = AucunEncodeur
+actual fun encodeurDeLaPlateforme(): Encodeur = EncodeurFfmpeg

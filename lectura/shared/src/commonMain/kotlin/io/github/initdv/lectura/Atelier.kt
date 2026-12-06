@@ -75,12 +75,17 @@ fun Atelier(
     // la position avance en dehors des réglages.
     val audio = remember { EtatAudio() }
 
+    // Export vidéo (menu Export) : l'overlay ne vit que pendant l'export.
+    var export by remember { mutableStateOf<ExportEtat>(ExportEtat.Inactif) }
+
+    Box(modifier = modifier.fillMaxSize()) {
     MaterialTheme(colorScheme = darkColorScheme(background = Fond, surface = Panneau)) {
         Row(
             // Les marges de sécurité sont appliquées ICI, sur la zone entière,
             // et non sur chaque colonne : le panneau de droite touchait le bord
-            // de l'écran parce que sa marge n'existait pas.
-            modifier = modifier
+            // de l'écran parce que sa marge n'existait pas. Le modifier
+            // externe est porté par la Box racine, pas ici (sinon doublon).
+            modifier = Modifier
                 .fillMaxSize()
                 .background(Fond)
                 .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -108,8 +113,22 @@ fun Atelier(
                 etat = etat,
                 onEtat = { etat = it },
                 audio = audio,
+                export = export,
+                onDemarrerExport = { export = ExportEtat.EnCours(0f) },
             )
         }
+    }
+
+    // Overlay d'export : rejoue la scène dans un layer1080×1920 et
+    // l'encode. Il disparaît seul à la fin (ou sur erreur).
+    if (export is ExportEtat.EnCours) {
+        OverlayExport(
+            etat = etat,
+            audio = audio,
+            onProgression = { export = ExportEtat.EnCours(it) },
+            onTerminer = { export = it },
+        )
+    }
     }
 }
 
@@ -194,10 +213,14 @@ private fun IconeMenu(
  * c'est un aperçu, aucune image n'est rendue.
  */
 @Composable
-private fun Scene(
+fun Scene(
     modifier: Modifier,
     etat: EtatScene,
     audio: EtatAudio,
+    /** Instant figé pour l'export (null = animation en direct). */
+    tMsPilotee: Long? = null,
+    /** Niveau de parole piloté par l'export (null = niveau réel). */
+    niveauPilote: Float? = null,
 ) {
     Box(
         modifier = modifier
@@ -262,10 +285,17 @@ private fun Scene(
                             .padding(bottom = 6.dp)
                             .width(largeurPerso)
                             .height(hauteurPerso),
-                        niveauVoix = audio.niveau,
+                        tMs = tMsPilotee,
+                        niveauVoix = niveauPilote ?: audio.niveau,
                         texteScene = etat.texteScene,
                         dureeAudioMs = audio.dureeMs,
-                        tAudio = if (audio.enLecture) audio.positionMs() else null,
+                        // L'export pilote le temps : la position de
+                        // lecture ne doit pas prendre la main sur lui.
+                        tAudio = if (tMsPilotee == null && audio.enLecture) {
+                            audio.positionMs()
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -343,6 +373,8 @@ private fun PanneauMenu(
     etat: EtatScene,
     onEtat: (EtatScene) -> Unit,
     audio: EtatAudio,
+    export: ExportEtat,
+    onDemarrerExport: () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -370,7 +402,14 @@ private fun PanneauMenu(
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            ContenuDuMenu(menu = menu, etat = etat, onEtat = onEtat, audio = audio)
+            ContenuDuMenu(
+                menu = menu,
+                etat = etat,
+                onEtat = onEtat,
+                audio = audio,
+                export = export,
+                onDemarrerExport = onDemarrerExport,
+            )
         }
     }
 }
@@ -388,6 +427,8 @@ private fun ContenuDuMenu(
     etat: EtatScene,
     onEtat: (EtatScene) -> Unit,
     audio: EtatAudio,
+    export: ExportEtat,
+    onDemarrerExport: () -> Unit,
 ) {
     when (menu) {
         Menu.Projet -> ContenuProjet()
@@ -422,8 +463,14 @@ private fun ContenuDuMenu(
         )
         Menu.Reglages -> ContenuReglages()
         Menu.Aide -> ContenuAide()
-        // Voix et Export restent inertes jusqu'a la phase B.
-        Menu.Voix, Menu.Export -> TexteProvisoire()
+        Menu.Export -> ContenuExport(
+            etat = etat,
+            audio = audio,
+            export = export,
+            onDemarrer = onDemarrerExport,
+        )
+        // La voix reste inerte jusqu'à la phase B.
+        Menu.Voix -> TexteProvisoire()
     }
 }
 

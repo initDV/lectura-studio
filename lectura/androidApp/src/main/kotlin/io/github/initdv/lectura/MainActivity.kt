@@ -31,6 +31,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Contexte pour l'export vidéo (dossier cache + publication
+        // MediaStore) — posé avant la première composition.
+        Contextes.application = applicationContext
+
         // Dessiner sous les barres système, puis se protéger avec les marges :
         // c'est ainsi qu'on évite qu'un bord de l'interface passe sous l'encoche
         // ou sous la barre de navigation.

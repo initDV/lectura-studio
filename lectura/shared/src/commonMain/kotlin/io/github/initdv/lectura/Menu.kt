@@ -25,7 +25,7 @@ enum class Menu(
     Son("Son", "Son"),
     Chronologie("Chronologie", "Chrono"),
     Voix("Voix", "Voix", inerte = true),
-    Export("Export", "Export", inerte = true),
+    Export("Export", "Export"),
     Reglages("Réglages", "Réglages"),
     Aide("Aide", "Aide"),
     ;

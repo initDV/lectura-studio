@@ -77,6 +77,12 @@ class EtatAudio {
     fun positionMs(): Long = lecteur?.positionMs() ?: 0L
 
     /**
+     * Niveau de la parole à un instant donné — pour l'export, qui
+     * rejoue la scène hors écran sans lecture réelle.
+     */
+    fun niveauA(tMs: Long): Float = piste?.let { enveloppe(it, tMs) } ?:0f
+
+    /**
      * À chaque frame de la scène : le niveau au point de lecture.
      * Appelé depuis une boucle `withFrameNanos` (jamais depuis la
      * composition elle-même).
