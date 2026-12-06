@@ -85,7 +85,7 @@ fun Atelier(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ColonneIcones(
-                modifier = Modifier.width(62.dp).fillMaxHeight(),
+                modifier = Modifier.width(68.dp).fillMaxHeight(),
                 ouvert = ouvert,
                 onChoisir = { ouvert = it },
             )
@@ -151,7 +151,7 @@ private fun IconeMenu(
 
     Column(
         modifier = Modifier
-            .width(56.dp)
+            .width(62.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(fond)
             .border(1.dp, trait, RoundedCornerShape(10.dp))
@@ -159,19 +159,19 @@ private fun IconeMenu(
             // Le nom complet reste annoncé aux lecteurs d'écran, même si
             // l'écran n'affiche que le libellé court.
             .semantics { contentDescription = menu.libelle }
-            .padding(vertical = 5.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Pictogramme(
             menu = menu,
             couleur = teinte,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(21.dp),
         )
         Text(
             text = menu.libelleCourt,
             color = teinte,
-            fontSize = 8.5.sp,
+            fontSize = 9.5.sp,
             fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
         )
