@@ -1,7 +1,7 @@
 package io.github.initdv.lectura
 
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * Bloc 2b.1 — infrastructure d'animation : l'index des ids, le rig du
@@ -17,37 +17,37 @@ class AnimationTest : TestDeBase() {
     }
 
     @Test
-    fun `l'index du robot contient toutes les pièces du rig`() {
+    fun indexDuRobotContientToutesLesPiecesDuRig() {
         val doc = documentRobot()
         val id = Personnage.RobotLectura.id ?: error("id robot absent")
         val rig = rigRobot(0L)
-        assertTrue("le rig n'est pas vide", rig.isNotEmpty())
+        assertTrue(rig.isNotEmpty(), "le rig n'est pas vide")
         for (piece in rig.keys) {
             assertTrue(
-                "pièce \"$piece\" du rig absente de l'index du robot ($id)",
                 doc.index.containsKey(piece),
+                "pièce \"$piece\" du rig absente de l'index du robot ($id)",
             )
         }
     }
 
     @Test
-    fun `le rig robot produit des opérations finies à chaque instant`() {
+    fun rigRobotProduitDesOperationsFines() {
         for (t in listOf(0L, 400L, 1_600L, 3_600L, 7_300L, 12_000L)) {
             val rig = rigRobot(t)
             for ((piece, ops) in rig) {
-                assertTrue("$piece : ops vides à t=$t", ops.isNotEmpty())
+                assertTrue(ops.isNotEmpty(), "$piece : ops vides à t=$t")
                 for (op in ops) {
                     when (op) {
                         is TransfertSvg.Deplacer -> {
-                            assertTrue("$piece x fini à t=$t", !op.x.isNaN() && !op.x.isInfinite())
-                            assertTrue("$piece y fini à t=$t", !op.y.isNaN() && !op.y.isInfinite())
+                            assertTrue(!op.x.isNaN() && !op.x.isInfinite(), "$piece x fini à t=$t")
+                            assertTrue(!op.y.isNaN() && !op.y.isInfinite(), "$piece y fini à t=$t")
                         }
                         is TransfertSvg.Tourner -> {
-                            assertTrue("$piece angle fini à t=$t", !op.degres.isNaN() && !op.degres.isInfinite())
-                            assertTrue("$piece pivots finis à t=$t", !op.pivotX.isNaN() && !op.pivotY.isNaN())
+                            assertTrue(!op.degres.isNaN() && !op.degres.isInfinite(), "$piece angle fini à t=$t")
+                            assertTrue(!op.pivotX.isNaN() && !op.pivotY.isNaN(), "$piece pivots finis à t=$t")
                         }
                         is TransfertSvg.Etirer -> {
-                            assertTrue("$piece échelle finie à t=$t", !op.x.isNaN() && !op.y.isNaN())
+                            assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece échelle finie à t=$t")
                         }
                     }
                 }
@@ -56,34 +56,34 @@ class AnimationTest : TestDeBase() {
     }
 
     @Test
-    fun `le repos respire vraiment — deux instants différents donnent deux poses`() {
+    fun laRespirationBougeEntreDeuxInstants() {
         val repos = rigRobot(0L)
         val plusTard = rigRobot(1_800L) // demi-période de respiration
         val souffle0 = repos["body"] ?: error("body absent")
         val souffle1 = plusTard["body"] ?: error("body absent")
         val y0 = (souffle0.first() as TransfertSvg.Deplacer).y
         val y1 = (souffle1.first() as TransfertSvg.Deplacer).y
-        assertTrue("la respiration ne bouge pas entre t=0 et t=1800", y0 != y1)
+        assertTrue(y0 != y1, "la respiration ne bouge pas entre t=0 et t=1800")
     }
 
     @Test
-    fun `les autres personnages restent au repos statique pour l'instant`() {
+    fun lesAutresPersonnagesRestentStatiques() {
         for (p in Personnage.entries) {
             if (p == Personnage.RobotLectura) continue
             assertTrue(
-                "$p : rig inattendu (port 2b.2)",
                 rigDuPersonnage(p, 1_000L).isEmpty(),
+                "$p : rig inattendu (port 2b.2)",
             )
         }
     }
 
     @Test
-    fun `l'analyse du robot reste propre après l'index`() {
+    fun lAnalyseDuRobotRestePropre() {
         val doc = documentRobot()
         assertTrue(
-            "avertissements du robot : ${doc.avertissements}",
             doc.avertissements.isEmpty(),
+            "avertissements du robot : ${doc.avertissements}",
         )
-        assertTrue("index vide", doc.index.isNotEmpty())
+        assertTrue(doc.index.isNotEmpty(), "index vide")
     }
 }
