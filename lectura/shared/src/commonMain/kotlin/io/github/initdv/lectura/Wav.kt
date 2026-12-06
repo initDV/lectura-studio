@@ -56,7 +56,7 @@ fun decoderWav(donnees: ByteArray): PisteAudio {
         val etiquette = texte(pos, 4)
         val taille = entier(pos + 4).let { if (it < 0) throw WavInvalide("taille de chunk négative") else it }
         val debut = pos + 8
-        if (debut + taille > donnees.size) throw WavInvalide("chunk \"$étiquette\" tronqué")
+        if (debut + taille > donnees.size) throw WavInvalide("chunk \"$etiquette\" tronqué")
         when (etiquette) {
             "fmt " -> {
                 if (taille < 16) throw WavInvalide("chunk fmt trop court")
