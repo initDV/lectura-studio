@@ -84,8 +84,9 @@ class ReposAichaTest : TestDeBase() {
         val lunettes = lunettesDuDocument(doc)
         val t0 = rigAicha(300L, lunettes)
         val t1 = rigAicha(1_800L, lunettes)
-        val sweat0 = (t0["sweat"]!![2] as TransfertSvg.Etirer).y
-        val sweat1 = (t1["sweat"]!![2] as TransfertSvg.Etirer).y
+        // Le seul Etirer du sweat = le breath (la cage est une Matrice).
+        val sweat0 = t0["sweat"]!!.filterIsInstance<TransfertSvg.Etirer>().single().y
+        val sweat1 = t1["sweat"]!!.filterIsInstance<TransfertSvg.Etirer>().single().y
         assertTrue(sweat0 != sweat1, "la respiration du sweat ne bouge pas")
 
         //1,19 s : premier clignement du moteur d'origine.
