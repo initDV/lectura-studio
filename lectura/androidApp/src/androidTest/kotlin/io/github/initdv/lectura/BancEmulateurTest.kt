@@ -344,7 +344,7 @@ class BancEmulateurTest {
      * cette distance grandirait.
      */
     private fun distanceAuTracé(node: Svg.Node, x: Float, y: Float): Double {
-        var min = Double.MAX_VALUE
+        val points = mutableListOf<Pair<Double, Double>>()
         val aVisiter = ArrayDeque<Svg.Node>()
         aVisiter.add(node)
         while (aVisiter.isNotEmpty()) {
@@ -361,16 +361,41 @@ class BancEmulateurTest {
                 while (d <= longueur) {
                     if (mesure.getPosTan(d, point, null)) {
                         monde.mapPoints(point)
-                        min = minOf(min, hypot((point[0] - x).toDouble(), (point[1] - y).toDouble()))
+                        points += point[0].toDouble() to point[1].toDouble()
                     }
                     d += 1f
                 }
             } while (mesure.nextContour())
         }
-        if (min == Double.MAX_VALUE) {
+        if (points.isEmpty()) {
             error("aucun tracé mesurable sous ${node.attr("id")}")
         }
-        return min
+        // L'extrémité du manche est un arc autour de l'axe du poignet :
+        // comparer la main au contour le plus proche mesurerait la
+        // demi-largeur du manche (biais). On isole les points de
+        // l'arc (fenêtre de1 px autour du minimum) et on prend leur
+        // milieu — pour un bout en demi-cercle, le milieu des deux bouts
+        // de l'arc est le centre de l'axe, sans biais de largeur.
+        val distances = points.map { (px, py) -> hypot(px - x, py - y) }
+        val min = distances.min()
+        val arc = points.filterIndexed { i, _ -> distances[i] <= min + 1.0 }
+        if (arc.size < 2) return min
+        var ax = 0.0
+        var ay = 0.0
+        var bx = 0.0
+        var by = 0.0
+        var plusLoin = -1.0
+        for (i in arc.indices) {
+            for (j in i + 1 until arc.size) {
+                val d = hypot(arc[i].first - arc[j].first, arc[i].second - arc[j].second)
+                if (d > plusLoin) {
+                    plusLoin = d
+                    ax = arc[i].first; ay = arc[i].second
+                    bx = arc[j].first; by = arc[j].second
+                }
+            }
+        }
+        return hypot((ax + bx) / 2 - x, (ay + by) / 2 - y)
     }
 
     // ---------------------------------------------------------------- export
