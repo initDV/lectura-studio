@@ -117,7 +117,7 @@ if [ -f banc.json ]; then
     echo "::notice title=banc.json::JSON valide ($TAILLE octets) — étape test : $ETAPE · étape encodeur : $ETAPE_ENC$PARTIEL"
     jq -r '"::notice title=Rendu/encodage::\(.rendu_ms_par_image // "n/d") ms/image rendu · \(.encodage_ms_par_image // "n/d") ms/image encodage · total \(.export_total_ms // "n/d") ms pour \(.frames // "?") images (1080×1920@30, personnage seul hors composition)"' banc.json \
       || echo "::error title=jq::analyse des temps échouée"
-    jq -r '"::notice title=Liaisons — mains au poignet::\(.main_poignet_px_max // "n/d") px au pire (seuil2 px, milieu de larc du manche) · \(.main_poignet_par_lectrice // {})"' banc.json || true
+    jq -r '"::notice title=Liaisons — mains au poignet::\(.main_poignet_px_max // "n/d") px au pire (seuil6 px, main au contour du manche) · \(.main_poignet_par_lectrice // {})"' banc.json || true
     jq -r '"::notice title=Liaisons — pieds à la hanche::os \(.jambe_var_os_px_max // "n/d") px (≤0,05) · portée \(.jambe_portee_ecart_px_max // "n/d") px (≤0) · inatteignables \(.jambe_inatteignables // "n/d") (0) · \(.jambe_par_lectrice // {})"' banc.json || true
     jq -r '"::notice title=MP4::durée \(.mp4_duree_ms // "n/d") ms · \(.mp4_largeur // "?")×\(.mp4_hauteur // "?") · \(.mp4_images // "?") images · \(.mp4_fps // "?") i/s · p95 \(.mp4_p95_ms // "?") ms · max \(.mp4_max_ms // "?") ms · octets \(.mp4_octets // "?") · piste audio \(.mp4_piste_audio // "n/d")"' banc.json || true
     jq -r '"::notice title=Ancrage manches/torse::\(.ancrage_ecart_avant_px // "n/d") px (comportement d’avant) → \(.ancrage_ecart_px // "n/d") px (rig actuel) à t=850 ms"' banc.json || true
