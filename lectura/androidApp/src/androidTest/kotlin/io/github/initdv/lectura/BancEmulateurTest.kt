@@ -231,10 +231,14 @@ class BancEmulateurTest {
         }
         resultats.put("ancrage_ecart_avant_px", arrondi(pireAvant))
         resultats.put("ancrage_ecart_px", arrondi(pireApres))
-        // Critère du guide : écart nul APRÈS correction des manches.
-        // Tant que la correction n'est pas appliquée, la valeur est
-        // simplement rapportée (elle vaut « avant ») ; l'assertion est
-        // activée dans le commit de correction.
+        // Critère du guide (étape manches) : écart nul après correction.
+        // `pireAvant` rejoue le comportement d'avant (rotations seules)
+        // et reste rapporté dans le JSON pour le avant/après.
+        assertTrue(
+            "écart d'ancrage manches/torse = ${"%.3f".format(pireApres)} px " +
+                "(attendu ≤0,05 ; avant correction : ${"%.3f".format(pireAvant)} px)",
+            pireApres <= 0.05,
+        )
     }
 
     // ---------------------------------------------------------------- export

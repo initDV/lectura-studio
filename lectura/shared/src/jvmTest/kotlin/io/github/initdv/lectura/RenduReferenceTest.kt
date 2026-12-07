@@ -60,8 +60,8 @@ class RenduReferenceTest : TestDeBase() {
         return MemoireSvg.document(id, source)
     }
 
-    private fun reference(id: String): DocumentSvg {
-        val chemin = "references/$id-repos.svg"
+    private fun reference(id: String, variante: String = "repos"): DocumentSvg {
+        val chemin = "references/$id-$variante.svg"
         val flux = checkNotNull(javaClass.classLoader.getResourceAsStream(chemin)) {
             "référence absente du classpath : $chemin"
         }
@@ -106,6 +106,32 @@ class RenduReferenceTest : TestDeBase() {
                 "$id : ${"%.2f".format(pourcent)} % de pixels divergents " +
                     "(tolérance $tolerancePourcent %) — la pose diffère " +
                     "de la référence v1.1.6",
+            )
+            ecarts += "$id=$pourcent"
+        }
+        assertTrue(ecarts.size == lectrices.size, "comparaison incomplète")
+    }
+
+    @Test
+    fun leSouffleDesManchesSuitLaCage() {
+        // Pleine respiration (t=850 ms, pic de souffle) : les manches
+        // doivent suivre la cage + le souffle du buste, comme dans
+        // l'ancien moteur (AichaRig.sleeve / rig.js priseHanche).
+        // Avant correction des manches :8,33 % au pire.
+        val ecarts = mutableListOf<String>()
+        for (id in lectrices) {
+            val doc = document(id)
+            val ref = reference(id, "souffle")
+            val rig = rigAicha(850L, lunettesDuDocument(doc))
+            val ici = rendu(doc, rig)
+            val la = rendu(ref, null)
+            val pourcent = pourcentDivergent(ici, la)
+            println("souffle $id : ${"%.2f".format(pourcent)} % de pixels divergents")
+            assertTrue(
+                pourcent <= tolerancePourcent,
+                "$id : ${"%.2f".format(pourcent)} % de pixels divergents " +
+                    "(tolérance $tolerancePourcent %) à pleine respiration — " +
+                    "les manches ne suivent pas la cage comme en v1.1.6",
             )
             ecarts += "$id=$pourcent"
         }

@@ -307,15 +307,36 @@ fun rigAicha(
         )
     }
 
+    // Manches : la cage + la respiration du buste s'y appliquent
+    // TOUJOURS (AichaRig.sleeve construit les manches dans le repère
+    // cage ; rig.js réécrit leurs tracés avec priseHanche). Avant
+    // correction, seules les rotations de geste étaient posées — et
+    // seulement si cue ≠ null : le torse bougeait sans les manches
+    // (défaut mesuré par le banc :2,2 px d'écart d'ancrage à t=850 ms).
+    // Ordre de la liste : cage d'abord, geste ensuite (le point subit
+    // la liste de droite à gauche — la cage reste l'extérieur, donc
+    // l'épaule reste attachée au sweat pendant la rotation).
+    val suiviBuste = listOf(
+        TransfertSvg.Deplacer(0f, 72f),
+        TransfertSvg.Etirer(
+            (1 + 0.0086 * p.breath).toFloat(),
+            (1 + 0.0105 * p.breath).toFloat(),
+        ),
+        TransfertSvg.Deplacer(0f, -72f),
+        TransfertSvg.Matrice(cageC.toFloat(), cageSlope.toFloat(), 0f, 1f, 0f, 0f),
+    )
+    ops["bras-l"] = suiviBuste
+    ops["bras-r"] = suiviBuste
+
     // Bras : delta depuis la pose de base du fichier (épaule ±22.5 /35,
     // poignet à l'extrémité de la manche ; le bras droit vit dans son
     // repère miroir, d'où l'angle inversé).
     if (cue != null) {
-        ops["bras-l"] = listOf(
-            TransfertSvg.Tourner((armL - 0.55).toFloat(), -22.5f, 35f),
+        ops["bras-l"] = suiviBuste + TransfertSvg.Tourner(
+            (armL - 0.55).toFloat(), -22.5f, 35f,
         )
-        ops["bras-r"] = listOf(
-            TransfertSvg.Tourner((-(armR - 0.25)).toFloat(), 22.5f, 35f),
+        ops["bras-r"] = suiviBuste + TransfertSvg.Tourner(
+            (-(armR - 0.25)).toFloat(), 22.5f, 35f,
         )
         ops["poignet-l"] = listOf(
             TransfertSvg.Tourner(wristL.toFloat(), -33.1f, 101.7f),
