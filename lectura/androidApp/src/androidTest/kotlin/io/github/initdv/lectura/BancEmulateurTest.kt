@@ -73,7 +73,9 @@ class BancEmulateurTest {
         try {
             phaseExport()
         } catch (e: Throwable) {
-            erreurs += "export: ${e.javaClass.simpleName}: ${e.message}"
+            val diag = (e as? android.media.MediaCodec.CodecException)?.diagnosticInfo
+            erreurs += "export: ${e.javaClass.simpleName}: ${e.message}" +
+                (if (diag.isNullOrBlank()) "" else " [$diag]")
         }
         try {
             ecrireResultats()
@@ -264,6 +266,9 @@ class BancEmulateurTest {
         val fichier = File(context.filesDir, "banc-export.mp4")
         if (fichier.exists()) fichier.delete()
         val encodeur = encodeurDeLaPlateforme()
+        // Marqueurs d'étape : si l'encodeur échoue, le JSON écrit à la
+        // fin indique où s'est arrêtée la phase.
+        resultats.put("export_etape", "avant_encode")
         // Le rendu est consommé à l'intérieur de l'encodeur (séquence
         // paresseuse) : le temps total contient les deux phases.
         val totalMs = measureTimeMillis {
@@ -275,6 +280,7 @@ class BancEmulateurTest {
                 )
             }
         }
+        resultats.put("export_etape", "apres_encode")
         val encodageMs = totalMs - renduMs
 
         resultats.put("frames", frames)

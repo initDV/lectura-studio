@@ -87,17 +87,25 @@ pull banc-export.mp4 banc-export.mp4
 
 #5. Annotations : une par bloc de mesures (limite d'annotations/step).
 if [ -f banc.json ]; then
-  jq -r '"::notice title=Rendu/encodage::\(.rendu_ms_par_image // "n/d") ms/image rendu · \(.encodage_ms_par_image // "n/d") ms/image encodage · total \(.export_total_ms // "n/d") ms pour \(.frames // "?") images (1080×1920@30, personnage seul hors composition)"' banc.json
-  jq -r '"::notice title=MP4::durée \(.mp4_duree_ms // "n/d") ms · \(.mp4_largeur // "?")×\(.mp4_hauteur // "?") · \(.mp4_images // "?") images · \(.mp4_fps // "?") i/s · p95 \(.mp4_p95_ms // "?") ms · max \(.mp4_max_ms // "?") ms · octets \(.mp4_octets // "?") · piste audio \(.mp4_piste_audio // "n/d")"' banc.json
-  jq -r '"::notice title=Ancrage manches/torse::\(.ancrage_ecart_avant_px // "n/d") px (comportement d’avant) → \(.ancrage_ecart_px // "n/d") px (rig actuel) à t=850 ms"' banc.json
-  jq -r '[(.comparaison_repos_pct // {})[]] | if length > 0 then "::notice title=Rendu vs v1.1.6 (repos)::\((max * 100 | round) / 100) % de pixels divergents au pire (seuil6 %)" else empty end' banc.json
-  jq -r '[(.comparaison_souffle_pct // {})[]] | if length > 0 then "::notice title=Rendu vs v1.1.6 (pleine respiration)::\((max * 100 | round) / 100) % de pixels divergents au pire (rapporté, seuil6 %)" else empty end' banc.json
-  ERREURS=$(jq -r '.erreurs // [] | join(" | ")' banc.json)
-  if [ -n "$ERREURS" ] && [ "$ERREURS" != "[]" ]; then
-    echo "::error title=Banc émulateur::échecs partiel(s) : ${ERREURS:0:1200}"
+  TAILLE=$(wc -c < banc.json)
+  if ! jq -e . banc.json > /dev/null 2>&1; then
+    echo "::error title=banc.json::présent ($TAILLE octets) mais JSON invalide — début : $(head -c200 banc.json | tr '\n' ' ')"
+  else
+    ETAPE=$(jq -r '.export_etape // "n/d"' banc.json)
+    echo "::notice title=banc.json::JSON valide ($TAILLE octets) — étape d'export : $ETAPE"
+    jq -r '"::notice title=Rendu/encodage::\(.rendu_ms_par_image // "n/d") ms/image rendu · \(.encodage_ms_par_image // "n/d") ms/image encodage · total \(.export_total_ms // "n/d") ms pour \(.frames // "?") images (1080×1920@30, personnage seul hors composition)"' banc.json \
+      || echo "::error title=jq::analyse des temps échouée"
+    jq -r '"::notice title=MP4::durée \(.mp4_duree_ms // "n/d") ms · \(.mp4_largeur // "?")×\(.mp4_hauteur // "?") · \(.mp4_images // "?") images · \(.mp4_fps // "?") i/s · p95 \(.mp4_p95_ms // "?") ms · max \(.mp4_max_ms // "?") ms · octets \(.mp4_octets // "?") · piste audio \(.mp4_piste_audio // "n/d")"' banc.json || true
+    jq -r '"::notice title=Ancrage manches/torse::\(.ancrage_ecart_avant_px // "n/d") px (comportement d’avant) → \(.ancrage_ecart_px // "n/d") px (rig actuel) à t=850 ms"' banc.json || true
+    jq -r '[(.comparaison_repos_pct // {})[]] | if length > 0 then "::notice title=Rendu vs v1.1.6 (repos)::\((max * 100 | round) / 100) % de pixels divergents au pire (seuil6 %)" else empty end' banc.json || true
+    jq -r '[(.comparaison_souffle_pct // {})[]] | if length > 0 then "::notice title=Rendu vs v1.1.6 (pleine respiration)::\((max * 100 | round) / 100) % de pixels divergents au pire (rapporté, seuil6 %)" else empty end' banc.json || true
+    ERREURS=$(jq -r '.erreurs // [] | join(" | ")' banc.json 2>/dev/null || true)
+    if [ -n "$ERREURS" ] && [ "$ERREURS" != "[]" ]; then
+      echo "::error title=Banc émulateur::échecs partiel(s) : ${ERREURS:0:1200}"
+    fi
   fi
 else
-  echo "::error title=Banc émulateur::banc.json absent — le test a échoué avant d’écrire ses résultats"
+  echo "::error title=Banc émulateur::banc.json absent — test échoué avant l’écriture, ou run-as en échec"
 fi
 
 #6. En cas d'échec Gradle, rejouer la fin du journal en annotation
