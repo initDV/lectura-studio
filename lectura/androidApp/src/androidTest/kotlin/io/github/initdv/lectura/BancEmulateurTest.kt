@@ -1,18 +1,16 @@
 package io.github.initdv.lectura
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.PathMeasure
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -21,33 +19,40 @@ import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.system.measureTimeMillis
 
 /**
  * Banc de mesures sur émulateur Android (job `emulateur` de la CI).
  *
+ * Le dessin Android passe par **l'ancien moteur Java v1.1.6** (copié tel
+ * quel dans androidMain) : ce banc le pilote directement (`Svg`,
+ * `AichaRig`, `AichaMotion`) sur les fichiers des assets.
+ *
  * Ce que le banc produit, toujours écrit dans `files/banc.json` (la CI
  * le transforme en annotations de run — les journaux ne sont pas
  * lisibles depuis l'extérieur) :
  *
- *  1. Rendus **repos** (t=0) et **pleine respiration** (t=850 ms, pic de
- *     souffle) des cinq lectrices, comparés pixel par pixel aux
- *     références générées depuis l'ancien Lectura v1.1.6 (mêmes SVG
- *     posés par rig.js). Le repos est asserté (≤6 %) ; le souffle est
- *     rapporté.
- *  2. **Écart d'ancrage manches/torse** : le point d'épaule de
- *     `bras-l/r` (pivot de rotation) doit suivre la cage du sweat.
- *     Mesuré avec le rig actuel (`ancrage_ecart_px`) et avec le
- *     comportement d'avant correction (`ancrage_ecart_avant_px` =
- *     rotations seules), à t=850 ms où la cage est non nulle.
- *  3. **Export de 2 secondes** (60 images @ 30 i/s,1080×1920, résolution
- *     courante `FormatExport`) : temps de rendu et d'encodage par
- *     image, puis contrôle du MP4 produit (durée, dimensions, nombre
- *     d'images, cadence, régularité des PTS, piste audio).
+ *  1. **Rendus repos** (wait=0) et **souffle** (wait=850 ms) des cinq
+ *     lectrices, comparés pixel par pixel aux références v1.1.6
+ *     (`references/<id>-repos|souffle.svg`). Repos asserté ≤6 % ;
+ *     souffle rapporté.
+ *  2. **Liaisons du cycle de17,4 s** : pour chacune des cinq
+ *     lectrices à **20 instants** couvrant le cycle (`wait` de0 à
+ *     17400 ms) —
+ *     - **mains collées au poignet** : distance entre la position de
+ *       la main (translation du nœud `poignet-l/r`, là où le rig pose
+ *       `hand`) et le tracé de la manche correspondante (l'extrémité
+ *       de l'avant-bras dessiné), en pixels ;
+ *     - **pieds liés à la hanche** : chaîne hanche–genou–cheville de
+ *       `AichaGeometry.legs` — longueurs d'os constantes et distance
+ *       hanche–cheville dans la portée de la jambe (`reachable`).
+ *  3. **Export de 2 secondes** (60 images @30 i/s,1080×1920, FormatExport)
+ *     rendu par le moteur Java : temps de rendu et d'encodage par
+ *     image, puis contrôle du MP4 (durée, dimensions, images, cadence,
+ *     régularité des PTS, piste audio).
  */
 @RunWith(AndroidJUnit4::class)
 class BancEmulateurTest {
@@ -58,6 +63,9 @@ class BancEmulateurTest {
     private val erreurs = mutableListOf<String>()
     private val resultats = JSONObject()
 
+    /** Une instance de moteur par personnage (Svg mutable, repassé à chaque frame). */
+    private val moteurs = mutableMapOf<String, Moteur>()
+
     @Test
     fun banc() {
         try {
@@ -66,9 +74,9 @@ class BancEmulateurTest {
             erreurs += "references: ${e.javaClass.simpleName}: ${e.message}"
         }
         try {
-            phaseAncrage()
+            phaseLiaisons()
         } catch (e: Throwable) {
-            erreurs += "ancrage: ${e.javaClass.simpleName}: ${e.message}"
+            erreurs += "liaisons: ${e.javaClass.simpleName}: ${e.message}"
         }
         try {
             phaseExport()
@@ -87,75 +95,71 @@ class BancEmulateurTest {
         }
     }
 
-    // ------------------------------------------------------------ références
+    // ------------------------------------------------------ moteur ancien
 
-    private fun document(id: String): DocumentSvg {
-        val source = CataloguePersonnages.svg[id] ?: error("source absente pour $id")
-        return analyserDocumentSvg(source)
+    private class Moteur(val svg: Svg, val rig: AichaRig, val visages: AichaMotion.Visages)
+
+    private fun moteur(id: String): Moteur = moteurs.getOrPut(id) {
+        val svg = Svg(context.assets.open("characters/$id.svg"))
+        val fiche = JSONObject(
+            context.assets.open("characters/$id.json").readBytes().decodeToString(),
+        )
+        val ancre = AichaGeometry.HipAnchor.read(fiche.optJSONArray("appuiHanche"))
+        val visages = runCatching {
+            val json = JSONObject(
+                context.assets.open("expressions.json").readBytes().decodeToString(),
+            )
+            AichaMotion.Visages(json.optJSONObject("visages") ?: JSONObject())
+        }.getOrDefault(AichaMotion.Visages(JSONObject()))
+        Moteur(svg, AichaRig(svg, ancre), visages)
     }
 
-    private fun reference(nom: String): DocumentSvg {
+    /** Pose de repos à l'instant `waitMs` du cycle, dessinée dans un bitmap. */
+    private fun renduMoteur(id: String, waitMs: Double, larg: Int, haut: Int): ImageBitmap {
+        val m = moteur(id)
+        val pose = AichaMotion.pose(
+            AichaMotion.REST,
+            0.0,
+            1.0,
+            false,
+            "",
+            AichaMotion.REST_MOUTH,
+            waitMs,
+            m.rig.glasses,
+            m.visages,
+        )
+        m.rig.draw(pose, waitMs / 1000.0)
+        val bmp = Bitmap.createBitmap(larg, haut, Bitmap.Config.ARGB_8888)
+        m.svg.fit(android.graphics.Canvas(bmp), 0f, 0f, larg.toFloat(), haut.toFloat(), false)
+        return bmp.asImageBitmap()
+    }
+
+    private fun reference(nom: String): ImageBitmap {
         val flux = instrumentation.context.assets.open("references/$nom.svg")
-        return analyserDocumentSvg(flux.bufferedReader().readText())
+        val svg = Svg(ByteArrayInputStream(flux.readBytes()))
+        val bmp = Bitmap.createBitmap(202, 288, Bitmap.Config.ARGB_8888)
+        svg.fit(android.graphics.Canvas(bmp), 0f, 0f, 202f, 288f, false)
+        return bmp.asImageBitmap()
     }
 
-    private fun rendu(
-        document: DocumentSvg,
-        overrides: Map<String, List<TransfertSvg>>?,
-        largeur: Int,
-        hauteur: Int,
-    ): ImageBitmap {
-        val bitmap = ImageBitmap(largeur, hauteur)
-        CanvasDrawScope().draw(
-            density = Density(1f),
-            layoutDirection = LayoutDirection.Ltr,
-            canvas = Canvas(bitmap),
-            size = Size(largeur.toFloat(), hauteur.toFloat()),
-        ) {
-            dessiner(document, overrides)
-        }
-        return bitmap
-    }
-
-    private fun pourcentDivergent(a: ImageBitmap, b: ImageBitmap): Double {
-        val pa = a.toPixelMap()
-        val pb = b.toPixelMap()
-        var divergents = 0
-        for (y in 0 until pa.height) {
-            for (x in 0 until pa.width) {
-                val ca = pa[x, y]
-                val cb = pb[x, y]
-                val ecart = maxOf(
-                    kotlin.math.abs((ca.red - cb.red) * 255f),
-                    kotlin.math.abs((ca.green - cb.green) * 255f),
-                    kotlin.math.abs((ca.blue - cb.blue) * 255f),
-                    kotlin.math.abs((ca.alpha - cb.alpha) * 255f),
-                )
-                if (ecart > 40f) divergents++
-            }
-        }
-        return divergents * 100.0 / (pa.width * pa.height)
-    }
+    // ------------------------------------------------------------ références
 
     private fun phaseReferences() {
         val reposPct = JSONObject()
         val soufflePct = JSONObject()
         for (id in lectrices) {
-            val doc = document(id)
-            val lunettes = lunettesDuDocument(doc)
-
-            val repos = rendu(doc, rigAicha(0L, lunettes), 202, 288)
-            val refRepos = rendu(reference("$id-repos"), null, 202, 288)
+            val repos = renduMoteur(id, 0.0, 202, 288)
+            val refRepos = reference("$id-repos")
             val pctRepos = pourcentDivergent(repos, refRepos)
             reposPct.put(id, arrondi(pctRepos))
             assertTrue(
                 "$id : repos ${"%.2f".format(pctRepos)} % divergent (>6 %) — " +
-                    "le rendu s'écarte de la référence v1.1.6",
+                    "le moteur v1.1.6 s'écarte de la référence",
                 pctRepos <= 6.0,
             )
 
-            val souffle = rendu(doc, rigAicha(850L, lunettes), 202, 288)
-            val refSouffle = rendu(reference("$id-souffle"), null, 202, 288)
+            val souffle = renduMoteur(id, 850.0, 202, 288)
+            val refSouffle = reference("$id-souffle")
             val pctSouffle = pourcentDivergent(souffle, refSouffle)
             soufflePct.put(id, arrondi(pctSouffle))
         }
@@ -163,84 +167,199 @@ class BancEmulateurTest {
         resultats.put("comparaison_souffle_pct", soufflePct)
 
         // Deux images plein format pour lecture humaine (artefacts du run).
-        val doc = document("aicha")
-        val lunettes = lunettesDuDocument(doc)
-        ecrirePng(rendu(doc, rigAicha(0L, lunettes), 1080, 1920), "banc-aicha-repos.png")
-        ecrirePng(rendu(doc, rigAicha(850L, lunettes), 1080, 1920), "banc-aicha-souffle.png")
+        ecrirePng(renduMoteur("aicha", 0.0, 1080, 1920), "banc-aicha-repos.png")
+        ecrirePng(renduMoteur("aicha", 850.0, 1080, 1920), "banc-aicha-souffle.png")
     }
 
-    // --------------------------------------------------------------- ancrage
+    // -------------------------------------------------------------- liaisons
 
     /**
-     * Applique une liste d'ops à un point : le point subit la liste de
-     * droite à gauche (le dernier op est appliqué en premier), comme le
-     * fait `withTransform` au dessin.
+     * Mesures sur le cycle de17,4 s : mains au poignet, pieds liés à la
+     * hanche — cinq lectrices,20 instants, tout est rapporté dans
+     * `banc.json`, les assertions portent sur le pire cas.
      */
-    private fun appliquer(ops: List<TransfertSvg>, x: Float, y: Float): Pair<Float, Float> {
-        var px = x
-        var py = y
-        for (op in ops.asReversed()) {
-            when (op) {
-                is TransfertSvg.Deplacer -> {
-                    px += op.x
-                    py += op.y
+    private fun phaseLiaisons() {
+        val instants = (0 until 20).map { it * 17400.0 / 19.0 }
+        var pireMain = 0.0
+        var pireMainQui = ""
+        var pireVarOs = 0.0
+        var pireVarOsQui = ""
+        var pirePortee = 0.0
+        var pirePorteeQui = ""
+        var inatteignables = 0
+        val mainParLectrice = JSONObject()
+        val jambeParLectrice = JSONObject()
+
+        for (id in lectrices) {
+            val m = moteur(id)
+            var maxMain = 0.0
+            var maxVarOs = 0.0
+            var maxPortee = 0.0
+            var porteeMin = Double.MAX_VALUE
+            var porteeMax = 0.0
+
+            for (wait in instants) {
+                val pose = AichaMotion.pose(
+                    AichaMotion.REST, 0.0, 1.0, false, "",
+                    AichaMotion.REST_MOUTH, wait, m.rig.glasses, m.visages,
+                )
+                m.rig.draw(pose, wait / 1000.0)
+
+                // --- mains collées au poignet -----------------------------
+                for (cote in listOf("l", "r")) {
+                    val poignet = checkNotNull(m.svg.get("poignet-$cote")) {
+                        "$id : nœud poignet-$cote absent"
+                    }
+                    val manche = checkNotNull(m.svg.get("bras-$cote")) {
+                        "$id : nœud bras-$cote absent"
+                    }
+                    val monde = matriceMonde(poignet)
+                    val main = FloatArray(2)
+                    monde.mapPoints(main)
+                    val distance = distanceAuTracé(manche, main[0], main[1])
+                    if (distance > maxMain) {
+                        maxMain = distance
+                        pireMainQui = "$id $cote wait=${"%.0f".format(wait)} ms"
+                    }
                 }
-                is TransfertSvg.Etirer -> {
-                    px *= op.x
-                    py *= op.y
+
+                // --- pieds liés à la hanche -------------------------------
+                val jambes = AichaGeometry.legs(pose)
+                for ((i, jambe) in jambes.withIndex()) {
+                    val cote = if (i == 0) "l" else "r"
+                    if (!jambe.reachable) inatteignables++
+                    val lOs = distance3(jambe.hip, jambe.knee)
+                    val sOs = distance3(jambe.knee, jambe.ankle)
+                    val portee = distance3(jambe.hip, jambe.ankle)
+                    // Les longueurs d'os doivent rester constantes : si la
+                    // chaîne hanche–pied se rompait, elles varieraient.
+                    val reference = osReference(id, cote)
+                    val varOs = maxOf(
+                        kotlin.math.abs(lOs - reference.first),
+                        kotlin.math.abs(sOs - reference.second),
+                    )
+                    if (varOs > maxVarOs) {
+                        maxVarOs = varOs
+                        pireVarOsQui = "$id $cote wait=${"%.0f".format(wait)} ms"
+                    }
+                    // Le pied reste dans la portée de la jambe.
+                    val marge = 0.05
+                    val ecart = maxOf(
+                        (kotlin.math.abs(lOs - sOs) - portee).coerceAtLeast(0.0) - marge,
+                        (portee - (lOs + sOs)).coerceAtLeast(0.0) - marge,
+                    ).coerceAtLeast(0.0)
+                    if (ecart > maxPortee) {
+                        maxPortee = ecart
+                        pirePorteeQui = "$id $cote wait=${"%.0f".format(wait)} ms"
+                    }
+                    porteeMin = minOf(porteeMin, portee)
+                    porteeMax = maxOf(porteeMax, portee)
                 }
-                is TransfertSvg.Tourner -> {
-                    val r = Math.toRadians(op.degres.toDouble())
-                    val dx = (px - op.pivotX).toDouble()
-                    val dy = (py - op.pivotY).toDouble()
-                    px = (dx * cos(r) - dy * sin(r) + op.pivotX).toFloat()
-                    py = (dx * sin(r) + dy * cos(r) + op.pivotY).toFloat()
-                }
-                is TransfertSvg.Matrice -> {
-                    val nx = op.a * px + op.c * py + op.e
-                    val ny = op.b * px + op.d * py + op.f
-                    px = nx
-                    py = ny
-                }
-                is TransfertSvg.Cacher -> Unit
-                is TransfertSvg.Tracer -> Unit // tracé, pas géométrie de repère
-                is TransfertSvg.Opaquer -> Unit // opacité, pas géométrie de repère
+            }
+
+            mainParLectrice.put(id, arrondi(maxMain))
+            jambeParLectrice.put(
+                id,
+                JSONObject()
+                    .put("var_os_px", arrondi(maxVarOs))
+                    .put("hanche_cheville_min_px", arrondi(porteeMin))
+                    .put("hanche_cheville_max_px", arrondi(porteeMax)),
+            )
+            if (maxMain > pireMain) {
+                pireMain = maxMain
+                pireMainQui = "$id (pire sur20 instants)"
+            }
+            if (maxVarOs > pireVarOs) {
+                pireVarOs = maxVarOs
+                pireVarOsQui = "$id (pire sur20 instants)"
+            }
+            if (maxPortee > pirePortee) {
+                pirePortee = maxPortee
+                pirePorteeQui = "$id (pire sur20 instants)"
             }
         }
-        return px to py
+
+        resultats.put("main_poignet_px_max", arrondi(pireMain))
+        resultats.put("main_poignet_par_lectrice", mainParLectrice)
+        resultats.put("jambe_var_os_px_max", arrondi(pireVarOs))
+        resultats.put("jambe_portee_ecart_px_max", arrondi(pirePortee))
+        resultats.put("jambe_inatteignables", inatteignables)
+        resultats.put("jambe_par_lectrice", jambeParLectrice)
+        resultats.put("cycle_instants", instants.size)
+
+        assertTrue(
+            "main décrochée du poignet : ${"%.3f".format(pireMain)} px ($pireMainQui) — " +
+                "attendu ≤2 px sur les20 instants ×5 lectrices",
+            pireMain <= 2.0,
+        )
+        assertTrue(
+            "os de jambe variables : ${"%.3f".format(pireVarOs)} px ($pireVarOsQui) — " +
+                "la hanche ne tient plus le pied (attendu ≤0,05 px)",
+            pireVarOs <= 0.05,
+        )
+        assertTrue(
+            "pied hors de portée : écart ${"%.3f".format(pirePortee)} px " +
+                "($pirePorteeQui) ; $inatteignables jambe(s) inatteignable(s) — " +
+                "attendu écart ≤0 px et0 inatteignable",
+            pirePortee <= 0.0 && inatteignables == 0,
+        )
     }
 
-    private fun phaseAncrage() {
-        val doc = document("aicha")
-        val rig = rigAicha(850L, lunettesDuDocument(doc))
-        val sweat = checkNotNull(rig["sweat"]) { "sweat absent" }
-        // Avant correction : les bras ne recevaient que la rotation de
-        // geste (aucune au repos) — on rejoue ce comportement.
-        fun ancien(ops: List<TransfertSvg>): List<TransfertSvg> =
-            ops.filter { it is TransfertSvg.Tourner }
+    /** Référence d'os prise à la première frame (pose de repos, stable). */
+    private val osDeReference = mutableMapOf<String, Pair<Double, Double>>()
 
-        var pireAvant = 0.0
-        var pireApres = 0.0
-        for ((cote, pivot) in listOf("l" to (-22.5f to 35f), "r" to (22.5f to 35f))) {
-            // Avant correction : pas d'entrée du tout au repos (aucune
-            // opération n'était posée sur les bras hors geste).
-            val bras = rig["bras-$cote"] ?: emptyList()
-            val (sx, sy) = appliquer(sweat, pivot.first, pivot.second)
-            val (ax, ay) = appliquer(bras, pivot.first, pivot.second)
-            val (vx, vy) = appliquer(ancien(bras), pivot.first, pivot.second)
-            pireApres = maxOf(pireApres, hypot((ax - sx).toDouble(), (ay - sy).toDouble()))
-            pireAvant = maxOf(pireAvant, hypot((vx - sx).toDouble(), (vy - sy).toDouble()))
+    private fun osReference(id: String, cote: String): Pair<Double, Double> =
+        osDeReference.getOrPut("$id-$cote") {
+            val m = moteur(id)
+            val pose = AichaMotion.pose(
+                AichaMotion.REST, 0.0, 1.0, false, "",
+                AichaMotion.REST_MOUTH, 0.0, m.rig.glasses, m.visages,
+            )
+            val jambe = AichaGeometry.legs(pose)[if (cote == "l") 0 else 1]
+            distance3(jambe.hip, jambe.knee) to distance3(jambe.knee, jambe.ankle)
         }
-        resultats.put("ancrage_ecart_avant_px", arrondi(pireAvant))
-        resultats.put("ancrage_ecart_px", arrondi(pireApres))
-        // Critère du guide (étape manches) : écart nul après correction.
-        // `pireAvant` rejoue le comportement d'avant (rotations seules)
-        // et reste rapporté dans le JSON pour le avant/après.
-        assertTrue(
-            "écart d'ancrage manches/torse = ${"%.3f".format(pireApres)} px " +
-                "(attendu ≤0,05 ; avant correction : ${"%.3f".format(pireAvant)} px)",
-            pireApres <= 0.05,
+
+    private fun distance3(a: AichaGeometry.Vec, b: AichaGeometry.Vec): Double =
+        kotlin.math.sqrt(
+            (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z),
         )
+
+    /** Matrice monde d'un nœud : local ∘ parents jusqu'à la racine. */
+    private fun matriceMonde(node: Svg.Node): Matrix {
+        val m = Matrix()
+        var n: Svg.Node? = node
+        while (n != null) {
+            val locale = n.transform ?: n.staticTransform
+            if (locale != null) m.preConcat(locale)
+            n = n.parent
+        }
+        return m
+    }
+
+    /**
+     * Distance (px) entre le point `x,y` (monde) et le tracé de `node`
+     * (aussi rapporté au monde) — le tracé du manche, réécrit à chaque
+     * frame par le rig, se termine au niveau du poignet : si la main
+     * décrochait, cette distance grandirait.
+     */
+    private fun distanceAuTracé(node: Svg.Node, x: Float, y: Float): Double {
+        val path = node.outline() ?: return Double.MAX_VALUE
+        val monde = matriceMonde(node)
+        val mesure = PathMeasure(path, false)
+        val point = FloatArray(2)
+        var min = Double.MAX_VALUE
+        do {
+            val longueur = mesure.length
+            var d = 0f
+            while (d <= longueur) {
+                if (mesure.getPosTan(d, point, null)) {
+                    monde.mapPoints(point)
+                    min = minOf(min, hypot((point[0] - x).toDouble(), (point[1] - y).toDouble()))
+                }
+                d += 1f
+            }
+        } while (mesure.nextContour())
+        return min
     }
 
     // ---------------------------------------------------------------- export
@@ -250,11 +369,9 @@ class BancEmulateurTest {
         val haut = FormatExport.HAUTEUR
         val ips = FormatExport.IMAGES_PAR_SECONDE
         val frames = 60 // 2 secondes à30 i/s
-        val doc = document("aicha")
-        val lunettes = lunettesDuDocument(doc)
 
         // Image de chauffe (JIT) hors mesure.
-        rendu(doc, rigAicha(0L, lunettes), larg, haut)
+        renduMoteur("aicha", 0.0, larg, haut)
 
         // Séquence PARESSEUSE : l'encodeur consomme une trame à la fois
         // (une RGBA de1080×1920 =8 Mo — en tenir60 ferait60×8 Mo = OOM).
@@ -264,7 +381,7 @@ class BancEmulateurTest {
             val t = i * 1000L / ips
             var image: ImageBitmap? = null
             val d = measureTimeMillis {
-                image = rendu(doc, rigAicha(t, lunettes), larg, haut)
+                image = renduMoteur("aicha", t.toDouble(), larg, haut)
             }
             renduMs += d
             rendus++
@@ -389,6 +506,26 @@ class BancEmulateurTest {
     // -------------------------------------------------------------- sorties
 
     private fun arrondi(v: Double): Double = kotlin.math.round(v * 100.0) / 100.0
+
+    private fun pourcentDivergent(a: ImageBitmap, b: ImageBitmap): Double {
+        val pa = a.toPixelMap()
+        val pb = b.toPixelMap()
+        var divergents = 0
+        for (y in 0 until pa.height) {
+            for (x in 0 until pa.width) {
+                val ca = pa[x, y]
+                val cb = pb[x, y]
+                val ecart = maxOf(
+                    kotlin.math.abs((ca.red - cb.red) * 255f),
+                    kotlin.math.abs((ca.green - cb.green) * 255f),
+                    kotlin.math.abs((ca.blue - cb.blue) * 255f),
+                    kotlin.math.abs((ca.alpha - cb.alpha) * 255f),
+                )
+                if (ecart > 40f) divergents++
+            }
+        }
+        return divergents * 100.0 / (pa.width * pa.height)
+    }
 
     private fun ecrirePng(image: ImageBitmap, nom: String) {
         val bitmap: Bitmap = image.asAndroidBitmap()

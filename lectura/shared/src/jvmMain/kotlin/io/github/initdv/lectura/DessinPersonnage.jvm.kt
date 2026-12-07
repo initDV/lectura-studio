@@ -1,0 +1,83 @@
+package io.github.initdv.lectura
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+
+@Composable
+actual fun DessinPersonnage(
+    personnage: Personnage,
+    modifier: Modifier,
+    /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
+    tMs: Long?,
+    /** Niveau de la parole0..1 : pilote la bouche synchronisée. */
+    niveauVoix: Float,
+    /** Texte de la scène : source des gestes. */
+    texteScene: String,
+    /** Durée de l'audio importé (0 = estimation du texte). */
+    dureeAudioMs: Long,
+    /** Position audio quand elle pilote les gestes (null = temps propre). */
+    tAudio: Long?,
+) {
+    val id = personnage.id
+    val temps = tMs ?: tempsAnime()
+    val source = id?.let { CataloguePersonnages.svg[it] }
+    val document = remember(id, source) {
+        if (id != null && source != null) {
+            MemoireSvg.document(id, source)
+        } else {
+            null
+        }
+    }
+    val plan = remember(texteScene, dureeAudioMs) {
+        if (texteScene.isBlank()) {
+            emptyList()
+        } else {
+            val duree = if (dureeAudioMs > 0) {
+                dureeAudioMs
+            } else {
+                // Estimation : ~14 caractères seconde (150 mots/minute).
+                maxOf(5_000L, texteScene.length * 60L / 14)
+            }
+            planGestes(texteScene, duree)
+        }
+    }
+    val cue = cueAuTemps(plan, (tAudio ?: temps) / 1000.0)
+    val overrides = remember(id, temps, document, cue) {
+        rigDuPersonnage(personnage, temps, document, cue)
+    }
+
+    if (document == null) {
+        // Filet : catalogue absent — le dessin maison, validé depuis le
+        // premier jour, prend le relais.
+        RobotLectura(modifier = modifier)
+        return
+    }
+
+    Canvas(modifier) {
+        // La bouche animée n'existe que sur le visage des lectrices —
+        // les robots n'ont pas de plan-visage, leur bouche reste celle du fichier.
+        val aBouche = document.index.containsKey("plan-visage")
+        val parle = aBouche && boucheParle(niveauVoix.toDouble())
+        val carte = if (parle) {
+            overrides + mapOf(
+                "levres-repos" to listOf(TransfertSvg.Cacher),
+                "bouche" to listOf(TransfertSvg.Cacher),
+            )
+        } else {
+            overrides
+        }
+        dessiner(document, carte)
+        if (parle) {
+            val mouth = boucheAuNiveau(niveauVoix.toDouble())
+            dessinerCoucheBouche(
+                document = document,
+                overrides = overrides,
+                mouth = mouth,
+                levres = niveauVoix.toDouble() * 1.4,
+            )
+        }
+    }
+}
+

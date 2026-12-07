@@ -1,0 +1,96 @@
+package io.github.initdv.lectura
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONObject
+
+/**
+ * Android dessine avec **l'ancien moteur Java v1.1.6** (copié tel quel
+ * dans androidMain : `Svg`, `AichaRig`, `AichaMotion`…) sur les
+ * fichiers de personnages des assets (`characters/<id>.svg`).
+ *
+ * Le plan est le repos de l'ancien (`AichaMotion.REST`) : le temps est
+ * porté par `wait`, c'est lui qui fait tourner le cycle de17,4 s — le
+ * même que l'ancienne scène au repos. Les gestes du texte et la bouche
+ * pilotée par la voix ne sont pas branchés ici : la chaîne de cues
+ * ancienne (`AichaTrack`) exige l'audio, hors périmètre — la voix
+ * actuelle n'est pas touchée.
+ *
+ * Filet : sans fichier de personnage (ou pièce SVG manquante), le
+ * robot maison [RobotLectura] prend le relais, comme côté bureau.
+ */
+@Composable
+actual fun DessinPersonnage(
+    personnage: Personnage,
+    modifier: Modifier,
+    /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
+    tMs: Long?,
+    /** Niveau de la parole0..1 : ignoré ici, la voix n'est pas concernée. */
+    niveauVoix: Float,
+    /** Texte de la scène : ignoré ici, le plan ancien des cues n'est pas câblé. */
+    texteScene: String,
+    /** Durée de l'audio importé : ignorée ici (idem). */
+    dureeAudioMs: Long,
+    /** Position audio : ignorée ici (idem). */
+    tAudio: Long?,
+) {
+    val id = personnage.id
+    val temps = tMs ?: tempsAnime()
+    if (id == null) {
+        RobotLectura(modifier = modifier)
+        return
+    }
+    val context = LocalContext.current
+    val moteur = remember(id) { moteurAicha(context, id) }
+    val table = remember { visagesAicha(context) }
+    if (moteur == null) {
+        RobotLectura(modifier = modifier)
+        return
+    }
+
+    Canvas(modifier) {
+        drawIntoCanvas { cval ->
+            val rig = moteur.rig
+            // Repos ancien : `wait` porte le temps mural, le cycle de
+            //17,4 s sort de `vie = t + wait/1000` (t = 0 sur REST).
+            val pose = AichaMotion.pose(
+                AichaMotion.REST,
+                0.0,
+                1.0,
+                false,
+                "",
+                AichaMotion.REST_MOUTH,
+                temps.toDouble(),
+                rig.glasses,
+                table,
+            )
+            rig.draw(pose, temps / 1000.0)
+            moteur.svg.fit(cval.nativeCanvas, 0f, 0f, size.width, size.height, false)
+        }
+    }
+}
+
+/** Document + rig ancien pour un personnage des assets, ou null si absent. */
+private fun moteurAicha(context: Context, id: String): MoteurAicha? = runCatching {
+    val svg = Svg(context.assets.open("characters/$id.svg"))
+    val fiche = JSONObject(
+        context.assets.open("characters/$id.json").readBytes().decodeToString(),
+    )
+    val ancre = AichaGeometry.HipAnchor.read(fiche.optJSONArray("appuiHanche"))
+    MoteurAicha(svg, AichaRig(svg, ancre))
+}.getOrNull()
+
+private class MoteurAicha(val svg: Svg, val rig: AichaRig)
+
+/** Table des visages de l'ancien (expressions.json des assets). */
+private fun visagesAicha(context: Context): AichaMotion.Visages = runCatching {
+    val json = JSONObject(
+        context.assets.open("expressions.json").readBytes().decodeToString(),
+    )
+    AichaMotion.Visages(json.optJSONObject("visages") ?: JSONObject())
+}.getOrDefault(AichaMotion.Visages(JSONObject()))
