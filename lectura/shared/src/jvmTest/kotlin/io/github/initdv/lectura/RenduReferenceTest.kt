@@ -138,6 +138,48 @@ class RenduReferenceTest : TestDeBase() {
         assertTrue(ecarts.size == lectrices.size, "comparaison incomplète")
     }
 
+    /**
+     * DIAGNOSTIC TEMPORAIRE (étape manches) : compare pièce par pièce
+     * le rendu du souffle contre la référence v1.1.6, en masquant tout
+     * sauf la pièce (et sa chaîne d'ancêtres, pour garder le repère).
+     * Échoue volontairement avec le tableau complet — les journaux CI
+     * étant inaccessibles, le message d'assertion est le seul canal.
+     */
+    @Test
+    fun diagnosticTemporairePiecesDuSouffle() {
+        val doc = document("aicha")
+        val ref = reference("aicha", "souffle")
+        val rig = rigAicha(850L, lunettesDuDocument(doc))
+        val ids = (doc.index.keys + ref.index.keys).sorted()
+        val rapport = mutableListOf<String>()
+        for (piece in ids) {
+            val gardeNotre = chemin(doc.racine, piece) ?: continue
+            val gardeRef = chemin(ref.racine, piece) ?: continue
+            val notre = ids.associateWith { id ->
+                if (id in gardeNotre) rig[id] ?: emptyList()
+                else listOf(TransfertSvg.Cacher)
+            }
+            val laRef = ids.associateWith { id ->
+                if (id in gardeRef) emptyList() else listOf(TransfertSvg.Cacher)
+            }
+            val pct = pourcentDivergent(rendu(doc, notre), rendu(ref, laRef))
+            if (pct >0.01) rapport += "$piece=${"%.3f".format(pct)}"
+        }
+        assertTrue(false, "souffle par pièce : ${rapport.joinToString(", ")}")
+    }
+
+    /** Chemin (ids) de la racine jusqu'au nœud portant [cible], ou null. */
+    private fun chemin(noeud: NoeudSvg, cible: String, prefixe: List<String> = emptyList()): List<String>? {
+        val ici = if (noeud.id != null) prefixe + noeud.id!! else prefixe
+        if (noeud.id == cible) return ici
+        if (noeud is NoeudSvg.Groupe) {
+            for (enfant in noeud.enfants) {
+                chemin(enfant, cible, ici)?.let { return it }
+            }
+        }
+        return null
+    }
+
     @Test
     fun laCageDuSweatResteUnCisaillementEtNonUneEchelle() {
         // AichaRig.java : setValues{c,0,0, pente,1,0} — scaleY vaut1.

@@ -67,14 +67,28 @@ class GestesTest : TestDeBase() {
         )
         val lunettes = lunettesDuDocument(doc)
         val repos = rigAicha(1_000L, lunettes)
-        assertTrue("bras-l" !in repos, "le repos ne doit pas bouger les bras")
+        // Les manches sont TOUT le temps dans le rig (cage + respiration
+        // du buste — correction du défaut « torse sans manches »), mais
+        // le repos ne leur ajoute AUCUNE rotation : seul un geste tourne
+        // un bras.
+        val brasRepos = checkNotNull(repos["bras-l"]) { "manches absentes du rig au repos" }
+        assertTrue(
+            brasRepos.none { it is TransfertSvg.Tourner },
+            "le repos ne doit pas tourner les bras",
+        )
+        assertTrue(
+            brasRepos.any { it is TransfertSvg.Matrice },
+            "la cage du buste doit s'appliquer aux manches au repos",
+        )
 
         val avecCue = rigAicha(1_000L, lunettes, CueGeste(0.0,2.0, "salut", -1))
         for (piece in listOf("bras-l", "bras-r", "poignet-l", "poignet-r")) {
             assertTrue(piece in avecCue, "pièce \"$piece\" absente du rig de geste")
         }
-        // Le bras gauche du salut lève l'épaule (v[0] =16).
-        val epaule = (avecCue.getValue("bras-l")[0] as TransfertSvg.Tourner).degres
+        // Le bras gauche du salut lève l'épaule (v[0] =16). La rotation
+        // vient après le suivi du buste dans la liste des ops.
+        val epaule = avecCue.getValue("bras-l")
+            .filterIsInstance<TransfertSvg.Tourner>().single().degres
         assertTrue(epaule >0.1, "épaule gauche immobile : $epaule")
     }
 
