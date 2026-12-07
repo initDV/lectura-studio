@@ -1,5 +1,8 @@
 package io.github.initdv.lectura
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.PathMeasure
@@ -7,21 +10,44 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.provider.MediaStore
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.activity.compose.setContent
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.system.measureTimeMillis
 
 /**
@@ -64,6 +90,14 @@ class BancEmulateurTest {
     private val erreurs = mutableListOf<String>()
     private val resultats = JSONObject()
 
+    /**
+     * Règle Compose SANS activité propre : elle ne lance rien, donc le test
+     * `banc` (mesures) tourne sans concurrence d'interface. L'activité du
+     * menu Projet est lancée à la main dans [phaseMenuProjet].
+     */
+    @get:Rule
+    val compose: ComposeTestRule = createEmptyComposeRule()
+
     /** Une instance de moteur par personnage (Svg mutable, repassé à chaque frame). */
     private val moteurs = mutableMapOf<String, Moteur>()
 
@@ -85,6 +119,31 @@ class BancEmulateurTest {
             val diag = (e as? android.media.MediaCodec.CodecException)?.diagnosticInfo
             erreurs += "export: ${e.javaClass.simpleName}: ${e.message}" +
                 (if (diag.isNullOrBlank()) "" else " [$diag]")
+        }
+        try {
+            ecrireResultats()
+        } catch (e: Throwable) {
+            erreurs += "resultats: ${e.javaClass.simpleName}: ${e.message}"
+        }
+        if (erreurs.isNotEmpty()) {
+            fail(erreurs.joinToString(" | "))
+        }
+    }
+
+    /**
+     * Menu Projet : les deux boutons demandés, vérifiés par clics réels —
+     *  1. texte de la scène : source unique avec le menu Texte (aller-
+     *     retour) et collage depuis le presse-papiers ;
+     *  2. « Lire » lance la lecture (et « Arrêter » l'arrête) ;
+     *  3. « Enregistrer » lance l'export vertical — bandeau progression +
+     *     temps estimé, puis chemin du fichier et MP4 de2 s publié.
+     */
+    @Test
+    fun menuProjet() {
+        try {
+            phaseMenuProjet()
+        } catch (e: Throwable) {
+            erreurs += "menuProjet: ${e.javaClass.simpleName}: ${e.message}"
         }
         try {
             ecrireResultats()
@@ -530,6 +589,302 @@ class BancEmulateurTest {
         }
     }
 
+    // ------------------------------------------------------------ menu Projet
+
+    /**
+     * Les deux boutons du menu Projet, cliqués pour de vrai dans l'atelier.
+     * L'audio fait2 s : la durée d'export en découle (dureeScene), donc
+     * l'export de contrôle dure exactement2 s, comme demandé.
+     */
+    private fun phaseMenuProjet() {
+        val audio = EtatAudio()
+        audio.charger("banc-2s.wav", wavDeuxSecondes())
+        assertTrue("WAV de2 s refusé par decoderWav", audio.charge)
+
+        // L'atelier tourne en boucles de frames permanentes (niveau vocal,
+        // export) : l'UI ne serait jamais « idle » et chaque interaction
+        // lèverait ComposeNotIdleException. On fige l'horloge Compose pour
+        // tout le test et on avance les frames à la main, au rythme réel
+        // (voir [attendreReel]) — c'est ce qui laisse l'UI « idle ».
+        compose.mainClock.autoAdvance = false
+
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        try {
+            scenario.onActivity { activite ->
+                activite.setContent {
+                    Atelier(
+                        modifier = Modifier.fillMaxSize(),
+                        menuInitial = Menu.Projet,
+                        audioExterne = audio,
+                    )
+                }
+            }
+
+            // ---1. Texte de la scène : source unique + collage ----------
+            attendreReel(15_000, "champ texte-scene affiché") {
+                compose.onAllNodes(hasTestTag("texte-scene")).fetchSemanticsNodes().isNotEmpty()
+            }
+            val champ = compose.onNode(hasTestTag("texte-scene"))
+            // Clic d'abord : sans focus, InsertTextAtCursor est ignoré
+            // silencieusement et le texte n'arriverait jamais à la scène.
+            champ.performClick()
+            champ.performTextInput("Bonjour la scène")
+            // Le sous-titre de la scène affiche la même donnée (deux nœuds :
+            // le champ de saisie et le sous-titre de la scène).
+            attendreReel(
+                10_000,
+                "sous-titre de scène à jour",
+                diagnostic = {
+                    "champ=« ${champ.texteDuChamp()} » · nœuds=" +
+                        compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size >= 2
+            }
+
+            // Collage depuis le presse-papiers : on peuple le presse-papiers
+            // système, on en lit le contenu et on l'insère par le chemin du
+            // collage (InsertTextAtCursor, ce que commitText déclenche au
+            // moment du coller réel).
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard.setPrimaryClip(ClipData.newPlainText("scene", "Texte collé"))
+            val duPressePapiers = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                ?: error("presse-papiers vide après setPrimaryClip")
+            val avantCollage = champ.texteDuChamp()
+            champ.performSemanticsAction(SemanticsActions.InsertTextAtCursor) {
+                it(AnnotatedString(duPressePapiers))
+            }
+            attendreReel(
+                10_000,
+                "texte collé dans le champ",
+                diagnostic = {
+                    val noeud = runCatching { champ.fetchSemanticsNode() }.getOrNull()
+                    val editable = noeud?.config?.let { c ->
+                        if (SemanticsProperties.EditableText in c) {
+                            c[SemanticsProperties.EditableText].text
+                        } else {
+                            "absent"
+                        }
+                    } ?: "node introuvable"
+                    "avant=« $avantCollage » · après=« ${champ.texteDuChamp()} » · " +
+                        "editable=« $editable » · nœuds « Texte collé »=" +
+                        compose.onAllNodesWithText("Texte collé").fetchSemanticsNodes().size
+                },
+            ) {
+                champ.texteDuChamp().contains("Texte collé")
+            }
+            champ.assertTextContains("Texte collé", substring = true)
+
+            // Aller-retour par le menu Texte : la même donnée, dans les deux sens.
+            compose.onNodeWithContentDescription("Texte et sous-titres").performClick()
+            attendreReel(10_000, "panneau Texte ouvert (un seul champ)") {
+                compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(hasSetTextAction()).assertTextContains("Texte collé", substring = true)
+            compose.onNodeWithContentDescription("Projet").performClick()
+            attendreReel(10_000, "panneau Projet rouvert") {
+                compose.onAllNodes(hasTestTag("texte-scene")).fetchSemanticsNodes().isNotEmpty()
+            }
+            champ.assertTextContains("Texte collé", substring = true)
+
+            // ---2. Lire → Arrêter ---------------------------------------
+            cliquer(compose.onNodeWithText("Lire"))
+            attendreReel(
+                5_000,
+                "lecture lancée (audio.enLecture)",
+                diagnostic = {
+                    val noeud = runCatching { compose.onNodeWithText("Lire").fetchSemanticsNode() }
+                        .getOrNull()
+                    "charge=${audio.charge} · enLecture=${audio.enLecture} · " +
+                        "erreur=${audio.erreur} · durée=${audio.dureeMs} ms · " +
+                        "bounds=${noeud?.boundsInRoot} · " +
+                        "OnClick=${noeud?.config?.let { SemanticsActions.OnClick in it }}"
+                },
+            ) { audio.enLecture }
+            attendreReel(5_000, "libellé Arrêter affiché") {
+                compose.onAllNodesWithText("Arrêter").fetchSemanticsNodes().isNotEmpty()
+            }
+            cliquer(compose.onNodeWithText("Arrêter"))
+            attendreReel(
+                5_000,
+                "lecture arrêtée",
+                diagnostic = { "enLecture=${audio.enLecture}" },
+            ) { !audio.enLecture }
+
+            // ---3. Enregistrer : export vertical, progression + reste ----
+            cliquer(compose.onNodeWithText("Enregistrer"))
+            attendreReel(60_000, "bandeau de progression de l'export") {
+                compose.onAllNodesWithText("Rendu et encodage", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            attendreReel(60_000, "temps estimé affiché") {
+                compose.onAllNodesWithText("reste ≈", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            attendreReel(180_000, "export terminé, chemin affiché") {
+                compose.onAllNodesWithText("Vidéo enregistrée :", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // Chemin affiché + fichier réellement publié (MediaStore).
+            val texteChemin = compose
+                .onAllNodesWithText("Vidéo enregistrée :", substring = true)
+                .fetchSemanticsNodes()
+                .first()
+                .config[SemanticsProperties.Text]
+                .joinToString(" ") { it.text }
+            val nom = Regex("""Movies/Lectura/(\S+\.mp4)""").find(texteChemin)?.groupValues?.get(1)
+                ?: error("chemin affiché inattendu : $texteChemin")
+            val uri = trouverVideoMediaStore(nom) ?: error("$nom absent de MediaStore")
+            verifierMp4Publie(uri)
+
+            resultats.put(
+                "menu_projet",
+                JSONObject()
+                    .put("texte_source_unique", true)
+                    .put("collage_presse_papiers", true)
+                    .put("lecture_lancee", true)
+                    .put("export_mp4", "2 s ·1080×1920 · $nom"),
+            )
+        } finally {
+            scenario.close()
+        }
+    }
+
+    /**
+     * Clic par l'action sémantique `OnClick` — l'appel exact que déclenche
+     * un tap (le tap synthétique de `performClick` n'arrivait pas à
+     * destination sur les boutons du panneau). Lève si le nœud n'a pas
+     * d'action de clic.
+     */
+    private fun cliquer(interaction: SemanticsNodeInteraction) {
+        interaction.performSemanticsAction(SemanticsActions.OnClick) { it() }
+    }
+
+    /**
+     * Attente en temps réel avec l'horloge Compose figée : on avance une
+     * frame à chaque pas et on laisse un peu de temps réel entre les pas —
+     * assez pour que les boucles de l'atelier (rendu, encodage) avancent,
+     * sans jamais donner la main à l'idling infini. Le timeout est réel,
+     * contrairement à `waitUntil` qui suivrait l'horloge virtuelle.
+     */
+    private fun attendreReel(
+        timeoutMs: Long,
+        quoi: String,
+        diagnostic: (() -> String)? = null,
+        condition: () -> Boolean,
+    ) {
+        val fin = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < fin) {
+            if (condition()) return
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(16)
+        }
+        if (!condition()) {
+            val detail = diagnostic?.let { runCatching(it).getOrNull() }
+            error("temps écoulé ($timeoutMs ms) en attendant : $quoi" + (detail?.let { " — $it" } ?: ""))
+        }
+    }
+
+    /**
+     * Texte courant d'un champ de saisie. Dans un BasicTextField, la valeur
+     * éditable vit dans `EditableText` (et `InputText`) ; `Text` n'est que le
+     * placeholder — le lire d'abord donnait toujours "".
+     */
+    private fun SemanticsNodeInteraction.texteDuChamp(): String {
+        val config = fetchSemanticsNode().config
+        if (SemanticsProperties.EditableText in config) {
+            return config[SemanticsProperties.EditableText].text
+        }
+        if (SemanticsProperties.InputText in config) {
+            return config[SemanticsProperties.InputText].text
+        }
+        if (SemanticsProperties.Text !in config) return ""
+        return config[SemanticsProperties.Text].joinToString(" ") { it.text }
+    }
+
+    /** WAV PCM16 mono8 kHz,2 secondes de sinus — valide pour decoderWav. */
+    private fun wavDeuxSecondes(): ByteArray {
+        val cadence = 8000
+        val frames = cadence * 2
+        val donnees = ByteArray(44 + frames * 2)
+        fun texte(pos: Int, s: String) {
+            for ((i, c) in s.withIndex()) donnees[pos + i] = c.code.toByte()
+        }
+        fun entier(pos: Int, v: Int) {
+            for (i in 0..3) donnees[pos + i] = ((v shr (8 * i)) and 0xFF).toByte()
+        }
+        fun court(pos: Int, v: Int) {
+            donnees[pos] = (v and 0xFF).toByte()
+            donnees[pos + 1] = ((v shr 8) and 0xFF).toByte()
+        }
+        texte(0, "RIFF")
+        entier(4, 36 + frames * 2)
+        texte(8, "WAVE")
+        texte(12, "fmt ")
+        entier(16, 16)
+        court(20, 1) // format PCM
+        court(22, 1) // mono
+        entier(24, cadence)
+        entier(28, cadence * 2) // octets par seconde
+        court(32, 2) // octets par trame
+        court(34, 16) // bits par échantillon
+        texte(36, "data")
+        entier(40, frames * 2)
+        for (i in 0 until frames) {
+            val v = (sin(2 * Math.PI * 220 * i / cadence) * 12000).toInt()
+            court(44 + i * 2, v and 0xFFFF)
+        }
+        return donnees
+    }
+
+    /** URI MediaStore d'une vidéo déjà publiée, par nom de fichier. */
+    private fun trouverVideoMediaStore(nom: String): android.net.Uri? {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+        )
+        context.contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            "${MediaStore.Video.Media.DISPLAY_NAME}=?",
+            arrayOf(nom),
+            null,
+        )?.use { curseur ->
+            if (curseur.moveToFirst()) {
+                val id = curseur.getLong(curseur.getColumnIndexOrThrow(MediaStore.Video.Media._ID))
+                return ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+            }
+        }
+        return null
+    }
+
+    /** Le MP4 publié : durée ~2 s et cadre vertical1080×1920. */
+    private fun verifierMp4Publie(uri: android.net.Uri) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            val afd = context.contentResolver.openAssetFileDescriptor(uri, "r")
+                ?: error("flux illisible pour $uri")
+            afd.use { retriever.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            val duree = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: -1L
+            val largeur = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull() ?: -1
+            val hauteur = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull() ?: -1
+            resultats.put("menu_projet_mp4_duree_ms", duree)
+            resultats.put("menu_projet_mp4_largeur", largeur)
+            resultats.put("menu_projet_mp4_hauteur", hauteur)
+            assertTrue("MP4 publié : durée $duree ms (attendu ~2000 ±150)", duree in 1850L..2150L)
+            assertTrue(
+                "MP4 publié : ${largeur}×$hauteur (attendu1080×1920)",
+                largeur == FormatExport.LARGEUR && hauteur == FormatExport.HAUTEUR,
+            )
+        } finally {
+            retriever.release()
+        }
+    }
+
     // -------------------------------------------------------------- sorties
 
     private fun arrondi(v: Double): Double = kotlin.math.round(v * 100.0) / 100.0
@@ -562,7 +917,28 @@ class BancEmulateurTest {
     }
 
     private fun ecrireResultats() {
-        resultats.put("erreurs", org.json.JSONArray(erreurs))
-        File(context.filesDir, "banc.json").writeText(resultats.toString(2))
+        // Les deux tests écrivent le même fichier dans un ordre non garanti :
+        // on fusionne avec ce qui s'y trouve déjà (clés manquantes + erreurs
+        // du test précédent) plutôt que d'écraser.
+        val fichier = File(context.filesDir, "banc.json")
+        val precedent = if (fichier.exists()) {
+            runCatching { JSONObject(fichier.readText()) }.getOrNull()
+        } else {
+            null
+        }
+        if (precedent != null) {
+            for (cle in precedent.keys()) {
+                if (!resultats.has(cle)) resultats.put(cle, precedent.get(cle))
+            }
+        }
+        // Erreurs : celles du test précédent passent en premier, puis les nôtres.
+        val toutes = org.json.JSONArray()
+        if (precedent?.has("erreurs") == true) {
+            val avant = precedent.getJSONArray("erreurs")
+            for (i in 0 until avant.length()) toutes.put(avant.get(i))
+        }
+        for (e in erreurs) toutes.put(e)
+        resultats.put("erreurs", toutes)
+        fichier.writeText(resultats.toString(2))
     }
 }

@@ -63,6 +63,11 @@ fun Atelier(
     modifier: Modifier = Modifier,
     /** Menu ouvert au départ. Surchargeable pour les tests. */
     menuInitial: Menu = Menu.DEPART,
+    /**
+     * Audio à piloter de l'extérieur (banc de tests) : l'atelier garde le
+     * sien quand ce paramètre est absent, comme avant.
+     */
+    audioExterne: EtatAudio? = null,
 ) {
     var ouvert by remember { mutableStateOf(menuInitial) }
 
@@ -73,7 +78,7 @@ fun Atelier(
 
     // Audio importé (menu Son) : piste, lecture, niveau — hors EtatScene,
     // la position avance en dehors des réglages.
-    val audio = remember { EtatAudio() }
+    val audio = audioExterne ?: remember { EtatAudio() }
 
     // Export vidéo (menu Export) : l'overlay ne vit que pendant l'export.
     var export by remember { mutableStateOf<ExportEtat>(ExportEtat.Inactif) }
@@ -431,7 +436,13 @@ private fun ContenuDuMenu(
     onDemarrerExport: () -> Unit,
 ) {
     when (menu) {
-        Menu.Projet -> ContenuProjet()
+        Menu.Projet -> ContenuProjet(
+            texteScene = etat.texteScene,
+            onTexteScene = { onEtat(etat.copy(texteScene = it)) },
+            audio = audio,
+            export = export,
+            onDemarrerExport = onDemarrerExport,
+        )
         Menu.Personnages -> ContenuPersonnages(
             choisi = etat.personnage,
             onChoisir = { onEtat(etat.copy(personnage = it)) },

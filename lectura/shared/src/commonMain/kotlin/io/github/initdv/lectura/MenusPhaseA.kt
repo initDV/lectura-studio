@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,13 +44,96 @@ private const val VERSION = "0.2.0"
 
 // ---------------------------------------------------------------- Projet
 
+/**
+ * Menu Projet : nom, texte de la scène, lecture de l'aperçu, export vidéo
+ * et actions de base.
+ *
+ * Le texte est [texteScene] lui-même, sans état local — la même donnée que
+ * le menu Texte, dans les deux sens. La lecture pilote l'[EtatAudio] de
+ * l'atelier (gestes, bouche, piste importée) et l'export réutilise
+ * l'[ExportEtat] et le moteur du menu Export, à l'identique.
+ */
 @Composable
-fun ContenuProjet() {
+fun ContenuProjet(
+    texteScene: String,
+    onTexteScene: (String) -> Unit,
+    audio: EtatAudio,
+    export: ExportEtat,
+    onDemarrerExport: () -> Unit,
+) {
     var nom by remember { mutableStateOf("Nouveau projet") }
     var retour by remember { mutableStateOf("") }
 
     TitreBloc("Nom du projet")
     ChampTexte(valeur = nom, onValeur = { nom = it })
+
+    Spacer(Modifier.height(18.dp))
+    TitreBloc("Texte de la scène")
+    ZoneTexteScene(valeur = texteScene, onValeur = onTexteScene)
+    Spacer(Modifier.height(5.dp))
+    Text(
+        text = "La même donnée que le menu Texte : ce qui est écrit ici " +
+            "apparaît là-bas, et l'inverse. Le collage du presse-papiers " +
+            "est pris en compte.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+
+    Spacer(Modifier.height(18.dp))
+    TitreBloc("Lecture")
+    RangeeActions(
+        listOf(
+            (if (audio.enLecture) "Arrêter" else "Lire") to {
+                if (audio.charge || audio.enLecture) {
+                    audio.basculerLecture()
+                    retour = if (audio.enLecture) {
+                        "Lecture en cours : gestes, bouche et audio synchronisés."
+                    } else {
+                        "Lecture arrêtée."
+                    }
+                } else {
+                    retour = "Aucun audio importé — importez un WAV dans le " +
+                        "menu Son : la bouche et la durée le suivent."
+                }
+            },
+        ),
+    )
+
+    Spacer(Modifier.height(18.dp))
+    TitreBloc("Export vidéo")
+    when {
+        export is ExportEtat.EnCours -> Text(
+            text = "Export en cours… ${(export.progression * 100).toInt()} %",
+            color = Violet,
+            fontSize = 12.sp,
+        )
+        else -> BoutonLarge(texte = "Enregistrer", onClic = onDemarrerExport)
+    }
+    when (val e = export) {
+        is ExportEtat.Termine -> {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Vidéo enregistrée : ${e.fichier}",
+                color = VertExport,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+        }
+        is ExportEtat.Echec -> {
+            Spacer(Modifier.height(6.dp))
+            Text(text = e.message, color = RougeExport, fontSize = 11.sp)
+        }
+        else -> Unit
+    }
+    Spacer(Modifier.height(5.dp))
+    Text(
+        text = "Même moteur que le menu Export : scène rendue image par " +
+            "image en1080×1920 vertical, puis encodée.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
 
     Spacer(Modifier.height(18.dp))
     TitreBloc("Actions")
@@ -57,13 +142,13 @@ fun ContenuProjet() {
         listOf(
             "Nouveau" to { retour = "Projet vide préparé en mémoire." },
             "Ouvrir" to { retour = "L'ouverture d'un fichier viendra avec le moteur." },
-            "Enregistrer" to { retour = "L'enregistrement sur disque viendra avec le moteur." },
+            "Sauvegarder le projet" to { retour = "L'enregistrement sur disque viendra avec le moteur." },
         ),
     )
 
     if (retour.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        Text(retour, color = Sourdine, fontSize = 11.sp)
+        Text(retour, color = Sourdine, fontSize = 11.sp, lineHeight = 15.sp)
     }
 
     Spacer(Modifier.height(18.dp))
@@ -74,6 +159,43 @@ fun ContenuProjet() {
         fontSize = 11.sp,
         lineHeight = 16.sp,
     )
+}
+
+/**
+ * Grande zone de saisie du texte de la scène : multiligne, sans limite de
+ * hauteur fixe (elle grandit avec le texte), et le collage du presse-papiers
+ * est celui de [BasicTextField] — natif sur les trois plateformes.
+ */
+@Composable
+private fun ZoneTexteScene(valeur: String, onValeur: (String) -> Unit) {
+    BasicTextField(
+        value = valeur,
+        onValueChange = onValeur,
+        textStyle = TextStyle(color = Texte, fontSize = 12.sp, lineHeight = 17.sp),
+        cursorBrush = SolidColor(Violet),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 150.dp)
+            .background(Carte, RoundedCornerShape(8.dp))
+            .border(1.dp, Bord, RoundedCornerShape(8.dp))
+            .padding(10.dp)
+            .testTag("texte-scene"),
+    )
+}
+
+/** Bouton large pleine largeur (action principale d'un bloc). */
+@Composable
+private fun BoutonLarge(texte: String, onClic: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Violet, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClic)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(texte, color = Fond, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 // -------------------------------------------------------------- Réglages

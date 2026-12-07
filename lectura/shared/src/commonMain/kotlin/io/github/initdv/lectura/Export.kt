@@ -49,8 +49,8 @@ import kotlinx.coroutines.withContext
  * pousse les images à l'encodeur de la plateforme (choix D7).
  */
 
-private val RougeExport = Color(0xFFFF8A80)
-private val VertExport = Color(0xFF8CFFB0)
+internal val RougeExport = Color(0xFFFF8A80)
+internal val VertExport = Color(0xFF8CFFB0)
 
 // ------------------------------------------------------------ contenu du menu
 
@@ -165,6 +165,8 @@ fun OverlayExport(
     val scope = rememberCoroutineScope()
     var tCourant by remember { mutableStateOf(0L) }
     var progression by remember { mutableStateOf(0f) }
+    // Marque de début pour le temps estimé : écoulé / progression → reste.
+    var debut by remember { mutableStateOf<kotlin.time.TimeSource.Monotonic.ValueTimeMark?>(null) }
 
     // Taille cible en dp : px / density — en dp, la taille demandée
     // produit exactement le nombre de pixels voulu.
@@ -215,14 +217,25 @@ fun OverlayExport(
             modifier = Modifier.fillMaxWidth().height(6.dp),
         )
         Spacer(Modifier.height(8.dp))
+        // Temps estimé : écoulé / progression extrapolé sur le reste.
+        val marque = debut
+        val resteS = if (marque != null && progression > 0.02f) {
+            val ecoule = marque.elapsedNow()
+            val facteur = ((1f - progression) / progression).toDouble()
+            (ecoule * facteur).inWholeSeconds
+        } else {
+            null
+        }
         Text(
-            text = "Rendu et encodage de la vidéo… ${(progression *100).toInt()} %",
+            text = "Rendu et encodage de la vidéo… ${(progression *100).toInt()} %" +
+                (resteS?.let { " · reste ≈ $it s" } ?: ""),
             color = Texte,
             fontSize = 13.sp,
         )
     }
 
     LaunchedEffect(Unit) {
+        debut = kotlin.time.TimeSource.Monotonic.markNow()
         val duree = dureeScene(etat.texteScene, audio.dureeMs)
         val ips = FormatExport.IMAGES_PAR_SECONDE
         val frames = nombreDeFrames(duree, ips)

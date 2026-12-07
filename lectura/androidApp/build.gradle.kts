@@ -90,4 +90,8 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation(libs.kotlinx.coroutines.core)
+    // Menu Projet sur l'émulateur : clics réels sur Lire / Enregistrer.
+    // Coordinate directe (CMP1.13 ↔ Jetpack Compose1.13.0) : les alias
+    // `compose.*` du plugin ne couvrent pas ui-test.
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.0")
 }
