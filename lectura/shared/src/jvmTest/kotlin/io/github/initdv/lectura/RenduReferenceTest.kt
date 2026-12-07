@@ -253,4 +253,161 @@ class RenduReferenceTest : TestDeBase() {
             }
         }
     }
+
+    // ------------------------------------------------------------ mains
+
+    /**
+     * Tolérance DÉDIÉE aux mains — indépendante du seuil global : elle
+     * échoue dès qu'une main manque (paume à opacity 0 + doigts vides
+     * dans le fichier), même si le reste du corps passe.
+     *
+     * Mesure DIFFÉRENTIELLE : la divergence du masque « chaîne +
+     * paumes » moins celle de la « chaîne seule » — la pose résiduelle
+     * des ancêtres (bassin/buste, couverte par le seuil global) se
+     * soustrait, il ne reste que la zone des mains. Les zones sont
+     * disjointes : la soustraction est additive.
+     */
+    private val toleranceMains = 0.45
+    // Calé sur mesure (run CI) : repos 0,01 %, souffle 0,24–0,28 % —
+    // une main manquante ajoute l'aire des mains (~0,5–0,6 %), soit
+    // ~0,8 % : le seuil discrimine largement.
+
+    /** Carte de masque : gardés avec leurs ops, le reste caché. */
+    private fun carte(
+        ids: List<String>,
+        garde: Set<String>,
+        rig: Map<String, List<TransfertSvg>>?,
+    ): Map<String, List<TransfertSvg>> = ids.associateWith { id ->
+        if (id in garde) rig?.get(id) ?: emptyList()
+        else listOf(TransfertSvg.Cacher)
+    }
+
+    /** Chaîne d'ancêtres des paumes, sans les mains elles-mêmes. */
+    private fun gardeChaine(
+        doc: DocumentSvg,
+        totale: Set<String>,
+    ): Set<String> {
+        val mains = descendants(doc.index.getValue("paume-l")) +
+            descendants(doc.index.getValue("paume-r"))
+        return totale - mains
+    }
+
+    @Test
+    fun lesMainsSontDessineesSurLesCinqLectrices() {
+        // rig.js v1.1.6 drawHand : paume à opacity 1 + scale(.68,1) et
+        // d du pouce + des quatre doigts réécrits à chaque frame. Le
+        // fichier source a paume à opacity 0 et des paths doigts vides :
+        // sans le port, les mains sont invisibles (le défaut vu à
+        // l'écran : « les mains ont disparu »).
+        val ecarts = mutableListOf<String>()
+        val depassements = mutableListOf<String>()
+        for (id in lectrices) {
+            val doc = document(id)
+            val lunettes = lunettesDuDocument(doc)
+            for ((label, t, variante) in listOf(
+                Triple("repos", 0L, "repos"),
+                Triple("souffle", 850L, "souffle"),
+            )) {
+                val ref = reference(id, variante)
+                val rig = rigAicha(t, lunettes)
+                val ids = (doc.index.keys + ref.index.keys).sorted()
+
+                // A : chaîne d'ancêtres + paumes (les mains, en contexte).
+                val gardeTotN = mutableSetOf<String>()
+                val gardeTotR = mutableSetOf<String>()
+                for (paume in listOf("paume-l", "paume-r")) {
+                    gardeTotN += sousArbre(doc.racine, paume) ?: emptySet()
+                    gardeTotR += sousArbre(ref.racine, paume) ?: emptySet()
+                }
+                // B : la même chaîne, SANS les mains — le résidu de
+                // pose des ancêtres, à soustraire.
+                val gardeChaineN = gardeChaine(doc, gardeTotN)
+                val gardeChaineR = gardeChaine(ref, gardeTotR)
+
+                val divA = pourcentDivergent(
+                    rendu(doc, carte(ids, gardeTotN, rig)),
+                    rendu(ref, carte(ids, gardeTotR, null)),
+                )
+                val divB = pourcentDivergent(
+                    rendu(doc, carte(ids, gardeChaineN, rig)),
+                    rendu(ref, carte(ids, gardeChaineR, null)),
+                )
+                val pct = maxOf(0.0, divA - divB)
+                println(
+                    "mains $id $label : ${"%.2f".format(pct)} % " +
+                        "(chaîne+mains ${"%.2f".format(divA)} − chaîne ${"%.2f".format(divB)})",
+                )
+                if (pct > toleranceMains) {
+                    depassements +=
+                        "$id/$label=${"%.2f".format(pct)}% (A=${"%.2f".format(divA)}, B=${"%.2f".format(divB)})"
+                }
+                ecarts += "$id-$label=$pct"
+            }
+        }
+        assertTrue(ecarts.size == lectrices.size * 2, "comparaison incomplète")
+        if (depassements.isNotEmpty()) {
+            fail(
+                "mains hors seuil dédié $toleranceMains % — : " +
+                    depassements.joinToString(", "),
+            )
+        }
+    }
+
+    @Test
+    fun lesPaumesRestentOpacitesAuReposEtEnGeste() {
+        // Le fichier source porte paume à opacity="0" : c'est l'ancien
+        // rig qui la remettait à 1 (set('paume', {opacity:1})). Exigence
+        // : opacité 1 au repos comme pendant un geste — avec contrôle
+        // du redimensionnement .68 et des cinq tracés (pouce + 4 doigts).
+        for (id in lectrices) {
+            val doc = document(id)
+            val lunettes = lunettesDuDocument(doc)
+            val situations = listOf(
+                "repos" to rigAicha(0L, lunettes),
+                "respiration" to rigAicha(850L, lunettes),
+                "geste" to rigAicha(1_000L, lunettes, CueGeste(0.0, 2.0, "salut", -1)),
+            )
+            for ((label, rig) in situations) {
+                for (cote in listOf("l", "r")) {
+                    val paume = checkNotNull(rig["paume-$cote"]) {
+                        "$id : paume-$cote absente du rig ($label)"
+                    }
+                    assertTrue(
+                        paume.none { it is TransfertSvg.Cacher },
+                        "$id : paume-$cote masquée ($label)",
+                    )
+                    val opacite = paume.filterIsInstance<TransfertSvg.Opaquer>().singleOrNull()
+                    assertTrue(
+                        opacite?.valeur == 1f,
+                        "$id : paume-$cote opacité ${opacite?.valeur} à $label, attendu 1",
+                    )
+                    val etirer = paume.filterIsInstance<TransfertSvg.Etirer>().singleOrNull()
+                    assertTrue(
+                        etirer != null &&
+                            kotlin.math.abs(etirer.x - 0.68f) < 0.001f &&
+                            etirer.y == 1f,
+                        "$id : paume-$cote non redimensionnée à $label ($etirer)",
+                    )
+                    for (i in 0..3) {
+                        val ops = checkNotNull(rig["doigt-$cote-$i"]) {
+                            "$id : doigt-$cote-$i absent ($label)"
+                        }
+                        val d = ops.filterIsInstance<TransfertSvg.Tracer>().singleOrNull()?.d
+                        assertTrue(
+                            d != null && d.startsWith("M") && d.count { it == 'Q' } == 2,
+                            "$id : doigt-$cote-$i non tracé à $label ($d)",
+                        )
+                    }
+                    val pouce = checkNotNull(rig["pouce-$cote"]) {
+                        "$id : pouce-$cote absent ($label)"
+                    }
+                    val dPouce = pouce.filterIsInstance<TransfertSvg.Tracer>().singleOrNull()?.d
+                    assertTrue(
+                        dPouce != null && dPouce.startsWith("M") && dPouce.count { it == 'Q' } == 2,
+                        "$id : pouce-$cote non tracé à $label ($dPouce)",
+                    )
+                }
+            }
+        }
+    }
 }

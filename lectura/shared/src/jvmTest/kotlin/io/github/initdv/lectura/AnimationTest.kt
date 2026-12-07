@@ -59,6 +59,17 @@ class AnimationTest : TestDeBase() {
                             // exhaustif face au sealed complet.
                             assertTrue(piece.isNotEmpty(), "pièce vide")
                         }
+                        is TransfertSvg.Tracer -> {
+                            // Tracé réécrit : le robot n'en produit pas
+                            // (mêmes raisons que Cacher).
+                            assertTrue(op.d.startsWith("M"), "$piece : d illisible")
+                        }
+                        is TransfertSvg.Opaquer -> {
+                            assertTrue(
+                                op.valeur in 0f..1f && !op.valeur.isNaN(),
+                                "$piece : opacité ${op.valeur} hors [0;1]",
+                            )
+                        }
                     }
                 }
             }

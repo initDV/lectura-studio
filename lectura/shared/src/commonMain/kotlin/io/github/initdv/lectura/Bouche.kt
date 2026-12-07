@@ -200,6 +200,8 @@ fun DrawScope.dessinerCoucheBouche(
                     is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
                     is TransfertSvg.Matrice -> transform(matriceSvg(op))
                     is TransfertSvg.Cacher -> Unit
+                    is TransfertSvg.Tracer -> Unit // hors des transforms de la bouche
+                    is TransfertSvg.Opaquer -> Unit // opacité de la bouche : dessinBouche
                 }
             }
         }

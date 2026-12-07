@@ -129,6 +129,16 @@ class GestesTest : TestDeBase() {
                                 "$piece matrice finie",
                             )
                         is TransfertSvg.Cacher -> Unit
+                        is TransfertSvg.Tracer ->
+                            assertTrue(
+                                op.d.startsWith("M") && !op.d.contains("NaN"),
+                                "$piece : d illisible",
+                            )
+                        is TransfertSvg.Opaquer ->
+                            assertTrue(
+                                op.valeur in 0f..1f && !op.valeur.isNaN(),
+                                "$piece : opacité ${op.valeur} hors [0;1]",
+                            )
                     }
                 }
             }

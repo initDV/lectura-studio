@@ -72,6 +72,18 @@ class ReposAichaTest : TestDeBase() {
                             // pour l'exhaustivité du sealed et le prouve.
                             assertTrue(piece.isNotEmpty(), "pièce vide")
                         }
+                        is TransfertSvg.Tracer -> {
+                            assertTrue(
+                                op.d.startsWith("M") && !op.d.contains("NaN"),
+                                "$piece : d illisible à t=$t",
+                            )
+                        }
+                        is TransfertSvg.Opaquer -> {
+                            assertTrue(
+                                op.valeur in 0f..1f && !op.valeur.isNaN(),
+                                "$piece : opacité ${op.valeur} hors [0;1] à t=$t",
+                            )
+                        }
                     }
                 }
             }

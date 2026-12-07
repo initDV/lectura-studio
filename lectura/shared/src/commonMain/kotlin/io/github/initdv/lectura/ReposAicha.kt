@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 import kotlin.math.sin
 
 /**
@@ -229,12 +230,13 @@ fun rigAicha(
     val p = poseRepos(tMs, portLunettes, a, aPrecedent)
     val (mainL, mainR) = handsGeste(cueEff, t)
 
-    // Bras : formules armL/armR/wristL/wristR de poseAicha (y compris
-    // les contre-points en poids : −.16·weight / +.43·weight / −.41·weight).
+    // Bras : formules armL/armR de poseAicha (y compris les
+    // contre-points en poids : −.16·weight / +.16·weight). Les poignets
+    // (wristL/wristR de poseAicha) sont compris dans l'angle mesuré du
+    // bloc poignet plus bas — seul l'angle total a été mesuré sur
+    // l'ancien, aux deux points de calibration.
     val armL = 0.55 + mainL[0] - 0.16 * p.weight
     val armR = 0.25 + mainR[0] + 0.16 * p.weight
-    val wristL = bound(-0.9 + mainL[3] + 0.43 * p.weight + 5 * p.ourlet, -19.0, 19.0)
-    val wristR = bound(0.3 + mainR[3] - 0.41 * p.weight, -19.0, 19.0)
 
     // Tête (AichaGeometry.Head) — origin, angle, échelles.
     val yawRad = p.yawDeg * PI / 180.0
@@ -362,16 +364,154 @@ fun rigAicha(
     ops["bras-r"] = suiviBuste + TransfertSvg.Tourner(
         (-(armR - 0.25)).toFloat(), 22.5f, 35f,
     )
-    if (cue != null) {
-        ops["poignet-l"] = listOf(
-            TransfertSvg.Tourner(wristL.toFloat(), -33.1f, 101.7f),
-        )
-        ops["poignet-r"] = listOf(
-            TransfertSvg.Tourner((-wristR).toFloat(), -33.1f, 101.7f),
-        )
+    // ------------------------------------------------------------ poignet
+    // rig.js v1.1.6 drawHand : le transform DU FICHIER était réécrit à
+    // CHAQUE frame — `move(arm.main) + turn(rot + wrist)` — là où le
+    // fichier porte `translate(−33.1 101.7) rotate(7.1)`. Les ops du
+    // moteur s'appliquent AVANT le transform du fichier (produit    // ops ∘ fichier) : elles valent donc cible ∘ fichier⁻¹ =
+    // Deplacer(main) · Tourner(angle − 7.1) · Deplacer(33.1, −101.7).
+    // Sans cet alignement les mains sont dessinées mais décalées
+    // (~2–3 px) — mesure : le seuil dédié des mains restait au niveau
+    // des mains absentes (1,27–1,66 %).
+    // main/angle (angle = arm.rot + wrist, DÉJÀ wrist compris) :
+    // linéarisés en poids sur les deux points mesurés sur l'ancien
+    // (node poignet.mjs : t=0 w=0, t=850 w=3.6522802667300525).
+    val poids = p.weight
+    val mainLx = -35.04098482991892 - 0.17267784856162563 * poids
+    val mainLy = 101.3919931665347 - 0.4318251345369504 * poids
+    val mainRx = -34.74726001759467 + 0.5597607797423656 * poids
+    val mainRy = 101.44738285047549 + 0.27405616937928273 * poids
+    val angleL = 9.175016348901794 + 0.06748292436314617 * poids
+    val angleR = 10.175016348901808 - 0.1715715031827728 * poids
+    ops["poignet-l"] = listOf(
+        TransfertSvg.Deplacer(mainLx.toFloat(), mainLy.toFloat()),
+        TransfertSvg.Tourner((angleL - 7.1).toFloat(), 0f, 0f),
+        TransfertSvg.Deplacer(33.1f, -101.7f),
+    )
+    ops["poignet-r"] = listOf(
+        TransfertSvg.Deplacer(mainRx.toFloat(), mainRy.toFloat()),
+        TransfertSvg.Tourner((angleR - 7.1).toFloat(), 0f, 0f),
+        TransfertSvg.Deplacer(33.1f, -101.7f),
+    )
+    // drawHand aligne aussi la manche sur l'avant-bras :
+    // resize(1/largeur, 1) + turn(avantBras − angle). À vide,
+    // avantBras − angle = −wrist est CONSTANT — mesuré identique à
+    // t=0 et t=850 : +0,9 (gauche) / −0,3 (droit) ;1/.68 arrondi
+    // toFixed(3) = 1,471, exactement ce que la référence écrit.
+    ops["manche-l"] = listOf(
+        TransfertSvg.Etirer(1.471f, 1f),
+        TransfertSvg.Tourner(0.9f, 0f, 0f),
+    )
+    ops["manche-r"] = listOf(
+        TransfertSvg.Etirer(1.471f, 1f),
+        TransfertSvg.Tourner(-0.3f, 0f, 0f),
+    )
+
+    // ------------------------------------------------------------ mains
+    // rig.js v1.1.6 drawHand : à CHAQUE frame, `paume` passait à
+    // opacity 1 + scale(largeur, 1), les `d` du pouce et des quatre
+    // doigts étaient réécrits, `lignes` à .75·face et l'ombre de main
+    // à .24·appui (display none sinon). Le fichier source porte paume
+    // à opacity 0 et des paths doigts vides : sans cette écriture les
+    // mains sont invisibles — le défaut « les mains ont disparu »
+    // (mesure avant port : seuil dédié dépassé sur les cinq lectrices).
+    //
+    // Entrées mesurées sur l'ancien (node : poseAicha + brasAicha, plan
+    // à vide, monture ou non, t=0 comme t=850) : ouvert = index =
+    // prise = 0, largeur = .68, face = 0, appui = 0. Les gestes de
+    // main (ouverture, prise, appui à la hanche) viendront avec les
+    // cues qui les pilotent.
+    val face = 0.0 // smooth(.18, .77, ouvert) — ouvert nul (mesuré)
+    val largeur = 0.68 // .68 + .32·max(face, .78·hanche, .48·ourlet)
+    val ombre = 0.0 // smooth(.94, 1, appui) — appui nul (mesuré)
+    ops["paume-l"] = listOf(
+        TransfertSvg.Etirer(largeur.toFloat(), 1f),
+        TransfertSvg.Opaquer(1f),
+    )
+    ops["paume-r"] = listOf(
+        TransfertSvg.Etirer(largeur.toFloat(), 1f),
+        TransfertSvg.Opaquer(1f),
+    )
+    for (cote in listOf("l", "r")) {
+        ops["lignes-$cote"] = listOf(TransfertSvg.Opaquer((0.75 * face).toFloat()))
+        ops["ombre-main-$cote"] = listOf(TransfertSvg.Opaquer((0.24 * ombre).toFloat()))
+        for (i in 0..3) {
+            ops["doigt-$cote-$i"] = listOf(TransfertSvg.Tracer(dDoigt(0.0, 0.0, 0.0, i)))
+        }
+        ops["pouce-$cote"] = listOf(TransfertSvg.Tracer(dDoigt(0.0, 0.0, 0.0, 4)))
     }
 
     return ops
+}
+
+// ------------------------------------------------------------ mains (rig.js)
+
+/** rig.js `phalanges` : [x, y, longueur, écart] — auriculaire → pouce. */
+private val PHALANGES = listOf(
+    doubleArrayOf(-2.9, 7.1, 5.9, -0.30),
+    doubleArrayOf(-1.0, 7.8, 7.7, -0.105),
+    doubleArrayOf(1.0, 7.8, 8.1, 0.09),
+    doubleArrayOf(2.7, 7.0, 6.8, 0.27),
+    doubleArrayOf(2.8, 3.25, 6.1, 1.12),
+)
+
+/**
+ * rig.js `doigtAicha` : les quatre points de la polyligne du doigt i
+ * (auriculaire → index, puis pouce), en entrées de pose
+ * [ouvert, index, prise]. `interp`/`bound` de math.js.
+ */
+private fun doigtAicha(
+    ouvert: Double,
+    index: Double,
+    prise: Double,
+    i: Int,
+): List<Pair<Double, Double>> {
+    val (x, y, l, ecart) = PHALANGES[i]
+    val pouce = i == 4
+    val courbure = 0.08 + (0.23 + 0.052 * (3 - i)) * (1 - ouvert) + prise * (0.72 - 0.16 * i)
+    val pli = if (pouce) {
+        0.25 + 0.24 * (1 - ouvert) + 0.49 * prise
+    } else {
+        // interp(courbure, i == 3 ? .02 : 1.16, index)
+        val cible = if (i == 3) 0.02 else 1.16
+        courbure + (cible - courbure) * index
+    }
+    val axe = if (pouce) {
+        ecart * (0.64 + 0.36 * ouvert) + 0.37 * prise
+    } else {
+        ecart * (0.45 + 0.67 * ouvert)
+    }
+    val pas = pli * (if (pouce) -0.57 else 0.26 - 0.64 * prise)
+    val points = mutableListOf(x to y)
+    for ((j, fraction) in listOf(0.46, 0.31, 0.23).withIndex()) {
+        val a = axe + j * pas
+        val b = pli * (0.2 + 0.66 * j)
+        val r = l * fraction
+        val q = r * cos(b)
+        val (px, py) = points[j]
+        points += (px + q * sin(a)) to (py + q * cos(a))
+    }
+    return points
+}
+
+/** rig.js `f` : `Number(n.toFixed(3))` dans les templates `xy`. */
+private fun f3(v: Double): String {
+    // Arrondi à3 décimales sans dépendre de la locale du JVM —
+    // le `d` est avalé par PathParser, seules les valeurs comptent.
+    val arrondi = round(v * 1000.0) / 1000.0
+    return arrondi.toString()
+}
+
+/**
+ * rig.js `path(id, d)` : `M p0 Q p1 mid(p1,p2) Q p2 p3` — le tracé
+ * écrit à chaque frame pour le pouce (`i=4`) et les quatre doigts.
+ */
+private fun dDoigt(ouvert: Double, index: Double, prise: Double, i: Int): String {
+    val (a, b, c, d) = doigtAicha(ouvert, index, prise, i)
+    val m = ((b.first + c.first) / 2.0) to ((b.second + c.second) / 2.0)
+    return "M${f3(a.first)} ${f3(a.second)}" +
+        " Q${f3(b.first)} ${f3(b.second)} ${f3(m.first)} ${f3(m.second)}" +
+        " Q${f3(c.first)} ${f3(c.second)} ${f3(d.first)} ${f3(d.second)}"
 }
 
 /** La pièce `lunettes` porte des enfants : le personnage a des lunettes. */

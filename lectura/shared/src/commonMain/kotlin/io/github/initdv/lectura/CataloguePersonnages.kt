@@ -95,6 +95,7 @@ object CataloguePersonnages {
         <g id="poignet-l" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-l" href="#handL" />
           <g id="paume-l" opacity="0">
+          <ellipse id="ombre-main-l" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-l" fill="none" stroke="#8a5a3c" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-l-0" fill="none" stroke="#936145" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-l-1" fill="none" stroke="#936145" stroke-linecap="round" stroke-width="1.95" />
@@ -114,6 +115,7 @@ object CataloguePersonnages {
         <g id="poignet-r" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-r" href="#handL" />
           <g id="paume-r" opacity="0">
+          <ellipse id="ombre-main-r" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-r" fill="none" stroke="#8a5a3c" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-r-0" fill="none" stroke="#936145" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-r-1" fill="none" stroke="#936145" stroke-linecap="round" stroke-width="1.95" />
@@ -418,6 +420,7 @@ object CataloguePersonnages {
         <g id="poignet-l" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-l" href="#handL" />
           <g id="paume-l" opacity="0">
+          <ellipse id="ombre-main-l" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-l" fill="none" stroke="#d8a383" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-l-0" fill="none" stroke="#d8a383" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-l-1" fill="none" stroke="#d8a383" stroke-linecap="round" stroke-width="1.95" />
@@ -439,6 +442,7 @@ object CataloguePersonnages {
         <g id="poignet-r" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-r" href="#handL" />
           <g id="paume-r" opacity="0">
+          <ellipse id="ombre-main-r" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-r" fill="none" stroke="#d8a383" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-r-0" fill="none" stroke="#d8a383" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-r-1" fill="none" stroke="#d8a383" stroke-linecap="round" stroke-width="1.95" />
@@ -673,6 +677,7 @@ object CataloguePersonnages {
         <g id="poignet-l" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-l" href="#handL" />
           <g id="paume-l" opacity="0">
+          <ellipse id="ombre-main-l" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-l" fill="none" stroke="#b78055" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-l-0" fill="none" stroke="#b78055" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-l-1" fill="none" stroke="#b78055" stroke-linecap="round" stroke-width="1.95" />
@@ -694,6 +699,7 @@ object CataloguePersonnages {
         <g id="poignet-r" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-r" href="#handL" />
           <g id="paume-r" opacity="0">
+          <ellipse id="ombre-main-r" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-r" fill="none" stroke="#b78055" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-r-0" fill="none" stroke="#b78055" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-r-1" fill="none" stroke="#b78055" stroke-linecap="round" stroke-width="1.95" />
@@ -912,6 +918,7 @@ object CataloguePersonnages {
         <g id="poignet-l" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-l" href="#handL" />
           <g id="paume-l" opacity="0">
+          <ellipse id="ombre-main-l" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-l" fill="none" stroke="#9d634b" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-l-0" fill="none" stroke="#9d634b" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-l-1" fill="none" stroke="#9d634b" stroke-linecap="round" stroke-width="1.95" />
@@ -933,6 +940,7 @@ object CataloguePersonnages {
         <g id="poignet-r" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-r" href="#handL" />
           <g id="paume-r" opacity="0">
+          <ellipse id="ombre-main-r" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-r" fill="none" stroke="#9d634b" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-r-0" fill="none" stroke="#9d634b" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-r-1" fill="none" stroke="#9d634b" stroke-linecap="round" stroke-width="1.95" />
@@ -1159,6 +1167,7 @@ object CataloguePersonnages {
         <g id="poignet-l" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-l" href="#handL" />
           <g id="paume-l" opacity="0">
+          <ellipse id="ombre-main-l" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-l" fill="none" stroke="#6e4439" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-l-0" fill="none" stroke="#6e4439" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-l-1" fill="none" stroke="#6e4439" stroke-linecap="round" stroke-width="1.95" />
@@ -1180,6 +1189,7 @@ object CataloguePersonnages {
         <g id="poignet-r" transform="translate(-33.1 101.7) rotate(7.1)">
           <use id="profil-r" href="#handL" />
           <g id="paume-r" opacity="0">
+          <ellipse id="ombre-main-r" cx="0.28" cy="9.65" rx="4.25" ry="3.75" fill="#130d18" opacity="0" />
             <path id="pouce-r" fill="none" stroke="#6e4439" stroke-width="2.7" stroke-linecap="round" />
             <path id="doigt-r-0" fill="none" stroke="#6e4439" stroke-linecap="round" stroke-width="1.75" />
             <path id="doigt-r-1" fill="none" stroke="#6e4439" stroke-linecap="round" stroke-width="1.95" />

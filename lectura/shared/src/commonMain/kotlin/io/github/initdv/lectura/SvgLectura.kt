@@ -122,6 +122,22 @@ sealed class TransfertSvg {
      * bouche redessinée quand elle parle.
      */
     data object Cacher : TransfertSvg()
+
+    /**
+     * Pas une transformation : remplace le tracé d'une forme (le `d`).
+     * Les doigts et les lèvres du catalogue sont des paths vides dans
+     * le fichier — c'est le rig qui écrit leur géométrie, à chaque
+     * frame, comme `rig.js` le faisait avec `path(id, d)`.
+     */
+    data class Tracer(val d: String) : TransfertSvg()
+
+    /**
+     * Pas une transformation : opacité forcée du nœud. Le fichier porte
+     * `opacity="0"` (paumes) ou `0.75` (lignes) ; le rig décide de la
+     * valeur du moment, comme `set(id, { opacity })` de l'ancien.
+     * `0` dessine rien (équivalent `display:none` de l'ancien).
+     */
+    data class Opaquer(val valeur: Float) : TransfertSvg()
 }
 
 /** Le pinceau complet d'une forme, héritage SVG compris. */
@@ -537,8 +553,7 @@ private fun construireForme(el: ElementXml, style: StyleHeredite, ctx: ContexteA
             val d = el.attribut("d")
             if (!d.isNullOrBlank()) {
                 try {
-                    val construit = PathParser().parsePathString(d).toPath()
-                    path.addPath(construit, Offset.Zero)
+                    path.addPath(pathSvg(d), Offset.Zero)
                 } catch (e: Exception) {
                     ctx.avertissements += "path illisible (${e.message})"
                 }
@@ -752,6 +767,9 @@ internal fun matriceSvg(op: TransfertSvg.Matrice): Matrix = Matrix(
     ),
 )
 
+/** Construit un [Path] depuis un attribut `d` SVG (M/Q/C/… du catalogue). */
+private fun pathSvg(d: String): Path = PathParser().parsePathString(d).toPath()
+
 private fun DrawScope.dessinerNoeud(
     noeud: NoeudSvg,
     overrides: Map<String, List<TransfertSvg>>?,
@@ -760,6 +778,22 @@ private fun DrawScope.dessinerNoeud(
     if (ops != null && ops.contains(TransfertSvg.Cacher)) {
         return // masqué par l'override : jamais dessiné cette frame.
     }
+    // Opacité forcée par le rig : remplace celle du fichier (paume à 0
+    // doit devenir 1). Égale à 0 → rien dessiner, comme l'ancien.
+    val opacite = ops?.filterIsInstance<TransfertSvg.Opaquer>()?.lastOrNull()?.valeur
+    if (opacite != null && opacite <= 0f) return
+    // Tracé réécrit par le rig (doigts, lèvres) : le `d` du fichier est
+    // vide, le moteur fournit le sien.
+    val tracer = ops?.filterIsInstance<TransfertSvg.Tracer>()?.lastOrNull()
+
+    val dessinerCorps = {
+        if (tracer != null && noeud is NoeudSvg.Forme) {
+            dessinerForme(NoeudSvg.Forme(pathSvg(tracer.d), noeud.pinceau, noeud.id), opacite)
+        } else {
+            dessinerNoeudCorps(noeud, overrides, opacite)
+        }
+    }
+
     if (ops != null && ops.isNotEmpty()) {
         // Delta d'animation : appliqué dans le repère du parent, avant la
         // pose propre du nœud — la pièce bouge depuis sa place de base.
@@ -771,27 +805,31 @@ private fun DrawScope.dessinerNoeud(
                     is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
                     is TransfertSvg.Matrice -> transform(matriceSvg(op))
                     is TransfertSvg.Cacher -> Unit // filtré ci-dessus
+                    is TransfertSvg.Tracer -> Unit // pas une transformation
+                    is TransfertSvg.Opaquer -> Unit // traitée en opacité
                 }
             }
         }) {
-            dessinerNoeudCorps(noeud, overrides)
+            dessinerCorps()
         }
     } else {
-        dessinerNoeudCorps(noeud, overrides)
+        dessinerCorps()
     }
 }
 
 private fun DrawScope.dessinerNoeudCorps(
     noeud: NoeudSvg,
     overrides: Map<String, List<TransfertSvg>>?,
+    opaciteForcee: Float? = null,
 ) {
     when (noeud) {
-        is NoeudSvg.Forme -> dessinerForme(noeud)
+        is NoeudSvg.Forme -> dessinerForme(noeud, opaciteForcee)
 
         is NoeudSvg.Groupe -> {
+            val opacite = opaciteForcee ?: noeud.opacite
             val sansRegle = noeud.transform.isEmpty() &&
                 noeud.clip == null &&
-                noeud.opacite >= 1f
+                opacite >= 1f
             if (sansRegle) {
                 noeud.enfants.forEach { dessinerNoeud(it, overrides) }
                 return
@@ -807,10 +845,10 @@ private fun DrawScope.dessinerNoeudCorps(
                         noeud.enfants.forEach { dessinerNoeud(it, overrides) }
                     }
                 }
-                if (noeud.opacite < 1f) {
+                if (opacite < 1f) {
                     // Isolation du groupe : sans elle, deux formes
                     // superposées du groupe se verraient doublement.
-                    val pinceau = Paint().apply { alpha = noeud.opacite }
+                    val pinceau = Paint().apply { alpha = opacite }
                     drawContext.canvas.saveLayer(
                         Rect(0f, 0f, size.width, size.height),
                         pinceau,
@@ -836,6 +874,8 @@ private fun DrawScope.dessinerNoeudCorps(
                             is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
                             is TransfertSvg.Matrice -> transform(matriceSvg(op))
                             is TransfertSvg.Cacher -> Unit // hors des transforms du fichier
+                            is TransfertSvg.Tracer -> Unit // n'existe que dans les overrides
+                            is TransfertSvg.Opaquer -> Unit // idem — opacité, pas transform
                         }
                     }
                 }) {
@@ -846,27 +886,28 @@ private fun DrawScope.dessinerNoeudCorps(
     }
 }
 
-private fun DrawScope.dessinerForme(forme: NoeudSvg.Forme) {
+private fun DrawScope.dessinerForme(forme: NoeudSvg.Forme, opaciteForcee: Float? = null) {
     val p = forme.pinceau
+    val opacite = opaciteForcee ?: p.opacite
 
     p.remplissage?.let { couleur ->
-        if (p.opacite > 0f && p.opaciteRemplissage > 0f) {
+        if (opacite > 0f && p.opaciteRemplissage > 0f) {
             drawPath(
                 path = forme.path,
-                color = couleur.copy(alpha = couleur.alpha * p.opacite * p.opaciteRemplissage),
+                color = couleur.copy(alpha = couleur.alpha * opacite * p.opaciteRemplissage),
                 style = Fill,
             )
         }
     }
 
     p.trait?.let { couleur ->
-        if (p.opacite > 0f && p.epaisseur > 0f) {
+        if (opacite > 0f && p.epaisseur > 0f) {
             val effet = p.pointille?.takeIf { it.size >= 2 }?.let {
                 PathEffect.dashPathEffect(it, p.pointillePhase)
             }
             drawPath(
                 path = forme.path,
-                color = couleur.copy(alpha = couleur.alpha * p.opacite),
+                color = couleur.copy(alpha = couleur.alpha * opacite),
                 style = Stroke(
                     width = p.epaisseur,
                     cap = p.extremite,

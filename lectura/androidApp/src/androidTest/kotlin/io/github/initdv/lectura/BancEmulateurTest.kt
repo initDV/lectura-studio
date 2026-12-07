@@ -203,6 +203,8 @@ class BancEmulateurTest {
                     py = ny
                 }
                 is TransfertSvg.Cacher -> Unit
+                is TransfertSvg.Tracer -> Unit // tracé, pas géométrie de repère
+                is TransfertSvg.Opaquer -> Unit // opacité, pas géométrie de repère
             }
         }
         return px to py
