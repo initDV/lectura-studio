@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Test de rendu : le repos dessiné par le nouveau moteur est comparé,
@@ -112,6 +113,56 @@ class RenduReferenceTest : TestDeBase() {
         assertTrue(ecarts.size == lectrices.size, "comparaison incomplète")
     }
 
+    /**
+     * Comparaison pièce par pièce (masque : chaîne d'ancêtres + sous-arbre
+     * de la pièce) — n'est calculée qu'en cas d'échec, pour dire quoi
+     * diverge.
+     */
+    private fun piecesQuiDivergent(
+        doc: DocumentSvg,
+        ref: DocumentSvg,
+        rig: Map<String, List<TransfertSvg>>,
+    ): String {
+        val ids = (doc.index.keys + ref.index.keys).sorted()
+        val rapport = mutableListOf<String>()
+        for (piece in ids) {
+            val gardeNotre = sousArbre(doc.racine, piece) ?: continue
+            val gardeRef = sousArbre(ref.racine, piece) ?: continue
+            val notre = ids.associateWith { id ->
+                if (id in gardeNotre) rig[id] ?: emptyList()
+                else listOf(TransfertSvg.Cacher)
+            }
+            val laRef = ids.associateWith { id ->
+                if (id in gardeRef) emptyList() else listOf(TransfertSvg.Cacher)
+            }
+            val pct = pourcentDivergent(rendu(doc, notre), rendu(ref, laRef))
+            if (pct > 0.05) rapport += "$piece=${"%.2f".format(pct)}"
+        }
+        return rapport.joinToString(", ")
+    }
+
+    /** Ancêtres + sous-arbre de [cible] (ids), ou null si absent. */
+    private fun sousArbre(noeud: NoeudSvg, cible: String, ancetres: Set<String> = emptySet()): Set<String>? {
+        val id = noeud.id
+        val ici = if (id != null) ancetres + id else ancetres
+        if (id == cible) return ici + descendants(noeud)
+        if (noeud is NoeudSvg.Groupe) {
+            for (enfant in noeud.enfants) {
+                sousArbre(enfant, cible, ici)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun descendants(noeud: NoeudSvg): Set<String> {
+        val out = mutableSetOf<String>()
+        if (noeud.id != null) out += noeud.id!!
+        if (noeud is NoeudSvg.Groupe) {
+            for (enfant in noeud.enfants) out += descendants(enfant)
+        }
+        return out
+    }
+
     @Test
     fun leSouffleDesManchesSuitLaCage() {
         // Pleine respiration (t=850 ms, pic de souffle) : les manches
@@ -127,12 +178,15 @@ class RenduReferenceTest : TestDeBase() {
             val la = rendu(ref, null)
             val pourcent = pourcentDivergent(ici, la)
             println("souffle $id : ${"%.2f".format(pourcent)} % de pixels divergents")
-            assertTrue(
-                pourcent <= tolerancePourcent,
-                "$id : ${"%.2f".format(pourcent)} % de pixels divergents " +
-                    "(tolérance $tolerancePourcent %) à pleine respiration — " +
-                    "les manches ne suivent pas la cage comme en v1.1.6",
-            )
+            if (pourcent > tolerancePourcent) {
+                // Les journaux CI sont inaccessibles : le détail par pièce
+                // part dans le message d'échec (seul canal).
+                fail(
+                    "$id : ${"%.2f".format(pourcent)} % de pixels divergents " +
+                        "(tolérance $tolerancePourcent %) à pleine respiration — " +
+                        "par pièce : ${piecesQuiDivergent(doc, ref, rig)}",
+                )
+            }
             ecarts += "$id=$pourcent"
         }
         assertTrue(ecarts.size == lectrices.size, "comparaison incomplète")

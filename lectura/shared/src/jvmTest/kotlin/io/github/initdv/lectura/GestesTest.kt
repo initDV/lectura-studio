@@ -68,14 +68,18 @@ class GestesTest : TestDeBase() {
         val lunettes = lunettesDuDocument(doc)
         val repos = rigAicha(1_000L, lunettes)
         // Les manches sont TOUT le temps dans le rig (cage + respiration
-        // du buste — correction du défaut « torse sans manches »), mais
-        // le repos ne leur ajoute AUCUNE rotation : seul un geste tourne
-        // un bras.
+        // du buste — correction du défaut « torse sans manches ») avec la
+        // rotation de poids du moteur (−.16·weight, ≲1° — l'ancien
+        // réécrivait les bras à chaque frame) ; seul un geste dépasse.
         val brasRepos = checkNotNull(repos["bras-l"]) { "manches absentes du rig au repos" }
-        assertTrue(
-            brasRepos.none { it is TransfertSvg.Tourner },
-            "le repos ne doit pas tourner les bras",
-        )
+        val rotationsRepos = brasRepos.filterIsInstance<TransfertSvg.Tourner>()
+        assertTrue(rotationsRepos.size <= 1, "rotations de repos multiples : $rotationsRepos")
+        rotationsRepos.singleOrNull()?.let {
+            assertTrue(
+                it.degres > -1.0 && it.degres < 1.0,
+                "rotation de repos trop forte (geste sans cue ?) : ${it.degres}",
+            )
+        }
         assertTrue(
             brasRepos.any { it is TransfertSvg.Matrice },
             "la cage du buste doit s'appliquer aux manches au repos",

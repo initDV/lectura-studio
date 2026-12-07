@@ -351,13 +351,18 @@ fun rigAicha(
     // Bras : delta depuis la pose de base du fichier (épaule ±22.5 /35,
     // poignet à l'extrémité de la manche ; le bras droit vit dans son
     // repère miroir, d'où l'angle inversé).
+    // Rotation d'épaule : le moteur d'origine réécrivait les manches à
+    // CHAQUE frame avec armL/armR — geste ou non (le contrepoids
+    // −.16·weight existe aussi au repos). La rotation est donc toujours
+    // posée sur la cage (0° à t=0, weight nul) ; seuls les poignets
+    // restent liés au geste.
+    ops["bras-l"] = suiviBuste + TransfertSvg.Tourner(
+        (armL - 0.55).toFloat(), -22.5f, 35f,
+    )
+    ops["bras-r"] = suiviBuste + TransfertSvg.Tourner(
+        (-(armR - 0.25)).toFloat(), 22.5f, 35f,
+    )
     if (cue != null) {
-        ops["bras-l"] = suiviBuste + TransfertSvg.Tourner(
-            (armL - 0.55).toFloat(), -22.5f, 35f,
-        )
-        ops["bras-r"] = suiviBuste + TransfertSvg.Tourner(
-            (-(armR - 0.25)).toFloat(), 22.5f, 35f,
-        )
         ops["poignet-l"] = listOf(
             TransfertSvg.Tourner(wristL.toFloat(), -33.1f, 101.7f),
         )
