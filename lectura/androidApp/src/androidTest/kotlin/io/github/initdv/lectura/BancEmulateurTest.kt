@@ -218,7 +218,9 @@ class BancEmulateurTest {
         var pireAvant = 0.0
         var pireApres = 0.0
         for ((cote, pivot) in listOf("l" to (-22.5f to 35f), "r" to (22.5f to 35f))) {
-            val bras = checkNotNull(rig["bras-$cote"]) { "bras-$cote absent" }
+            // Avant correction : pas d'entrée du tout au repos (aucune
+            // opération n'était posée sur les bras hors geste).
+            val bras = rig["bras-$cote"] ?: emptyList()
             val (sx, sy) = appliquer(sweat, pivot.first, pivot.second)
             val (ax, ay) = appliquer(bras, pivot.first, pivot.second)
             val (vx, vy) = appliquer(ancien(bras), pivot.first, pivot.second)
@@ -246,35 +248,39 @@ class BancEmulateurTest {
         // Image de chauffe (JIT) hors mesure.
         rendu(doc, rigAicha(0L, lunettes), larg, haut)
 
-        val rgba = ArrayList<ByteArray>(frames)
+        // Séquence PARESSEUSE : l'encodeur consomme une trame à la fois
+        // (une RGBA de1080×1920 =8 Mo — en tenir60 ferait60×8 Mo = OOM).
         var renduMs = 0L
-        for (i in 0 until frames) {
+        val images = (0 until frames).asSequence().map { i ->
             val t = i * 1000L / ips
             var image: ImageBitmap? = null
             val d = measureTimeMillis {
                 image = rendu(doc, rigAicha(t, lunettes), larg, haut)
             }
             renduMs += d
-            rgba += extraireRgba(image!!)
+            Encodeur.Image(larg, haut, extraireRgba(image!!))
         }
 
         val fichier = File(context.filesDir, "banc-export.mp4")
         if (fichier.exists()) fichier.delete()
         val encodeur = encodeurDeLaPlateforme()
-        val encodageMs = measureTimeMillis {
+        // Le rendu est consommé à l'intérieur de l'encodeur (séquence
+        // paresseuse) : le temps total contient les deux phases.
+        val totalMs = measureTimeMillis {
             runBlocking {
                 encodeur.encoder(
-                    images = rgba.asSequence().map { Encodeur.Image(larg, haut, it) },
+                    images = images,
                     reglages = Encodeur.Reglages(larg, haut, ips),
                     destination = fichier.absolutePath,
                 )
             }
         }
+        val encodageMs = totalMs - renduMs
 
         resultats.put("frames", frames)
         resultats.put("rendu_ms_par_image", arrondi(renduMs.toDouble() / frames))
         resultats.put("encodage_ms_par_image", arrondi(encodageMs.toDouble() / frames))
-        resultats.put("export_total_ms", renduMs + encodageMs)
+        resultats.put("export_total_ms", totalMs)
         resultats.put("mp4_octets", fichier.length())
 
         verifierMp4(fichier, larg, haut, frames, ips)
