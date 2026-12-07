@@ -739,19 +739,18 @@ fun DrawScope.dessiner(
 }
 
 /**
- * Matrice SVG `matrix(a b c d e f)` en matrice Compose (column-major) :
+ * Matrice SVG `matrix(a b c d e f)` en matrice Compose (16 floats,
+ * rangée ×4 + colonne — convention de `Matrix.map`) :
  * x' = a·x + c·y + e, y' = b·x + d·y + f.
  */
-internal fun matriceSvg(op: TransfertSvg.Matrice): Matrix = Matrix().apply {
-    setValues(
-        floatArrayOf(
-            op.a, op.b,0f,0f,
-            op.c, op.d,0f,0f,
-            0f,0f,1f,0f,
-            op.e, op.f,0f,1f,
-        ),
-    )
-}
+internal fun matriceSvg(op: TransfertSvg.Matrice): Matrix = Matrix(
+    floatArrayOf(
+        op.a, op.b,0f,0f,
+        op.c, op.d,0f,0f,
+        0f,0f,1f,0f,
+        op.e, op.f,0f,1f,
+    ),
+)
 
 private fun DrawScope.dessinerNoeud(
     noeud: NoeudSvg,
