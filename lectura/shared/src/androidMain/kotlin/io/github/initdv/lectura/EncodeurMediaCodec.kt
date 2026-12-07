@@ -52,6 +52,7 @@ object EncodeurMediaCodec : Encodeur {
         val ips = reglages.imagesParSeconde
         val fichier = File(destination)
         fichier.parentFile?.mkdirs()
+        marque(fichier, "entree")
 
         // Clés de format identiques à MediaExport.video().
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, larg, haut).apply {
@@ -82,12 +83,17 @@ object EncodeurMediaCodec : Encodeur {
             // exception arrive avant la fin de l'initialisation.
             val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             codec = c
+            marque(fichier, "codec=" + c.name)
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            marque(fichier, "configure")
             val f = c.createInputSurface()
             fenetre = f
+            marque(fichier, "surface")
             val e = Egl(f, larg, haut)
             egl = e
+            marque(fichier, "egl")
             c.start()
+            marque(fichier, "start")
             val m = MediaMuxer(fichier.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = m
             val bmp = Bitmap.createBitmap(larg, haut, Bitmap.Config.ARGB_8888)
@@ -136,11 +142,14 @@ object EncodeurMediaCodec : Encodeur {
                 // canvas.drawPicture → ce même type de bitmap.
                 bmp.copyPixelsFromBuffer(ByteBuffer.wrap(image.rgba))
                 e.blit(bmp, numero *1_000_000L / ips)
+                if (numero ==0L) marque(fichier, "blit-0")
                 drain(false)
                 numero++
             }
             check(numero >0) { "aucune image à encoder" }
+            marque(fichier, "fin-boucle")
             c.signalEndOfInputStream()
+            marque(fichier, "eos")
             val limite = System.currentTimeMillis() +10_000
             while (!fini) {
                 drain(true)
@@ -159,8 +168,19 @@ object EncodeurMediaCodec : Encodeur {
 
         // Même finition que l'ancien : moov en tête (lecture immédiate)
         // puis contrôle que le fichier produit est réellement décodable.
+        marque(fichier, "faststart")
         fastStart(fichier)
         verify(fichier, larg, haut)
+        marque(fichier, "fin")
+    }
+
+    /**
+     * Marqueur d'étape d'export (diagnostic) : écrit l'étape courante
+     * dans `encode-etape.txt` à côté de la destination, pour la relire
+     * même quand les journaux CI sont inaccessibles.
+     */
+    private fun marque(fichier: File, etape: String) {
+        runCatching { File(fichier.parentFile, "encode-etape.txt").writeText(etape) }
     }
 
     // -------------------------------------------------------- moov en tête

@@ -253,6 +253,7 @@ class BancEmulateurTest {
         // Séquence PARESSEUSE : l'encodeur consomme une trame à la fois
         // (une RGBA de1080×1920 =8 Mo — en tenir60 ferait60×8 Mo = OOM).
         var renduMs = 0L
+        var rendus = 0
         val images = (0 until frames).asSequence().map { i ->
             val t = i * 1000L / ips
             var image: ImageBitmap? = null
@@ -260,6 +261,7 @@ class BancEmulateurTest {
                 image = rendu(doc, rigAicha(t, lunettes), larg, haut)
             }
             renduMs += d
+            rendus++
             Encodeur.Image(larg, haut, extraireRgba(image!!))
         }
 
@@ -271,14 +273,25 @@ class BancEmulateurTest {
         resultats.put("export_etape", "avant_encode")
         // Le rendu est consommé à l'intérieur de l'encodeur (séquence
         // paresseuse) : le temps total contient les deux phases.
-        val totalMs = measureTimeMillis {
-            runBlocking {
-                encodeur.encoder(
-                    images = images,
-                    reglages = Encodeur.Reglages(larg, haut, ips),
-                    destination = fichier.absolutePath,
-                )
+        var totalMs = 0L
+        try {
+            totalMs = measureTimeMillis {
+                runBlocking {
+                    encodeur.encoder(
+                        images = images,
+                        reglages = Encodeur.Reglages(larg, haut, ips),
+                        destination = fichier.absolutePath,
+                    )
+                }
             }
+        } catch (e: Throwable) {
+            // Rendus déjà consommés avant l'échec : les rapporter quand
+            // même (le timing n'existe que pendant la séquence).
+            if (rendus > 0) {
+                resultats.put("rendu_ms_par_image_partiel", arrondi(renduMs.toDouble() / rendus))
+                resultats.put("rendus_effectues", rendus)
+            }
+            throw e
         }
         resultats.put("export_etape", "apres_encode")
         val encodageMs = totalMs - renduMs

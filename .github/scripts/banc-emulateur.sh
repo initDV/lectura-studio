@@ -99,6 +99,7 @@ pull() { # $1 fichier distant, $2 local
   [ -s "$2" ] || rm -f "$2"
 }
 pull banc.json banc.json
+pull encode-etape.txt encode-etape.txt
 pull banc-aicha-repos.png captures/10-rendu-repos.png
 pull banc-aicha-souffle.png captures/11-rendu-souffle.png
 pull banc-export.mp4 banc-export.mp4
@@ -106,11 +107,14 @@ pull banc-export.mp4 banc-export.mp4
 #5. Annotations : une par bloc de mesures (limite d'annotations/step).
 if [ -f banc.json ]; then
   TAILLE=$(wc -c < banc.json)
+  ETAPE_ENC="absent"
+  [ -f encode-etape.txt ] && ETAPE_ENC=$(cat encode-etape.txt)
   if ! jq -e . banc.json > /dev/null 2>&1; then
     echo "::error title=banc.json::présent ($TAILLE octets) mais JSON invalide — début : $(head -c200 banc.json | tr '\n' ' ')"
   else
     ETAPE=$(jq -r '.export_etape // "n/d"' banc.json)
-    echo "::notice title=banc.json::JSON valide ($TAILLE octets) — étape d'export : $ETAPE"
+    PARTIEL=$(jq -r 'if .rendu_ms_par_image_partiel then " · rendu partiel \(.rendu_ms_par_image_partiel) ms/image sur \(.rendus_effectues) images" else "" end' banc.json)
+    echo "::notice title=banc.json::JSON valide ($TAILLE octets) — étape test : $ETAPE · étape encodeur : $ETAPE_ENC$PARTIEL"
     jq -r '"::notice title=Rendu/encodage::\(.rendu_ms_par_image // "n/d") ms/image rendu · \(.encodage_ms_par_image // "n/d") ms/image encodage · total \(.export_total_ms // "n/d") ms pour \(.frames // "?") images (1080×1920@30, personnage seul hors composition)"' banc.json \
       || echo "::error title=jq::analyse des temps échouée"
     jq -r '"::notice title=MP4::durée \(.mp4_duree_ms // "n/d") ms · \(.mp4_largeur // "?")×\(.mp4_hauteur // "?") · \(.mp4_images // "?") images · \(.mp4_fps // "?") i/s · p95 \(.mp4_p95_ms // "?") ms · max \(.mp4_max_ms // "?") ms · octets \(.mp4_octets // "?") · piste audio \(.mp4_piste_audio // "n/d")"' banc.json || true
