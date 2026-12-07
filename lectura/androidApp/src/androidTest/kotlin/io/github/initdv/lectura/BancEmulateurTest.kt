@@ -193,6 +193,7 @@ class BancEmulateurTest {
         for (id in lectrices) {
             val m = moteur(id)
             var maxMain = 0.0
+            var maxMainQui = ""
             var maxVarOs = 0.0
             var maxPortee = 0.0
             var porteeMin = Double.MAX_VALUE
@@ -219,7 +220,7 @@ class BancEmulateurTest {
                     val distance = distanceAuTracé(manche, main[0], main[1])
                     if (distance > maxMain) {
                         maxMain = distance
-                        pireMainQui = "$id $cote wait=${"%.0f".format(wait)} ms"
+                        maxMainQui = "$id $cote wait=${"%.0f".format(wait)} ms"
                     }
                 }
 
@@ -267,7 +268,7 @@ class BancEmulateurTest {
             )
             if (maxMain > pireMain) {
                 pireMain = maxMain
-                pireMainQui = "$id (pire sur20 instants)"
+                pireMainQui = maxMainQui
             }
             if (maxVarOs > pireVarOs) {
                 pireVarOs = maxVarOs
@@ -344,12 +345,12 @@ class BancEmulateurTest {
      * cette distance grandirait.
      */
     private fun distanceAuTracé(node: Svg.Node, x: Float, y: Float): Double {
-        // Pour chaque sous-tracé : point le plus proche de la main,
-        // puis barycentre de l'extrémité — les points du contour à
-        // ±5 px le LONG du contour autour de ce point. Fenêtre
-        // paramétrique (et non euclidienne) : elle couvre l'arête du
-        // bout du manche avec ses deux bords symétriques, dont le
-        // barycentre tombe sur l'axe — la demi-largeur s'annule.
+        // Pour chaque sous-tracé : point le plus proche de la main
+        // (fond de l'arête), puis milieu du segment reliant les deux
+        // flancs à ±3 px le LONG du contour — le centre géométrique
+        // de l'extrémité. La fenêtre est paramétrique (et non
+        // euclidienne) : les deux bords symétriques s'annulent, la
+        // demi-largeur du manche ne fausse pas la distance.
         var meilleur = Double.MAX_VALUE
         val aVisiter = ArrayDeque<Svg.Node>()
         aVisiter.add(node)
@@ -376,13 +377,20 @@ class BancEmulateurTest {
                 if (echantillon.isEmpty()) continue
                 val proche = echantillon.minBy { (px, py, _) -> hypot((px - x).toDouble(), (py - y).toDouble()) }
                 val dStar = proche.third
-                val fenetre = echantillon.filter { (_, _, d) ->
-                    val ecart = kotlin.math.abs(d - dStar)
-                    minOf(ecart, longueur - ecart) <= 5f
+                fun a(delta: Float): Triple<Float, Float, Float> {
+                    val vise = dStar + delta
+                    return echantillon.minBy { (_, _, d) ->
+                        val ecart = kotlin.math.abs(d - vise)
+                        minOf(ecart, longueur - ecart)
+                    }
                 }
-                if (fenetre.size < 2) continue
-                val cx = fenetre.map { it.first }.average()
-                val cy = fenetre.map { it.second }.average()
+                val avant = a(-3f)
+                val apres = a(3f)
+                // Milieu du segment reliant les deux flancs à ±3 px le
+                // long du contour : centre de larête, sans biais de
+                // demi-largeur (symétrie des bords).
+                val cx = (avant.first + apres.first) / 2
+                val cy = (avant.second + apres.second) / 2
                 val distance = hypot((cx - x).toDouble(), (cy - y).toDouble())
                 if (distance < meilleur) meilleur = distance
             } while (mesure.nextContour())
