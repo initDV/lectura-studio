@@ -80,13 +80,26 @@ internal data class PoseRepos(
     val hancheR: Double,
 )
 
+/** `acting()` nul — plan sans cue (ou avant la première). */
+private val ACTING_VIDE = ActingGeste(
+    intensity = 0.0, face = 0.0, gazeX = 0.0, gazeY = 0.0,
+    neck = 0.0, tilt = 0.0, yaw = 0.0, pitch = 0.0,
+    weight = 0.0, hip = 0.0, chest = 0.0, torse = 0.0, appui = 0.0,
+)
+
 /**
- * `AichaMotion.pose()` en plan vide, gain1 : la vie sans geste.
+ * `AichaMotion.pose()` — plan vide, gain1, avec les termes de `acting()`
+ * ([a] et son antériorité de 0,158 s pour l'inertie des cheveux).
  * [portLunettes] : le personnage porte des lunettes (la pièce
  * `lunettes` du fichier contient des enfants, comme le déterminait
  * l'ancien rig).
  */
-internal fun poseRepos(tMs: Long, portLunettes: Boolean): PoseRepos {
+internal fun poseRepos(
+    tMs: Long,
+    portLunettes: Boolean,
+    a: ActingGeste = ACTING_VIDE,
+    aPrecedent: ActingGeste = ACTING_VIDE,
+): PoseRepos {
     val t = tMs / 1000.0
     val activity = smooth(0.0, 0.32, t)
     val foyer = sin(t * 0.91 - 0.32) + 0.27 * sin(t * 1.63)
@@ -107,25 +120,36 @@ internal fun poseRepos(tMs: Long, portLunettes: Boolean): PoseRepos {
     val regard = free(TERMINAL)
     val tourne = regard * smooth(9.85, 10.42, q)
     val bassin = 1.95 * fatigue
-    val repos = activity * (0.64 + 0.36 * cos(0.51 * t - 0.23))
+    // Port de `AichaMotion.pose()` avec les termes de `acting()` : le
+    // repos d'origine n'est jamais « pur » — l'appui du geste module le
+    // repos (1 − .84·bound(a.appui)), qui entre dans le dehanche, donc
+    // dans weight/hip/chest/torse. Le fusionner après coup (base + a)
+    // laissait le torse et le bassin hors référence (8,34 % au souffle).
+    val aAppui = a.appui.coerceIn(0.0, 1.0)
+    val repos = activity * (0.64 + 0.36 * cos(0.51 * t - 0.23)) * (1 - 0.84 * aAppui)
     val dehanche = 2.35 * repos * (1 - appui) + 4.4 * hanche
-    val torse = bound(13 * repos - 27 * hanche, -33.0, 33.0)
+    val torse = bound((a.torse + 13 * repos - 27 * hanche) * (1 - lunettes), -33.0, 33.0)
     val lids = max(0.58 * talon, 0.62 * relache)
 
     val breath = activity * (0.52 * sin(1.83 * t - 0.29) + 0.16 * sin(2.43 * t + 0.30)) +
         5.2 * talon - 8 * relache
-    val weight = activity * 0.88 * foyer + dehanche - 0.5 * lunettes - 4.6 * fatigue
-    val settle = 0.26 * activity * (1 - cos(t * 1.19)) + 1.9 * fatigue + 1.1 * activity
-    val hip = activity * -0.46 * foyer - 0.45 * dehanche + bassin
-    val chest = activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin
-    val neckDeg = 0.64 * tete + 1.35 * tourne
-    val tilt = activity * 0.56 * sin(t * 1.51) + 1.15 * tete - 0.75 * lunettes + 2.15 * hanche
-    val yawDeg = bound(2.4 * tete + 14.6 * tourne - 6.4 * hanche, -19.0, 19.0)
-    val pitchDeg = bound(1.4 * lunettes + 3.4 * fatigue, -13.0, 13.0)
-    val gazeX = bound(coup + 1.72 * regard, -1.8, 1.8)
-    val gazeY = 0.75 * talon + 1.3 * relache + 0.45 * regard
-    val hairL = activity * 0.24 * sin(t * 2.3)
-    val hairR = activity * 0.29 * sin(t * 2.11 + 0.5)
+    val weight = a.weight + activity * 0.88 * foyer + dehanche - 0.5 * lunettes - 4.6 * fatigue
+    val settle = 0.26 * activity * (1 - cos(t * 1.19)) + 1.9 * fatigue +
+        (1.1 * activity + 1.2 * hanche + a.ressort)
+    val hip = a.hip + activity * -0.46 * foyer - 0.45 * dehanche + bassin
+    val chest = a.chest + activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin
+    val neckDeg = a.neck + 0.64 * tete + 1.35 * tourne
+    val tilt = a.tilt + activity * 0.56 * sin(t * 1.51) + 1.15 * tete -
+        0.75 * lunettes + 2.15 * hanche
+    val yawDeg = bound(a.yaw + 2.4 * tete + 14.6 * tourne - 6.4 * hanche, -19.0, 19.0)
+    val pitchDeg = bound(a.pitch + 0.29 * settle + 1.4 * lunettes + 3.4 * fatigue, -13.0, 13.0)
+    val gazeX = bound(a.gazeX + coup + 1.72 * regard, -1.8, 1.8)
+    val gazeY = a.gazeY + 0.75 * talon + 1.3 * relache + 0.45 * regard
+    // Inertie des cheveux : décalage de phase de 0,158 s (v1.1.6).
+    fun phase(v: ActingGeste) = v.tilt + v.neck * 1.65 + v.yaw * 0.21 + v.pitch * 0.25
+    val inertia = bound((phase(aPrecedent) - phase(a)) * 0.94, -5.1, 5.1)
+    val hairL = inertia + activity * 0.24 * sin(t * 2.3)
+    val hairR = 0.79 * inertia + activity * 0.29 * sin(t * 2.11 + 0.5)
     val ajuste = -0.9 * lunettes * pulse(q, GLASSES[1], 3.78, GLASSES[2], 4.23)
     val blinkL = max(lids, blink(t))
     val blinkR = max(lids, blink(t - 0.009))
@@ -187,37 +211,30 @@ private val STRANDS = listOf(-10.0 to -12.0, -12.0 to -8.0, -13.5 to -3.0)
  * (pivots bassin0/77, buste0/72, crâne0/16.9, cou0/28 — coordonnées du
  * viewBox, comme le moteur d'origine qui remplaçait la matrice du nœud).
  *
- * [cue] : la geste active à cet instant — les termes de `acting()` et
- * `hands()` s'ajoutent au repos (port2b.4). Null = repos pur.
+ * [cue] : la geste active à cet instant. Null = le plan du moteur
+ * d'origine insère toujours une cue « ecoute » [0 ; 2,4] (gap() de
+ * planAicha) : pendant les 2,4 premières secondes, le repos est celui
+ * de l'écoute, jamais un repos « pur ».
  */
 fun rigAicha(
     tMs: Long,
     portLunettes: Boolean,
     cue: CueGeste? = null,
 ): Map<String, List<TransfertSvg>> {
-    val base = poseRepos(tMs, portLunettes)
-    val a = actingGeste(cue, tMs / 1000.0)
-    val (mainL, mainR) = handsGeste(cue, tMs / 1000.0)
+    // Cue par défaut du plan vide (v1.1.6) : écoute pendant les2,4 s.
+    val cueEff = cue ?: if (tMs < 2400) CueGeste(0.0, 2.4, "ecoute", 1) else null
+    val t = tMs / 1000.0
+    val a = actingGeste(cueEff, t)
+    val aPrecedent = actingGeste(cueEff, t - 0.158)
+    val p = poseRepos(tMs, portLunettes, a, aPrecedent)
+    val (mainL, mainR) = handsGeste(cueEff, t)
 
-    // Fusion repos + geste : pose() avec marches absentes (libres =1).
-    val p = base.copy(
-        neckDeg = base.neckDeg + a.neck,
-        tilt = base.tilt + a.tilt,
-        yawDeg = bound(base.yawDeg + a.yaw, -19.0, 19.0),
-        pitchDeg = bound(base.pitchDeg + a.pitch, -13.0, 13.0),
-        gazeX = bound(base.gazeX + a.gazeX, -1.8, 1.8),
-        gazeY = base.gazeY + a.gazeY,
-        weight = base.weight + a.weight,
-        hip = base.hip + a.hip,
-        chest = base.chest + a.chest,
-        torse = bound(base.torse + a.torse, -33.0, 33.0),
-    )
-    // Bras : rotation d'épaule et de poignet (warp de manche non porté —
-    // écart assumé, voir l'en-tête de Gestes.kt).
-    val armL = 0.55 + mainL[0]
-    val armR = 0.25 + mainR[0]
-    val wristL = bound(-0.9 + mainL[3] + 5 * base.ourlet, -19.0, 19.0)
-    val wristR = bound(0.3 + mainR[3], -19.0, 19.0)
+    // Bras : formules armL/armR/wristL/wristR de poseAicha (y compris
+    // les contre-points en poids : −.16·weight / +.43·weight / −.41·weight).
+    val armL = 0.55 + mainL[0] - 0.16 * p.weight
+    val armR = 0.25 + mainR[0] + 0.16 * p.weight
+    val wristL = bound(-0.9 + mainL[3] + 0.43 * p.weight + 5 * p.ourlet, -19.0, 19.0)
+    val wristR = bound(0.3 + mainR[3] - 0.41 * p.weight, -19.0, 19.0)
 
     // Tête (AichaGeometry.Head) — origin, angle, échelles.
     val yawRad = p.yawDeg * PI / 180.0
@@ -263,7 +280,10 @@ fun rigAicha(
         TransfertSvg.Matrice(cageC.toFloat(), cageSlope.toFloat(),0f,1f,0f,0f),
     )
     ops["tete"] = listOf(
-        TransfertSvg.Deplacer(0f, originY.toFloat()),
+        // Origine du cou (nx, ny −16.9) : le X n'est pas nul — l'ancien
+        // translate(0.621 −0.181) à t=850 ms ; le figer à0 décalait toute
+        // la tête (≈0,7 % de pixels par pièce du visage).
+        TransfertSvg.Deplacer(nx.toFloat(), originY.toFloat()),
         TransfertSvg.Tourner(angle.toFloat(), 0f, 16.9f),
         TransfertSvg.Deplacer(0f, up.toFloat()),
         TransfertSvg.Etirer(sx.toFloat(), sy.toFloat()),

@@ -184,6 +184,8 @@ internal data class ActingGeste(
     val chest: Double,
     val torse: Double,
     val appui: Double,
+    /** Ressort de « rejouit » (0 pour les autres gestes). */
+    val ressort: Double =0.0,
 )
 
 private fun pulseGeste(t: Double, a: Double, b: Double, c: Double, d: Double): Double =
@@ -224,6 +226,14 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
     val listen = kind == "ecoute"
     val face = pulseGeste(u, .04, .255, .68,1.0)
 
+    // `poids` : même valeur pour le poids et son contre-point de hanche
+    // (v1.1.6 : `hip: -.35 * poids` — le port avait hip figé à0).
+    val poids = side * support * (if (compare) turn else 1.0) * (body?.get(1) ?:2.66)
+    val ressort = if (kind == "rejouit") {
+        intensity * (2.7 * pulseGeste(u,.025,.21,.31,.53) +
+            3.15 * pulseGeste(u,.02,.24,.69,.99))
+    } else0.0
+
     return ActingGeste(
         intensity = intensity,
         face = face,
@@ -233,8 +243,9 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
         tilt = side * skull * head[1] * turn,
         yaw = (side * skull * head[0] * turn).coerceIn(-19.0,19.0),
         pitch = nod * head[2],
-        weight = side * support * (if (compare) turn else 1.0) * (body?.get(1) ?:2.66),
-        hip =0.0,
+        weight = poids,
+        hip = -0.35 * poids,
+        ressort = ressort,
         chest = if (body != null) {
             .42 * (side * support * (if (compare) turn else 1.0) * body[1])
         } else {
