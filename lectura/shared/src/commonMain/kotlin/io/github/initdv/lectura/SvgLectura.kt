@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -99,6 +100,21 @@ sealed class TransfertSvg {
     data class Deplacer(val x: Float, val y: Float) : TransfertSvg()
     data class Etirer(val x: Float, val y: Float) : TransfertSvg()
     data class Tourner(val degres: Float, val pivotX: Float, val pivotY: Float) : TransfertSvg()
+
+    /**
+     * Matrice affine SVG `matrix(a b c d e f)` — x' = a·x + c·y + e,
+     * y' = b·x + d·y + f. Sert aux transforms du fichier (cisaillements
+     * compris) et à la cage du sweat, exactement comme `AichaRig`
+     * (Android) et `rig.js` (web) la construisent.
+     */
+    data class Matrice(
+        val a: Float,
+        val b: Float,
+        val c: Float,
+        val d: Float,
+        val e: Float,
+        val f: Float,
+    ) : TransfertSvg()
 
     /**
      * Pas une transformation : masque le nœud. Sert à la bouche animée —
@@ -567,6 +583,13 @@ private fun lireTransform(el: ElementXml, ctx: ContexteAnalyse): List<TransfertS
                 else -> ctx.avertissements += "rotate : nombre d'arguments invalide"
             }
 
+            "matrix" -> when (args.size) {
+                6 -> ops += TransfertSvg.Matrice(
+                    args[0], args[1], args[2], args[3], args[4], args[5],
+                )
+                else -> ctx.avertissements += "matrix : nombre d'arguments invalide"
+            }
+
             else -> ctx.avertissements += "transformation \"$nom\" inconnue (non appliquée)"
         }
     }
@@ -715,6 +738,21 @@ fun DrawScope.dessiner(
     }
 }
 
+/**
+ * Matrice SVG `matrix(a b c d e f)` en matrice Compose (column-major) :
+ * x' = a·x + c·y + e, y' = b·x + d·y + f.
+ */
+internal fun matriceSvg(op: TransfertSvg.Matrice): Matrix = Matrix().apply {
+    setValues(
+        floatArrayOf(
+            op.a, op.b,0f,0f,
+            op.c, op.d,0f,0f,
+            0f,0f,1f,0f,
+            op.e, op.f,0f,1f,
+        ),
+    )
+}
+
 private fun DrawScope.dessinerNoeud(
     noeud: NoeudSvg,
     overrides: Map<String, List<TransfertSvg>>?,
@@ -732,6 +770,7 @@ private fun DrawScope.dessinerNoeud(
                     is TransfertSvg.Deplacer -> translate(op.x, op.y)
                     is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
                     is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                    is TransfertSvg.Matrice -> transform(matriceSvg(op))
                     is TransfertSvg.Cacher -> Unit // filtré ci-dessus
                 }
             }
@@ -796,6 +835,7 @@ private fun DrawScope.dessinerNoeudCorps(
                             is TransfertSvg.Deplacer -> translate(op.x, op.y)
                             is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
                             is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                            is TransfertSvg.Matrice -> transform(matriceSvg(op))
                             is TransfertSvg.Cacher -> Unit // hors des transforms du fichier
                         }
                     }

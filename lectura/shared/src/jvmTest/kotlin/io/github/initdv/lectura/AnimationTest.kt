@@ -49,6 +49,10 @@ class AnimationTest : TestDeBase() {
                         is TransfertSvg.Etirer -> {
                             assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece échelle finie à t=$t")
                         }
+                        is TransfertSvg.Matrice -> {
+                                val finies = listOf(op.a, op.b, op.c, op.d, op.e, op.f)
+                                assertTrue(finies.all { !it.isNaN() && !it.isInfinite() }, "$piece matrice finie")
+                        }
                         is TransfertSvg.Cacher -> {
                             // Masquage sans géométrie : le robot n'en
                             // produit pas, mais le when doit rester

@@ -63,6 +63,10 @@ class ReposAichaTest : TestDeBase() {
                             assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece s t=$t")
                             assertTrue(op.x > 0f && op.y > -1f, "$piece échelle négative t=$t")
                         }
+                        is TransfertSvg.Matrice -> {
+                                val finies = listOf(op.a, op.b, op.c, op.d, op.e, op.f)
+                                assertTrue(finies.all { !it.isNaN() && !it.isInfinite() }, "$piece matrice finie")
+                        }
                         is TransfertSvg.Cacher -> {
                             // Le repos ne masque rien : la branche existe
                             // pour l'exhaustivité du sealed et le prouve.

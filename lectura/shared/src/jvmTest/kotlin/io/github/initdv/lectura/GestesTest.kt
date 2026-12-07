@@ -104,6 +104,12 @@ class GestesTest : TestDeBase() {
                             assertTrue(!op.degres.isNaN(), "$piece angle NaN")
                         is TransfertSvg.Etirer ->
                             assertTrue(!op.x.isNaN() && !op.y.isNaN(), "$piece échelle NaN")
+                        is TransfertSvg.Matrice ->
+                            assertTrue(
+                                listOf(op.a, op.b, op.c, op.d, op.e, op.f)
+                                    .all { !it.isNaN() && !it.isInfinite() },
+                                "$piece matrice finie",
+                            )
                         is TransfertSvg.Cacher -> Unit
                     }
                 }

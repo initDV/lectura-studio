@@ -233,7 +233,10 @@ fun rigAicha(
     val rx = 1 - 0.059 * abs(p.yawDeg) / 20
     val ry = 1 - 0.006 * h
 
-    // Cage du sweat (AichaGeometry.Cage) : matrice [c 0 0 / 0 slope1 / 0 0 1].
+    // Cage du sweat (AichaGeometry.Cage) : matrice [c 0 / pente 1] —
+    // exactement `setValues{c,0,0, pente,1,0}` d'AichaRig : le pente est
+    // un CISAILLEMENT vertical (scaleY reste1). Lire la matrice comme un
+    // scale écrasait le torse à ~0 : le sweat disparaissait.
     val torseRad = p.torse * PI / 180.0
     val cageC = cos(torseRad)
     val cageSlope = 0.38 * sin(torseRad)
@@ -248,13 +251,16 @@ fun rigAicha(
         TransfertSvg.Deplacer(0f, (0.8 * p.settle).toFloat()),
         TransfertSvg.Tourner(p.chest.toFloat(), 0f, 72f),
     )
+    // Ordre d'AichaRig : cage d'abord, puis `preScale(breath,0,72)` —
+    // en liste SVG (premier = à gauche du produit) : T72 · S · T-72 · Cage.
     ops["sweat"] = listOf(
-        TransfertSvg.Etirer(cageC.toFloat(), cageSlope.toFloat()),
-        TransfertSvg.Deplacer(0f, 1f),
+        TransfertSvg.Deplacer(0f, 72f),
         TransfertSvg.Etirer(
             (1 + 0.0086 * p.breath).toFloat(),
             (1 + 0.0105 * p.breath).toFloat(),
         ),
+        TransfertSvg.Deplacer(0f, -72f),
+        TransfertSvg.Matrice(cageC.toFloat(), cageSlope.toFloat(),0f,1f,0f,0f),
     )
     ops["tete"] = listOf(
         TransfertSvg.Deplacer(0f, originY.toFloat()),
@@ -269,6 +275,13 @@ fun rigAicha(
     if (portLunettes) {
         ops["lunettes"] = listOf(TransfertSvg.Deplacer(0f, p.ajuste.toFloat()))
     }
+
+    // Profils de construction : masqués par l'ancien moteur dès l'init
+    // (`set('profil-l', { display:'none' })` d'AichaRig/rig.js). Sans
+    // cela, les <use href="#handL"> restent visibles — petits traits
+    // parasites près du casque.
+    ops["profil-l"] = listOf(TransfertSvg.Cacher)
+    ops["profil-r"] = listOf(TransfertSvg.Cacher)
 
     // Regard : l'iris droit vit dans le repère miroir de son œil.
     val gx = p.gazeX.toFloat()

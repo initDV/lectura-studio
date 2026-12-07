@@ -198,6 +198,7 @@ fun DrawScope.dessinerCoucheBouche(
                     is TransfertSvg.Deplacer -> translate(op.x, op.y)
                     is TransfertSvg.Etirer -> scale(op.x, op.y, pivot = Offset.Zero)
                     is TransfertSvg.Tourner -> rotate(op.degres, Offset(op.pivotX, op.pivotY))
+                    is TransfertSvg.Matrice -> transform(matriceSvg(op))
                     is TransfertSvg.Cacher -> Unit
                 }
             }
