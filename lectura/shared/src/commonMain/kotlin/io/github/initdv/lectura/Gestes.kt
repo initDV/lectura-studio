@@ -232,7 +232,9 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
     val ressort = if (kind == "rejouit") {
         intensity * (2.7 * pulseGeste(u,.025,.21,.31,.53) +
             3.15 * pulseGeste(u,.02,.24,.69,.99))
-    } else0.0
+    } else {
+        0.0
+    }
 
     return ActingGeste(
         intensity = intensity,
