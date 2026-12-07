@@ -23,6 +23,12 @@ kotlin {
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
+        // Les .java de src/androidMain/java (ancien moteur v1.1.6) sont
+        // ignorés par défaut par le plugin KMP-AGP9 : sans ceci, ils ne
+        // sont jamais compilés par javac et les classes manquent à
+        // l'AAR (doc officielle « Enable Java compilation »).
+        withJava()
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
