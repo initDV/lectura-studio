@@ -133,7 +133,10 @@ fi
 #6. En cas d'échec Gradle, rejouer la fin du journal en annotation
 #   (le journal lui-même n'est pas consultable de l'extérieur).
 if [ "$code" -ne 0 ]; then
-  KO=$(grep -E "FAILED|AssertionError|Exception|What went wrong|error:" journal-banc.txt | head -8 | tr '\n' '~')
+  # `e:` = erreurs du compilateur Kotlin : sans elles dans le pattern,
+  # un échec de compilation est illisible depuis l'extérieur (accord
+  # du 7 décembre pour élargir ce grep).
+  KO=$(grep -E "^e: |Kotlin compiler|FAILED|AssertionError|Exception|What went wrong|error:" journal-banc.txt | head -8 | tr '\n' '~')
   echo "::error title=Tests d'instrumentation::code $code — ${KO:-(voir artefact journal-banc.txt):0:1200}"
 fi
 exit "$code"
