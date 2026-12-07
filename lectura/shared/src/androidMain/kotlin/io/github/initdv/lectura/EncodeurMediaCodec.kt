@@ -354,7 +354,10 @@ object EncodeurMediaCodec : Encodeur {
                 )
                 val configs = arrayOfNulls<EGLConfig>(1)
                 val compteur = IntArray(1)
-                requiert(EGL14.eglChooseConfig(display, spec,0, configs,0,1, compteur,1) && compteur[0] ==1)
+                // Dernier argument = décalage dans `compteur` (0, comme
+                // MediaExport) : passer1 sur un tableau de taille1 fait
+                // échouer eglChooseConfig (« length - num_configOffset < 1 »).
+                requiert(EGL14.eglChooseConfig(display, spec,0, configs,0,1, compteur,0) && compteur[0] ==1)
                 context = EGL14.eglCreateContext(
                     display, configs[0], EGL14.EGL_NO_CONTEXT,
                     intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION,2, EGL14.EGL_NONE),0,
