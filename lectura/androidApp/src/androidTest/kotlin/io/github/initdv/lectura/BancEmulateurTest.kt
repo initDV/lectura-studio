@@ -344,7 +344,13 @@ class BancEmulateurTest {
      * cette distance grandirait.
      */
     private fun distanceAuTracé(node: Svg.Node, x: Float, y: Float): Double {
-        val points = mutableListOf<Pair<Double, Double>>()
+        // Pour chaque sous-tracé : point le plus proche de la main,
+        // puis barycentre de l'extrémité — les points du contour à
+        // ±5 px le LONG du contour autour de ce point. Fenêtre
+        // paramétrique (et non euclidienne) : elle couvre l'arête du
+        // bout du manche avec ses deux bords symétriques, dont le
+        // barycentre tombe sur l'axe — la demi-largeur s'annule.
+        var meilleur = Double.MAX_VALUE
         val aVisiter = ArrayDeque<Svg.Node>()
         aVisiter.add(node)
         while (aVisiter.isNotEmpty()) {
@@ -357,45 +363,34 @@ class BancEmulateurTest {
             val point = FloatArray(2)
             do {
                 val longueur = mesure.length
+                if (longueur <= 0f) continue
+                val echantillon = mutableListOf<Triple<Float, Float, Float>>()
                 var d = 0f
                 while (d <= longueur) {
                     if (mesure.getPosTan(d, point, null)) {
                         monde.mapPoints(point)
-                        points += point[0].toDouble() to point[1].toDouble()
+                        echantillon += Triple(point[0], point[1], d)
                     }
                     d += 1f
                 }
+                if (echantillon.isEmpty()) continue
+                val proche = echantillon.minBy { (px, py, _) -> hypot((px - x).toDouble(), (py - y).toDouble()) }
+                val dStar = proche.third
+                val fenetre = echantillon.filter { (_, _, d) ->
+                    val ecart = kotlin.math.abs(d - dStar)
+                    minOf(ecart, longueur - ecart) <= 5f
+                }
+                if (fenetre.size < 2) continue
+                val cx = fenetre.map { it.first }.average()
+                val cy = fenetre.map { it.second }.average()
+                val distance = hypot((cx - x).toDouble(), (cy - y).toDouble())
+                if (distance < meilleur) meilleur = distance
             } while (mesure.nextContour())
         }
-        if (points.isEmpty()) {
+        if (meilleur == Double.MAX_VALUE) {
             error("aucun tracé mesurable sous ${node.attr("id")}")
         }
-        // L'extrémité du manche est un arc autour de l'axe du poignet :
-        // comparer la main au contour le plus proche mesurerait la
-        // demi-largeur du manche (biais). On isole les points de
-        // l'arc (fenêtre de1 px autour du minimum) et on prend leur
-        // milieu — pour un bout en demi-cercle, le milieu des deux bouts
-        // de l'arc est le centre de l'axe, sans biais de largeur.
-        val distances = points.map { (px, py) -> hypot(px - x, py - y) }
-        val min = distances.min()
-        val arc = points.filterIndexed { i, _ -> distances[i] <= min + 1.0 }
-        if (arc.size < 2) return min
-        var ax = 0.0
-        var ay = 0.0
-        var bx = 0.0
-        var by = 0.0
-        var plusLoin = -1.0
-        for (i in arc.indices) {
-            for (j in i + 1 until arc.size) {
-                val d = hypot(arc[i].first - arc[j].first, arc[i].second - arc[j].second)
-                if (d > plusLoin) {
-                    plusLoin = d
-                    ax = arc[i].first; ay = arc[i].second
-                    bx = arc[j].first; by = arc[j].second
-                }
-            }
-        }
-        return hypot((ax + bx) / 2 - x, (ay + by) / 2 - y)
+        return meilleur
     }
 
     // ---------------------------------------------------------------- export
