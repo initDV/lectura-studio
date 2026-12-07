@@ -34,6 +34,12 @@ kotlin {
     }
 
     sourceSets {
+        // L'ancien moteur Java v1.1.6 (copié tel quel) vit dans
+        // src/androidMain/java : le compilateur KMP ne lit que kotlin/
+        // par défaut, il faut lui donner ce dossier pour résoudre les
+        // classes inter-langage. AGP compile les .java de son côté.
+        getByName("androidMain").kotlin.srcDir("src/androidMain/java")
+
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)
