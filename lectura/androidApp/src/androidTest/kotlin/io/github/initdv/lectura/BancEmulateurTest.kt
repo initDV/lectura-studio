@@ -262,7 +262,7 @@ class BancEmulateurTest {
                 id,
                 JSONObject()
                     .put("var_os_px", arrondi(maxVarOs))
-                    .put("hanche_cheville_min_px", arrondi(porteeMin))
+                    .put("hanche_cheville_min_px", arrondi(if (porteeMin == Double.MAX_VALUE) 0.0 else porteeMin))
                     .put("hanche_cheville_max_px", arrondi(porteeMax)),
             )
             if (maxMain > pireMain) {
@@ -337,28 +337,39 @@ class BancEmulateurTest {
     }
 
     /**
-     * Distance (px) entre le point `x,y` (monde) et le tracé de `node`
-     * (aussi rapporté au monde) — le tracé du manche, réécrit à chaque
-     * frame par le rig, se termine au niveau du poignet : si la main
-     * décrochait, cette distance grandirait.
+     * Distance (px) entre le point `x,y` (monde) et les tracés de `node`
+     * (aussi rapportés au monde) — le manche est un groupe dont les
+     * enfants `path` sont réécrits à chaque frame par le rig ; c'est ce
+     * tracé qui se termine au niveau du poignet : si la main décrochait,
+     * cette distance grandirait.
      */
     private fun distanceAuTracé(node: Svg.Node, x: Float, y: Float): Double {
-        val path = node.outline() ?: return Double.MAX_VALUE
-        val monde = matriceMonde(node)
-        val mesure = PathMeasure(path, false)
-        val point = FloatArray(2)
         var min = Double.MAX_VALUE
-        do {
-            val longueur = mesure.length
-            var d = 0f
-            while (d <= longueur) {
-                if (mesure.getPosTan(d, point, null)) {
-                    monde.mapPoints(point)
-                    min = minOf(min, hypot((point[0] - x).toDouble(), (point[1] - y).toDouble()))
+        val aVisiter = ArrayDeque<Svg.Node>()
+        aVisiter.add(node)
+        while (aVisiter.isNotEmpty()) {
+            val courant = aVisiter.removeFirst()
+            for (enfant in courant.children) aVisiter.add(enfant)
+            val path = courant.outline() ?: continue
+            if (path.isEmpty) continue
+            val monde = matriceMonde(courant)
+            val mesure = PathMeasure(path, false)
+            val point = FloatArray(2)
+            do {
+                val longueur = mesure.length
+                var d = 0f
+                while (d <= longueur) {
+                    if (mesure.getPosTan(d, point, null)) {
+                        monde.mapPoints(point)
+                        min = minOf(min, hypot((point[0] - x).toDouble(), (point[1] - y).toDouble()))
+                    }
+                    d += 1f
                 }
-                d += 1f
-            }
-        } while (mesure.nextContour())
+            } while (mesure.nextContour())
+        }
+        if (min == Double.MAX_VALUE) {
+            error("aucun tracé mesurable sous ${node.attr("id")}")
+        }
         return min
     }
 
