@@ -70,10 +70,28 @@ fi
 
 #3. Tests d'instrumentation : rendu vs références v1.1.6, ancrage des
 #   manches, export de2 s, contrôle du MP4.
+#   On construit et installe NOUS-MÊMES les APK puis on pilote
+#   `am instrument` : la tâche Gradle connected* désinstalle l'app
+#   après le test, ce qui rendait impossible la récupération des
+#   résultats par run-as.
 cd lectura || exit 1
 code=0
-gradle :androidApp:connectedDebugAndroidTest --no-daemon > ../journal-banc.txt 2>&1 || code=$?
+gradle :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --no-daemon > ../journal-banc.txt 2>&1 || code=$?
 cd .. || exit 1
+if [ "$code" -eq 0 ]; then
+  adb install -r lectura/androidApp/build/outputs/apk/debug/androidApp-debug.apk >> journal-banc.txt 2>&1 || code=$?
+  adb install -r lectura/androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk >> journal-banc.txt 2>&1 || code=$?
+fi
+if [ "$code" -eq 0 ]; then
+  adb shell am instrument -w -r \
+    -e class io.github.initdv.lectura.BancEmulateurTest \
+    io.github.initdv.lectura.test/androidx.test.runner.AndroidJUnitRunner \
+    >> journal-banc.txt 2>&1 || code=$?
+  # `am instrument` renvoie0 même quand un test échoue : le journal tranche.
+  if grep -qE "FAILURES!!!|AssertionError|shortMsg=" journal-banc.txt; then
+    code=1
+  fi
+fi
 
 #4. Récupérer les résultats (le test les écrit dans files/ de l'app).
 pull() { # $1 fichier distant, $2 local
