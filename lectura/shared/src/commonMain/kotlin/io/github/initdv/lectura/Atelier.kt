@@ -254,10 +254,10 @@ fun Scene(
             // le temps réel du projet, et la scène s'ouvre sur le repos
             // exact — la parole, si elle démarre plus tard, repart de zéro.
             val horlogeVie = remember { HorlogeVie() }
-            // La fatigue de fond (état réglé ou, plus tard, humeur de la
-            // catégorie3) est lue à la dernière valeur SANS relancer la
-            // boucle : un changement de fatigue ne doit pas remettre
-            // l'ennui à zéro.
+            // La fatigue de fond (état réglé) est lue à la dernière valeur
+            // SANS relancer la boucle : un changement de fatigue ne doit pas
+            // remettre l'ennui à zéro.
+            val fatigueCourante = rememberUpdatedState(etat.fatigue)
             // Catégorie3 : l'état affectif combine l'humeur de fond (réglée)
             // et l'émotion lue dans le texte — les deux à la fois.
             val affect = remember(etat.humeur, etat.texteScene) {
