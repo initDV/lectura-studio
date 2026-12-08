@@ -50,8 +50,9 @@ actual fun DessinPersonnage(
 
     if (document == null) {
         // Filet : catalogue absent — le dessin maison, validé depuis le
-        // premier jour, prend le relais.
-        RobotLectura(modifier = modifier)
+        // premier jour, prend le relais. Sa bouche suit le niveau de la
+        // lecture, comme les lectrices.
+        RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
         return
     }
 

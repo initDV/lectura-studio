@@ -1,5 +1,6 @@
 package io.github.initdv.lectura
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,28 +8,43 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /**
  * Contenus des menus de la phase A.
@@ -46,12 +62,18 @@ private const val VERSION = "0.2.0"
 
 /**
  * Menu Projet : nom, texte de la scène, lecture de l'aperçu, export vidéo
- * et actions de base.
+ * et actions de base — regroupé en **trois cartes arrondies** :
+ * « Projet », « Texte de la scène » et « Actions ».
  *
  * Le texte est [texteScene] lui-même, sans état local — la même donnée que
  * le menu Texte, dans les deux sens. La lecture pilote l'[EtatAudio] de
  * l'atelier (gestes, bouche, piste importée) et l'export réutilise
  * l'[ExportEtat] et le moteur du menu Export, à l'identique.
+ *
+ * Sans rien à jouer (ni texte ni audio), le panneau le dit clairement
+ * plutôt que de laisser un clic muet ; pendant la lecture, le bouton
+ * devient « Arrêter » et une barre de progression montre le temps
+ * écoulé sur la durée du WAV.
  */
 @Composable
 fun ContenuProjet(
@@ -63,98 +85,142 @@ fun ContenuProjet(
 ) {
     var nom by remember { mutableStateOf("Nouveau projet") }
     var retour by remember { mutableStateOf("") }
+    val rienAJouer = texteScene.isBlank() && !audio.charge && !audio.enLecture
 
-    TitreBloc("Nom du projet")
-    ChampTexte(valeur = nom, onValeur = { nom = it })
-
-    Spacer(Modifier.height(18.dp))
-    TitreBloc("Texte de la scène")
-    ZoneTexteScene(valeur = texteScene, onValeur = onTexteScene)
-    Spacer(Modifier.height(5.dp))
-    Text(
-        text = "La même donnée que le menu Texte : ce qui est écrit ici " +
-            "apparaît là-bas, et l'inverse. Le collage du presse-papiers " +
-            "est pris en compte.",
-        color = Sourdine,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-    )
-
-    Spacer(Modifier.height(18.dp))
-    TitreBloc("Lecture")
-    RangeeActions(
-        listOf(
-            (if (audio.enLecture) "Arrêter" else "Lire") to {
-                if (audio.charge || audio.enLecture) {
-                    audio.basculerLecture()
-                    retour = if (audio.enLecture) {
-                        "Lecture en cours : gestes, bouche et audio synchronisés."
-                    } else {
-                        "Lecture arrêtée."
-                    }
-                } else {
-                    retour = "Aucun audio importé — importez un WAV dans le " +
-                        "menu Son : la bouche et la durée le suivent."
-                }
-            },
-        ),
-    )
-
-    Spacer(Modifier.height(18.dp))
-    TitreBloc("Export vidéo")
-    when {
-        export is ExportEtat.EnCours -> Text(
-            text = "Export en cours… ${(export.progression * 100).toInt()} %",
-            color = Violet,
-            fontSize = 12.sp,
+    // ------------------------------------------------------------- Projet
+    Encart(titre = "Projet") {
+        ChampTexte(valeur = nom, onValeur = { nom = it })
+        Spacer(Modifier.height(8.dp))
+        RangeeActions(
+            listOf(
+                "Nouveau" to { retour = "Projet vide préparé en mémoire." },
+                "Ouvrir" to { retour = "L'ouverture d'un fichier viendra avec le moteur." },
+                "Sauvegarder le projet" to {
+                    retour = "L'enregistrement sur disque viendra avec le moteur."
+                },
+            ),
         )
-        else -> BoutonLarge(texte = "Enregistrer", onClic = onDemarrerExport)
     }
-    when (val e = export) {
-        is ExportEtat.Termine -> {
-            Spacer(Modifier.height(6.dp))
+
+    Spacer(Modifier.height(14.dp))
+
+    // -------------------------------------------------- Texte de la scène
+    Encart(titre = "Texte de la scène") {
+        ZoneTexteScene(valeur = texteScene, onValeur = onTexteScene)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "Vidéo enregistrée : ${e.fichier}",
-                color = VertExport,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
+                text = "${texteScene.length} caractères",
+                color = Sourdine,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.weight(1f))
+            BoutonMini(texte = "Coller", onClic = {
+                val duPressePapiers = LocalClipboardManager.current.getText()?.text
+                if (duPressePapiers.isNullOrEmpty()) {
+                    retour = "Le presse-papiers est vide."
+                } else {
+                    onTexteScene(texteScene + duPressePapiers)
+                    retour = "Texte collé depuis le presse-papiers."
+                }
+            })
+            Spacer(Modifier.width(6.dp))
+            BoutonMini(texte = "Effacer", onClic = {
+                onTexteScene("")
+                retour = "Texte effacé."
+            })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "La même donnée que le menu Texte : ce qui est écrit ici " +
+                "apparaît là-bas, et l'inverse. Le collage du presse-papiers " +
+                "est pris en compte.",
+            color = Sourdine,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+        )
+    }
+
+    Spacer(Modifier.height(14.dp))
+
+    // ------------------------------------------------------------- Actions
+    Encart(titre = "Actions") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BoutonLire(
+                audio = audio,
+                texteScene = texteScene,
+                onRetour = { retour = it },
+            )
+            BoutonEnregistrer(
+                onClic = onDemarrerExport,
+                actif = export !is ExportEtat.EnCours,
             )
         }
-        is ExportEtat.Echec -> {
-            Spacer(Modifier.height(6.dp))
-            Text(text = e.message, color = RougeExport, fontSize = 11.sp)
+
+        if (audio.enLecture) {
+            Spacer(Modifier.height(10.dp))
+            ProgressionLecture(audio = audio)
         }
-        else -> Unit
+
+        if (rienAJouer) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Écris un texte ou importe un audio d'abord",
+                color = RougeExport,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.testTag("rien-a-jouer"),
+            )
+        }
+
+        when (export) {
+            is ExportEtat.EnCours -> {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Export en cours… ${(export.progression * 100).toInt()} %",
+                    color = Violet,
+                    fontSize = 12.sp,
+                )
+            }
+            is ExportEtat.Termine -> {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Vidéo enregistrée : ${export.fichier}",
+                    color = VertExport,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+            }
+            is ExportEtat.Echec -> {
+                Spacer(Modifier.height(8.dp))
+                Text(text = export.message, color = RougeExport, fontSize = 11.sp)
+            }
+            else -> Unit
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Même moteur que le menu Export : scène rendue image par " +
+                "image en1080×1920 vertical, puis encodée.",
+            color = Sourdine,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+        )
+
+        if (retour.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(retour, color = Sourdine, fontSize = 11.sp, lineHeight = 15.sp)
+        }
     }
-    Spacer(Modifier.height(5.dp))
-    Text(
-        text = "Même moteur que le menu Export : scène rendue image par " +
-            "image en1080×1920 vertical, puis encodée.",
-        color = Sourdine,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-    )
 
-    Spacer(Modifier.height(18.dp))
-    TitreBloc("Actions")
-
-    RangeeActions(
-        listOf(
-            "Nouveau" to { retour = "Projet vide préparé en mémoire." },
-            "Ouvrir" to { retour = "L'ouverture d'un fichier viendra avec le moteur." },
-            "Sauvegarder le projet" to { retour = "L'enregistrement sur disque viendra avec le moteur." },
-        ),
-    )
-
-    if (retour.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        Text(retour, color = Sourdine, fontSize = 11.sp, lineHeight = 15.sp)
-    }
-
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(14.dp))
     TitreBloc("État")
     Text(
-        text = "Ce projet n'existe qu'en mémoire. Rien n'a encore été écrit sur le disque.",
+        text = "Ce projet n'existe qu'en mémoire. Rien n'a encore été écrit " +
+            "sur le disque.",
         color = Sourdine,
         fontSize = 11.sp,
         lineHeight = 16.sp,
@@ -163,8 +229,9 @@ fun ContenuProjet(
 
 /**
  * Grande zone de saisie du texte de la scène : multiligne, sans limite de
- * hauteur fixe (elle grandit avec le texte), et le collage du presse-papiers
- * est celui de [BasicTextField] — natif sur les trois plateformes.
+ * hauteur fixe (elle grandit avec le texte), texte d'exemple en grisé tant
+ * qu'elle est vide, et le collage du presse-papiers est celui de
+ * [BasicTextField] — natif sur les trois plateformes.
  */
 @Composable
 private fun ZoneTexteScene(valeur: String, onValeur: (String) -> Unit) {
@@ -173,9 +240,22 @@ private fun ZoneTexteScene(valeur: String, onValeur: (String) -> Unit) {
         onValueChange = onValeur,
         textStyle = TextStyle(color = Texte, fontSize = 12.sp, lineHeight = 17.sp),
         cursorBrush = SolidColor(Violet),
+        decorationBox = { champ ->
+            Box {
+                if (valeur.isEmpty()) {
+                    Text(
+                        text = EXEMPLE_TEXTE,
+                        color = Sourdine.copy(alpha = 0.65f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+                champ()
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 150.dp)
+            .heightIn(min = 120.dp)
             .background(Carte, RoundedCornerShape(8.dp))
             .border(1.dp, Bord, RoundedCornerShape(8.dp))
             .padding(10.dp)
@@ -183,18 +263,265 @@ private fun ZoneTexteScene(valeur: String, onValeur: (String) -> Unit) {
     )
 }
 
-/** Bouton large pleine largeur (action principale d'un bloc). */
+/** Texte d'exemple grisé dans la zone de la scène, tant qu'elle est vide. */
+private const val EXEMPLE_TEXTE =
+    "Exemple : Bonjour ! Aujourd'hui, nous allons découvrir les personnages…"
+
+// ----------------------------------------------------------------- Actions
+
+/**
+ * Bouton Lire / Arrêter : grand bouton à icône de lecture. S'il n'y a
+ * vraiment rien à jouer, le clic dit exactement ce qui manque au lieu de
+ * ne rien faire.
+ */
 @Composable
-private fun BoutonLarge(texte: String, onClic: () -> Unit) {
+private fun RowScope.BoutonLire(
+    audio: EtatAudio,
+    texteScene: String,
+    onRetour: (String) -> Unit,
+) {
+    val enLecture = audio.enLecture
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .background(Violet, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClic)
-            .padding(vertical = 9.dp),
+            .weight(1f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (enLecture) Carte else Texte,
+                RoundedCornerShape(10.dp),
+            )
+            .then(
+                if (enLecture) {
+                    Modifier.border(1.dp, RougeExport, RoundedCornerShape(10.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .clickable {
+                when {
+                    enLecture -> {
+                        audio.basculerLecture()
+                        onRetour("Lecture arrêtée.")
+                    }
+                    audio.charge -> {
+                        audio.basculerLecture()
+                        onRetour(
+                            "Lecture en cours : gestes, bouche et audio " +
+                                "synchronisés.",
+                        )
+                    }
+                    texteScene.isBlank() -> {
+                        onRetour("Écris un texte ou importe un audio d'abord")
+                    }
+                    else -> {
+                        onRetour(
+                            "Importe un audio dans le menu Son pour entendre " +
+                                "la lecture.",
+                        )
+                    }
+                }
+            }
+            .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texte, color = Fond, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (enLecture) {
+                IcArret(couleur = RougeExport)
+            } else {
+                IcLecture(couleur = Fond)
+            }
+            Text(
+                text = if (enLecture) "Arrêter" else "Lire",
+                color = if (enLecture) Texte else Fond,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/** Bouton Enregistrer : grand bouton violet à icône de caméra. */
+@Composable
+private fun RowScope.BoutonEnregistrer(onClic: () -> Unit, actif: Boolean) {
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (actif) Violet else Violet.copy(alpha = 0.45f),
+                RoundedCornerShape(10.dp),
+            )
+            .clickable(enabled = actif, onClick = onClic)
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IcCamera(couleur = Fond)
+            Text(
+                text = "Enregistrer",
+                color = Fond,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/**
+ * Barre de progression de la lecture : temps écoulé sur la durée du WAV,
+ * mise à jour en temps réel pendant que [EtatAudio.enLecture] est vrai.
+ */
+@Composable
+private fun ProgressionLecture(audio: EtatAudio) {
+    var position by remember { mutableStateOf(0L) }
+    LaunchedEffect(audio) {
+        while (audio.enLecture) {
+            position = audio.positionMs()
+            delay(120)
+        }
+        position = 0L
+    }
+    val duree = audio.dureeMs
+    val avance = if (duree > 0) {
+        (position.toFloat() / duree.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("progression-lecture"),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(texteTemps(position), color = Texte, fontSize = 10.sp)
+            Spacer(Modifier.weight(1f))
+            Text(texteTemps(duree), color = Sourdine, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .background(Bord, RoundedCornerShape(3.dp)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(avance)
+                    .background(Violet, RoundedCornerShape(3.dp)),
+            )
+        }
+    }
+}
+
+/** «0:04 » — temps en minutes:secondes. */
+private fun texteTemps(ms: Long): String {
+    val s = ms / 1000
+    val reste = (s % 60).toString().padStart(2, '0')
+    return "${s / 60}:$reste"
+}
+
+// ----------------------------------------------------------------- Icônes
+
+/** Triangle de lecture, dessiné au trait comme les pictogrammes du menu. */
+@Composable
+private fun IcLecture(couleur: Color, taille: Dp = 13.dp) {
+    Canvas(Modifier.size(taille)) {
+        val path = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, size.height / 2f)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(path, couleur, style = Fill)
+    }
+}
+
+/** Carré d'arrêt. */
+@Composable
+private fun IcArret(couleur: Color, taille: Dp = 12.dp) {
+    Canvas(Modifier.size(taille)) {
+        val m = size.width * 0.16f
+        drawRect(
+            color = couleur,
+            topLeft = Offset(m, m),
+            size = Size(size.width - 2 * m, size.height - 2 * m),
+            cornerRadius = CornerRadius(2f, 2f),
+        )
+    }
+}
+
+/** Caméra d'enregistrement : corps arrondi, viseur, bosse. */
+@Composable
+private fun IcCamera(couleur: Color, taille: Dp = 15.dp) {
+    Canvas(Modifier.size(taille)) {
+        val w = size.width
+        val h = size.height
+        val trait = Stroke(width = w * 0.13f)
+        drawRoundRect(
+            color = couleur,
+            topLeft = Offset(0f, h * 0.30f),
+            size = Size(w, h * 0.70f),
+            cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
+            style = trait,
+        )
+        drawRect(
+            color = couleur,
+            topLeft = Offset(w * 0.26f, h * 0.16f),
+            size = Size(w * 0.30f, h * 0.16f),
+            style = trait,
+        )
+        drawCircle(
+            color = couleur,
+            radius = w * 0.20f,
+            center = Offset(w / 2f, h * 0.65f),
+            style = trait,
+        )
+    }
+}
+
+// ----------------------------------------------------------------- Briques
+
+/**
+ * Carte arrondie du menu Projet : titre en petites capitales puis le
+ * contenu, sur le fond `Carte` de l'application.
+ */
+@Composable
+private fun Encart(titre: String, contenu: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Carte, RoundedCornerShape(14.dp))
+            .border(1.dp, Bord, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+    ) {
+        Text(
+            text = titre.uppercase(),
+            color = Sourdine,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        contenu()
+    }
+}
+
+/** Petit bouton de seconde ligne (Coller, Effacer). */
+@Composable
+private fun BoutonMini(texte: String, onClic: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .background(Carte, RoundedCornerShape(8.dp))
+            .border(1.dp, Bord, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClic)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(texte, color = Texte, fontSize = 11.sp)
     }
 }
 

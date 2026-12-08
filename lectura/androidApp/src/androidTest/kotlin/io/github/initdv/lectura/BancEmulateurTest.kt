@@ -131,11 +131,16 @@ class BancEmulateurTest {
     }
 
     /**
-     * Menu Projet : les deux boutons demandés, vérifiés par clics réels —
-     *  1. texte de la scène : source unique avec le menu Texte (aller-
-     *     retour) et collage depuis le presse-papiers ;
-     *  2. « Lire » lance la lecture (et « Arrêter » l'arrête) ;
-     *  3. « Enregistrer » lance l'export vertical — bandeau progression +
+     * Menu Projet : les boutons demandés, vérifiés par clics réels —
+     *  1. sans rien à jouer, « Lire » affiche « Écris un texte ou importe
+     *     un audio d'abord » (jamais un clic muet) ;
+     *  2. texte de la scène : source unique avec le menu Texte (aller-
+     *     retour), boutons « Effacer » / « Coller » et collage depuis le
+     *     presse-papiers ;
+     *  3. texte sans audio : « Lire » dit d'importer un audio ;
+     *  4. « Lire » lance la lecture (barre de progression + temps) et
+     *     « Arrêter » l'arrête ;
+     *  5. « Enregistrer » lance l'export vertical — bandeau progression +
      *     temps estimé, puis chemin du fichier et MP4 de2 s publié.
      */
     @Test
@@ -597,9 +602,9 @@ class BancEmulateurTest {
      * l'export de contrôle dure exactement2 s, comme demandé.
      */
     private fun phaseMenuProjet() {
+        // Le WAV est chargé plus tard, après les vérifs « rien à jouer » :
+        // sans audio et sans texte, le bouton Lire doit dire ce qui manque.
         val audio = EtatAudio()
-        audio.charger("banc-2s.wav", wavDeuxSecondes())
-        assertTrue("WAV de2 s refusé par decoderWav", audio.charge)
 
         // L'atelier tourne en boucles de frames permanentes (niveau vocal,
         // export) : l'UI ne serait jamais « idle » et chaque interaction
@@ -620,10 +625,37 @@ class BancEmulateurTest {
                 }
             }
 
-            // ---1. Texte de la scène : source unique + collage ----------
+            // ---1. Rien à jouer : message clair au lieu d'un clic muet ---
             attendreReel(15_000, "champ texte-scene affiché") {
                 compose.onAllNodes(hasTestTag("texte-scene")).fetchSemanticsNodes().isNotEmpty()
             }
+            attendreReel(
+                5_000,
+                "message « Écris un texte ou importe un audio d'abord »",
+                diagnostic = {
+                    "nœuds=" + compose
+                        .onAllNodesWithText("Écris un texte ou importe un audio d'abord")
+                        .fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("Écris un texte ou importe un audio d'abord")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            cliquer(compose.onNodeWithText("Lire"))
+            attendreReel(
+                5_000,
+                "clic Lire sur page vide : même message dans le retour",
+                diagnostic = {
+                    "nœuds=" + compose
+                        .onAllNodesWithText("Écris un texte ou importe un audio d'abord")
+                        .fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("Écris un texte ou importe un audio d'abord")
+                    .fetchSemanticsNodes().size >= 2
+            }
+
+            // ---2. Texte de la scène : source unique + collage ----------
             val champ = compose.onNode(hasTestTag("texte-scene"))
             // Clic d'abord : sans focus, InsertTextAtCursor est ignoré
             // silencieusement et le texte n'arriverait jamais à la scène.
@@ -640,6 +672,22 @@ class BancEmulateurTest {
                 },
             ) {
                 compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size >= 2
+            }
+
+            // Texte sans audio : le clic Lire dit ce qui manque, il n'est
+            // jamais muet.
+            cliquer(compose.onNodeWithText("Lire"))
+            attendreReel(
+                5_000,
+                "texte sans audio : message « Importe un audio »",
+                diagnostic = {
+                    "nœuds=" + compose
+                        .onAllNodesWithText("Importe un audio", substring = true)
+                        .fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("Importe un audio", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
             }
 
             // Collage depuis le presse-papiers : on peuple le presse-papiers
@@ -675,6 +723,20 @@ class BancEmulateurTest {
             }
             champ.assertTextContains("Texte collé", substring = true)
 
+            // Les boutons « Effacer » et « Coller » de la carte Texte.
+            cliquer(compose.onNodeWithText("Effacer"))
+            attendreReel(5_000, "bouton Effacer : champ vidé") {
+                champ.texteDuChamp().isEmpty()
+            }
+            cliquer(compose.onNodeWithText("Coller"))
+            attendreReel(
+                5_000,
+                "bouton Coller : presse-papiers relu dans le champ",
+                diagnostic = { "champ=« ${champ.texteDuChamp()} »" },
+            ) {
+                champ.texteDuChamp().contains("Texte collé")
+            }
+
             // Aller-retour par le menu Texte : la même donnée, dans les deux sens.
             compose.onNodeWithContentDescription("Texte et sous-titres").performClick()
             attendreReel(10_000, "panneau Texte ouvert (un seul champ)") {
@@ -687,7 +749,12 @@ class BancEmulateurTest {
             }
             champ.assertTextContains("Texte collé", substring = true)
 
-            // ---2. Lire → Arrêter ---------------------------------------
+            // ---3. Lire → progression → Arrêter ------------------------
+            // Le WAV de2 s arrive maintenant : sans lui, les messages
+            // ci-dessus ; avec lui, la lecture démarre pour de vrai.
+            audio.charger("banc-2s.wav", wavDeuxSecondes())
+            assertTrue("WAV de2 s refusé par decoderWav", audio.charge)
+
             cliquer(compose.onNodeWithText("Lire"))
             attendreReel(
                 5_000,
@@ -704,6 +771,18 @@ class BancEmulateurTest {
             attendreReel(5_000, "libellé Arrêter affiché") {
                 compose.onAllNodesWithText("Arrêter").fetchSemanticsNodes().isNotEmpty()
             }
+            attendreReel(
+                5_000,
+                "barre de progression affichée pendant la lecture",
+                diagnostic = {
+                    "nœuds=" + compose
+                        .onAllNodes(hasTestTag("progression-lecture"))
+                        .fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodes(hasTestTag("progression-lecture"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             cliquer(compose.onNodeWithText("Arrêter"))
             attendreReel(
                 5_000,
@@ -711,7 +790,7 @@ class BancEmulateurTest {
                 diagnostic = { "enLecture=${audio.enLecture}" },
             ) { !audio.enLecture }
 
-            // ---3. Enregistrer : export vertical, progression + reste ----
+            // ---4. Enregistrer : export vertical, progression + reste ----
             cliquer(compose.onNodeWithText("Enregistrer"))
             attendreReel(60_000, "bandeau de progression de l'export") {
                 compose.onAllNodesWithText("Rendu et encodage", substring = true)
@@ -738,12 +817,27 @@ class BancEmulateurTest {
             val uri = trouverVideoMediaStore(nom) ?: error("$nom absent de MediaStore")
             verifierMp4Publie(uri)
 
+            // Le panneau défile : le texte d'aide sous Enregistrer est
+            // atteignable au scroll, jamais coupé.
+            val aideExport = compose
+                .onNodeWithText("Même moteur que le menu Export", substring = true)
+            aideExport.performScrollTo()
+            attendreReel(5_000, "aide sous Enregistrer affichée") {
+                compose.onNodeWithText("Même moteur que le menu Export", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            aideExport.assertIsDisplayed()
+
             resultats.put(
                 "menu_projet",
                 JSONObject()
                     .put("texte_source_unique", true)
                     .put("collage_presse_papiers", true)
+                    .put("message_vide", true)
+                    .put("boutons_coller_effacer", true)
                     .put("lecture_lancee", true)
+                    .put("progression_lecture", true)
+                    .put("panneau_defilant", true)
                     .put("export_mp4", "2 s ·1080×1920 · $nom"),
             )
         } finally {

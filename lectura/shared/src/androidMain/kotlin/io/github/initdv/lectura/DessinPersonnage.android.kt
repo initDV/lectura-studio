@@ -17,10 +17,14 @@ import org.json.JSONObject
  *
  * Le plan est le repos de l'ancien (`AichaMotion.REST`) : le temps est
  * porté par `wait`, c'est lui qui fait tourner le cycle de17,4 s — le
- * même que l'ancienne scène au repos. Les gestes du texte et la bouche
- * pilotée par la voix ne sont pas branchés ici : la chaîne de cues
- * ancienne (`AichaTrack`) exige l'audio, hors périmètre — la voix
- * actuelle n'est pas touchée.
+ * même que l'ancienne scène au repos. Les gestes du texte ne sont pas
+ * branchés ici : la chaîne de cues ancienne (`AichaTrack`) exige
+ * l'audio, hors périmètre — la voix actuelle n'est pas touchée.
+ *
+ * La **bouche**, elle, suit le niveau de parole passé par la scène
+ * (`niveauVoix` = `audio.niveau`) : même fondu que le bureau,
+ * [boucheAuNiveau] — au repos (niveau 0) c'est exactement
+ * `REST_MOUTH`, la pose de référence du banc ne bouge pas d'un pixel.
  *
  * Filet : sans fichier de personnage (ou pièce SVG manquante), le
  * robot maison [RobotLectura] prend le relais, comme côté bureau.
@@ -31,7 +35,7 @@ actual fun DessinPersonnage(
     modifier: Modifier,
     /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
     tMs: Long?,
-    /** Niveau de la parole0..1 : ignoré ici, la voix n'est pas concernée. */
+    /** Niveau de la parole0..1 : pilote l'ouverture de la bouche. */
     niveauVoix: Float,
     /** Texte de la scène : ignoré ici, le plan ancien des cues n'est pas câblé. */
     texteScene: String,
@@ -43,14 +47,14 @@ actual fun DessinPersonnage(
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
     if (id == null) {
-        RobotLectura(modifier = modifier)
+        RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
         return
     }
     val context = LocalContext.current
     val moteur = remember(id) { moteurAicha(context, id) }
     val table = remember { visagesAicha(context) }
     if (moteur == null) {
-        RobotLectura(modifier = modifier)
+        RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
         return
     }
 
@@ -59,13 +63,14 @@ actual fun DessinPersonnage(
             val rig = moteur.rig
             // Repos ancien : `wait` porte le temps mural, le cycle de
             //17,4 s sort de `vie = t + wait/1000` (t = 0 sur REST).
+            // La bouche suit le niveau de la lecture (banc :0 → REST).
             val pose = AichaMotion.pose(
                 AichaMotion.REST,
                 0.0,
                 1.0,
                 false,
                 "",
-                AichaMotion.REST_MOUTH,
+                boucheAuNiveau(niveauVoix.toDouble()),
                 temps.toDouble(),
                 rig.glasses,
                 table,
