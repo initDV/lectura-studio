@@ -282,7 +282,7 @@ les assets — tant que l'accord n'est pas donné.
   corrigé) ; 4 tests JVM dans `VoixMoteurTest.kt` (pont absent sur
   desktop, marqueurs de piste synthétisée, clé rejetée si texte changé).
 - **Étape 7 — CI** : **verte sur `48135731380` (`30b8d79`) — tous les
-  jobs** : APK Android, tests JVM, Linux, Windows, captura d'écran,
+  jobs** : APK Android, tests JVM, Linux, Windows, capture d'écran,
   banc émulateur (section « Menu Voix » incluse) et publication dans la
   version « squelette » (APK 175 907 184 octets, taille vérifiée après
   dépôt). Le banc prouve au passage `Hd.supported() == true` dans l'APK
