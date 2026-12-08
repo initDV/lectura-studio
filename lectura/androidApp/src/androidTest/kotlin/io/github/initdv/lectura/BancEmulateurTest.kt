@@ -687,10 +687,12 @@ class BancEmulateurTest {
                 "sous-titre de scène à jour",
                 diagnostic = {
                     "champ=« ${champ.texteDuChamp()} » · nœuds=" +
-                        compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size
+                        compose.onAllNodesWithText("Bonjour la scène", substring = true)
+                        .fetchSemanticsNodes().size
                 },
             ) {
-                compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size >= 2
+                compose.onAllNodesWithText("Bonjour la scène", substring = true)
+                    .fetchSemanticsNodes().size >= 2
             }
 
             // Texte sans audio : message permanent « Pas de voix : bouche
