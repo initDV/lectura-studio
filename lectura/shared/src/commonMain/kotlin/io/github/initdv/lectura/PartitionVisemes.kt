@@ -87,7 +87,11 @@ class PartitionVisemes(texte: String) {
      * parole forte ouvre un peu plus, la parole faible un peu moins.
      */
     fun formeA(tMs: Long, niveau: Double = 1.0): DoubleArray {
-        val seg = segmentA(tMs) ?: return Viseme.REPOS.forme()
+        // Fin de la parole : la bouche est refermée, même si la dernière
+        // syllabe était une consonne (sifflante, dentale) — on ne reste pas
+        // bouche ouverte sur un mot qu'on a fini de dire.
+        if (tMs < 0L || tMs >= dureeMs) return formeRepos()
+        val seg = segmentA(tMs) ?: return formeRepos()
         val span = (seg.finMs - seg.debutMs).toDouble().coerceAtLeast(1.0)
         val u = ((tMs - seg.debutMs) / span).coerceIn(0.0, 1.0)
         // Glissement sur le premier tiers, puis tenue franche.

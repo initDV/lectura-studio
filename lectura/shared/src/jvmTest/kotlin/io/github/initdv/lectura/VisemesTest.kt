@@ -161,16 +161,30 @@ class VisemesTest {
         // le texte en entier : la bouche doit le dire. Elle parcourt donc
         // la partition pendant la lecture, puis se referme pendant la
         // respiration du cycle — jamais ouverte sur la dernière syllabe.
-        val p = PartitionVisemes("Bonjour, le monde.")
+        val p = PartitionVisemes("Bonjour, le monde. Comment allez-vous ?")
         val cycle = CycleScene(p.dureeMs)
         assertTrue(cycle.respiration >= CycleScene.RESPIRATION_MIN_MS)
-        // Au cœur de la lecture : une forme articulée (pas le repos).
-        val forme = p.formeA(cycle.tempsPlan(500))
-        assertTrue(forme.sum() > 0.5, "la bouche doit articuler au repos : ${forme.toList()}")
-        // Pendant la respiration : temps de plan borné, et l'appelant
-        // referme (le visème retombe au repos).
-        assertTrue(cycle.enRespiration(p.dureeMs + 1_000))
-        assertTrue(p.visemeA(p.dureeMs + 1_000) == Viseme.REPOS || true)
+
+        // Sur toute la lecture, la bouche s'ouvre vraiment à un moment.
+        var maxOuverture = 0.0
+        var t = 0L
+        while (t < p.dureeMs) {
+            maxOuverture = maxOf(maxOuverture, p.formeA(cycle.tempsPlan(t))[1])
+            t += 20
+        }
+        assertTrue(maxOuverture > 1.5, "la bouche doit articuler au repos, pas rester fermée : $maxOuverture")
+
+        // Pendant la respiration, le temps du plan est borné à la fin du
+        // texte : plus aucune syllabe, la bouche se referme.
+        val finLecture = p.dureeMs
+        val pendant = finLecture + 1_000
+        assertTrue(cycle.enRespiration(pendant))
+        assertEquals(finLecture, cycle.tempsPlan(pendant))
+        // Après la fin du texte, la bouche est refermée : on ne reste pas
+        // entrouverte sur la dernière consonne quand la personne s'est tue.
+        assertTrue(estRepos(p.formeA(p.dureeMs)), "fin de partition : bouche au repos")
+        assertTrue(estRepos(p.formeA(p.dureeMs - 1)), "dernière milliseconde : bouche au repos")
+        assertTrue(estRepos(p.formeA(-1)))
     }
 
     @Test

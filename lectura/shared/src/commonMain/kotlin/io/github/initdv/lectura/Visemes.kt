@@ -171,6 +171,20 @@ enum class Viseme(
     }
 }
 
+/**
+ * Forme de bouche au repos — celle du fichier : lèvres closes, rien de
+ * dessiné. Toute fin de parole y revient (fin de partition, respiration
+ * du cycle, sortie de lecture) : une bouche ne reste pas entrouverte sur
+ * la dernière consonne quand la personne s'est tue.
+ */
+fun formeRepos(): DoubleArray = Viseme.REPOS.forme()
+
+/** Vrai si la forme est le repos (rien à redessiner, lèvres du fichier). */
+internal fun estRepos(forme: DoubleArray): Boolean {
+    for (i in 0 until 6) if (kotlin.math.abs(forme[i] - Viseme.REPOS.forme()[i]) > 0.01) return false
+    return true
+}
+
 /** Forme interpolée entre deux visèmes ([u] = 0 → [a], 1 → [b]). */
 fun melangeVisemes(a: Viseme, b: Viseme, u: Double): DoubleArray {
     val k = u.coerceIn(0.0, 1.0)
