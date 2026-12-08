@@ -118,8 +118,11 @@ fun ContenuProjet(
                 fontSize = 10.sp,
             )
             Spacer(Modifier.weight(1f))
+            // Capturé ici : `LocalClipboardManager.current` n'est
+            // accessible que depuis un composable, pas dans le clic.
+            val pressePapiers = LocalClipboardManager.current
             BoutonMini(texte = "Coller", onClic = {
-                val duPressePapiers = LocalClipboardManager.current.getText()?.text
+                val duPressePapiers = pressePapiers.getText()?.text
                 if (duPressePapiers.isNullOrEmpty()) {
                     retour = "Le presse-papiers est vide."
                 } else {
@@ -447,7 +450,7 @@ private fun IcLecture(couleur: Color, taille: Dp = 13.dp) {
 private fun IcArret(couleur: Color, taille: Dp = 12.dp) {
     Canvas(Modifier.size(taille)) {
         val m = size.width * 0.16f
-        drawRect(
+        drawRoundRect(
             color = couleur,
             topLeft = Offset(m, m),
             size = Size(size.width - 2 * m, size.height - 2 * m),
