@@ -17,13 +17,26 @@ import kotlin.math.cos
  * simulation du rythme de parole, pas une analyse acoustique. Elle pilote
  * exactement la même [boutacheAuNiveau] que la piste audio importée, donc
  * la bouche et les gestes réagissent comme pendant une vraie lecture.
+ *
+ * Le même modèle sert aussi de **chronologie de phrases** au sous-titre de
+ * la scène ([phrases], [phraseA]) : la phrase en cours affichée pendant la
+ * lecture est calée sur les mêmes durées que la bouche — une seule source
+ * pour les deux, impossible qu'ils désaccordent.
  */
 internal class SimulateurParole(texte: String) {
 
     private data class Bloc(val debutMs: Long, val finMs: Long)
 
+    /** Une phrase du texte, du début de sa première syllabe à sa pause. */
+    private data class Phrase(val texte: String, val debutMs: Long, val finMs: Long)
+
     private val blocs: List<Bloc>
     val dureeMs: Long
+
+    /** Phrases du texte, dans l'ordre — finies par . ; ! ? … ou la fin du texte. */
+    val phrases: List<String>
+
+    private val bornes: List<Phrase>
 
     init {
         val SYL = 170L // ms par syllabe
@@ -33,26 +46,76 @@ internal class SimulateurParole(texte: String) {
         val PAUSE_APRES_PONCTUATION = 180L
 
         val voyelles = "aeiouyàâäéèêëîïôöùûüæœ"
-        val tokens = texte.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        // Mêmes jetons que l'ancien split(\\s+) : les bornes de caractères
+        // servent à reconstituer la phrase telle qu'écrite (ponctuation
+        // comprise), sans retoucher au texte.
+        val tokens = Regex("\\S+").findAll(texte).toList()
         val liste = mutableListOf<Bloc>()
+        val enCours = mutableListOf<Phrase>()
         var t = 0L
-        for (token in tokens) {
-            val debut = token.trimStart()
-            val premier = debut.firstOrNull()
-            if (premier != null && premier in ".,;!?:…") {
+        var premier = 0 // index du premier jeton de la phrase en cours
+        var tDebut = 0L // début de la phrase en cours
+        for ((index, jeton) in tokens.withIndex()) {
+            if (index == premier) tDebut = t
+            val debut = jeton.value.trimStart()
+            val premierCaractere = debut.firstOrNull()
+            if (premierCaractere != null && premierCaractere in ".,;!?:…") {
                 t += PAUSE_APRES_PONCTUATION
             }
-            val mot = token.trimEnd('.', ',', ';', '!', '?', ':', '…')
+            val mot = jeton.value.trimEnd('.', ',', ';', '!', '?', ':', '…')
             val nb = compterSyllabes(mot, voyelles)
             for (s in 0 until nb) {
                 liste.add(Bloc(t, t + SYL))
                 t += SYL
                 if (s < nb - 1) t += ESPACE
             }
-            if (token.any { it in ".;!?…" }) t += PAUSE_SENTENCE else if (token.contains(',')) t += PAUSE_VIRGULE
+            if (jeton.value.any { it in ".;!?…" }) {
+                t += PAUSE_SENTENCE
+                enCours.add(
+                    Phrase(
+                        texte = texte.substring(tokens[premier].range.first, jeton.range.last + 1),
+                        debutMs = tDebut,
+                        finMs = t,
+                    ),
+                )
+                premier = index + 1
+            } else if (jeton.value.contains(',')) {
+                t += PAUSE_VIRGULE
+            }
+        }
+        // Texte sans ponctuation finale : tout le reste est la dernière phrase.
+        if (premier < tokens.size) {
+            enCours.add(
+                Phrase(
+                    texte = texte.substring(tokens[premier].range.first, tokens.last().range.last + 1),
+                    debutMs = tDebut,
+                    finMs = t,
+                ),
+            )
         }
         blocs = liste
+        bornes = enCours
+        phrases = enCours.map { it.texte }
         dureeMs = t
+    }
+
+    /**
+     * Phrase à afficher à l'instant [tMs] d'une lecture de [dureeReelle]
+     * millisecondes. La chronologie du modèle est étirée ou comprimée
+     * proportionnellement : la synthèse vocale et l'audio importé ne durent
+     * pas exactement comme l'estimation du texte.
+     */
+    fun phraseA(tMs: Long, dureeReelle: Long): String {
+        if (bornes.isEmpty()) return ""
+        val t = if (dureeReelle > 0 && dureeMs > 0 && dureeReelle != dureeMs) {
+            tMs * dureeMs / dureeReelle
+        } else {
+            tMs
+        }
+        for (phrase in bornes) {
+            if (t < phrase.finMs) return phrase.texte
+        }
+        return bornes.last().texte
     }
 
     /**

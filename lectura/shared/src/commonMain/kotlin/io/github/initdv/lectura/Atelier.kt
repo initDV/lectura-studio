@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -234,12 +235,29 @@ fun Scene(
             .border(1.dp, Bord, RoundedCornerShape(16.dp)),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Chronologie du texte : durée de chaque phrase, pour le
+            // sous-titre qui suit la lecture — le même modèle que la
+            // bouche du personnage, recalculé seulement si le texte change.
+            val paroles = remember(etat.texteScene) { SimulateurParole(etat.texteScene) }
+            // Phrase affichée en lecture directe : la boucle de frames ne
+            // la réécrit que quand la phrase change — une recomposition
+            // par phrase, pas une par image.
+            var phraseLecture by remember { mutableStateOf("") }
+
             // Niveau de la parole à chaque frame — la bouche du dessin
             // s'ouvre dessus. Boucle hors composition (jamais d'état écrit
             // depuis le corps d'un composable).
-            LaunchedEffect(audio) {
+            LaunchedEffect(audio, etat.texteScene) {
                 while (true) {
-                    withFrameNanos { audio.majNiveau() }
+                    withFrameNanos {
+                        audio.majNiveau()
+                        val attendu = if (audio.enLecture) {
+                            paroles.phraseA(audio.positionMs(), audio.dureeMs)
+                        } else {
+                            ""
+                        }
+                        if (phraseLecture != attendu) phraseLecture = attendu
+                    }
                 }
             }
 
@@ -308,9 +326,25 @@ fun Scene(
 
             // Sous-titre : par-dessus le zoom, jamais agrandi. Un sous-titre
             // qui grossit avec le cadrage serait illisible et incorrect.
+            // En lecture (ou à l'instant figé de l'export) c'est la phrase
+            // en cours qui défile ; au repos, le texte complet. Trois lignes
+            // maximum dans tous les cas : un long texte ne doit jamais
+            // couvrir la scène.
+            val dureeReelle = if (audio.dureeMs > 0) {
+                audio.dureeMs
+            } else {
+                dureeScene(etat.texteScene, 0L)
+            }
+            val texteSousTitre = when {
+                tMsPilotee != null -> paroles.phraseA(tMsPilotee, dureeReelle)
+                audio.enLecture -> phraseLecture.ifBlank {
+                    paroles.phraseA(audio.positionMs(), dureeReelle)
+                }
+                else -> etat.texteScene
+            }
             SousTitreApercu(
                 sousTitre = etat.sousTitre,
-                texte = etat.texteScene.ifBlank { SousTitre.APERCU },
+                texte = texteSousTitre.ifBlank { SousTitre.APERCU },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 14.dp)
@@ -330,6 +364,9 @@ fun Scene(
     }
 }
 
+/** Nombre maximal de lignes du sous-titre — au-delà, « … ». */
+private const val SOUS_TITRE_LIGNES = 3
+
 /**
  * Le sous-titre tel qu'il apparaîtra.
  *
@@ -337,6 +374,10 @@ fun Scene(
  * légèrement décalé, puis une fois dans la couleur choisie. Compose ne propose
  * pas de contour natif ; c'est l'approche qui donne le même résultat à
  * l'écran et à l'encodage, quand le moteur arrivera.
+ *
+ * Trois lignes maximum, toujours : un texte long (une scène entière
+ * collée) ne doit jamais transformer le sous-titre en mur qui couvre le
+ * personnage.
  */
 @Composable
 private fun SousTitreApercu(sousTitre: SousTitre, texte: String, modifier: Modifier = Modifier) {
@@ -354,6 +395,8 @@ private fun SousTitreApercu(sousTitre: SousTitre, texte: String, modifier: Modif
                         color = Color.Black.copy(alpha = 0.85f),
                         fontSize = sousTitre.taille.sp,
                         fontWeight = poids,
+                        maxLines = SOUS_TITRE_LIGNES,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.graphicsLayer {
                             translationX = dx * density
                             translationY = dy * density
@@ -367,6 +410,8 @@ private fun SousTitreApercu(sousTitre: SousTitre, texte: String, modifier: Modif
             color = couleur,
             fontSize = sousTitre.taille.sp,
             fontWeight = poids,
+            maxLines = SOUS_TITRE_LIGNES,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
