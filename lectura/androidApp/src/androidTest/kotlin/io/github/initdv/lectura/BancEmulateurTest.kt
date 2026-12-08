@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
@@ -818,12 +820,12 @@ class BancEmulateurTest {
             verifierMp4Publie(uri)
 
             // Le panneau défile : le texte d'aide sous Enregistrer est
-            // atteignable au scroll, jamais coupé.
+            // amené au scroll jusqu'à l'écran, jamais coupé.
             val aideExport = compose
                 .onNodeWithText("Même moteur que le menu Export", substring = true)
             aideExport.performScrollTo()
             attendreReel(5_000, "aide sous Enregistrer affichée") {
-                compose.onNodeWithText("Même moteur que le menu Export", substring = true)
+                compose.onAllNodesWithText("Même moteur que le menu Export", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
             aideExport.assertIsDisplayed()
