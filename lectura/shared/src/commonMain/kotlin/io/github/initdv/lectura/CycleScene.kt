@@ -53,9 +53,14 @@ class CycleScene(
         return position(tempsMs).coerceAtMost(dureeLectureMs)
     }
 
-    /** Temps d'attente hors lecture (0 pendant la lecture). */
-    fun attente(tempsMs: Long): Long =
-        (position(tempsMs) - dureeLectureMs).coerceAtLeast(0L)
+    /**
+     * Temps d'attente hors lecture (0 pendant la lecture, 0 sans texte :
+     * il n'y a pas de lecture dont on puisse sortir).
+     */
+    fun attente(tempsMs: Long): Long {
+        if (dureeLectureMs <= 0L) return 0L
+        return (position(tempsMs) - dureeLectureMs).coerceAtLeast(0L)
+    }
 
     /** Vrai pendant la respiration — le plan n'a plus de cue active. */
     fun enRespiration(tempsMs: Long): Boolean =

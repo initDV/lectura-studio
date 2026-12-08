@@ -157,3 +157,42 @@ sont exactement nuls — les références du banc (repos v1.1.6, rendus
   MP4 60 images à 30 i/s, p95 33,33 ms.
 - **Tests** : 11 (cat1) + 6 (cat2) + 7 (cat3) = 24 tests neufs, tous verts
   au run 48167211664 (7/7 jobs).
+
+## Retour de test sur téléphone (8 décembre) — perceptibilité
+
+Trois catégories livrées, mais **peu visibles** à l'écran, et la bouche
+n'articulait pas. Diagnostic, puis correctifs.
+
+### Ce que le téléphone montrait, et pourquoi
+
+1. **Gestes morts** : `AichaMotion.pose()` borne son temps
+   (`t = bound(ms/1000, 0, duration)`) et la scène lui passait `0` — le
+   plan ne progressait jamais. Corrigé : le temps du plan est le temps
+   mural, replié dans le cycle de la scène.
+2. **Plan écrasé sur 1 s** : hors lecture, `audio.dureeMs` vaut 0 ;
+   `planDepuisTexte(texte, 0)` fabriquait un plan d'une seconde, toutes les
+   cues empilées. Corrigé : durée estimée du texte, plancher 6 s.
+3. **Vie autonome figée** : pulsations de soupir et agitation des pieds
+   réduites à zéro sur `t = 0`. Corrigé en même temps que (1).
+4. **Effet métronome** : le gain `1 + 0,3 × niveau` multipliait TOUT le
+   corps (activity, foyer) — d'où la silhouette qui « pompe » au rythme de
+   la voix. Le gain est figé à 1,0 ; le texte agit par les cues.
+5. **Bouche sans articulation** : une seule forme parlée (le « a ») ouverte
+   plus ou moins grand. Aucune voyelle, aucune consonne : la langue
+   (≤ 0,12) et les dents n'étaient jamais dessinées.
+
+### Ce qui rend un comportement visible
+
+- **Le silence.** Les catégories 1 et 3 vivent dans les pauses : sans elles,
+  rien ne se voit. La scène joue donc le texte **puis respire**
+  (`CycleScene` : un cinquième de la lecture, au moins 4 s) — c'est le
+  silence qui fait monter l'ennui (grâce 1,5 s + 3,5 s de montée) et qui
+  laisse voir soupirs, pieds agités, humeur.
+- **La respiration du geste.** Un corps qui bouge à chaque phrase bat la
+  mesure : une phrase neutre sur deux ne reçoit pas de geste, les phrases
+  porteuses d'intention gestent toujours.
+- **L'articulation.** Ce qui se lit sur les lèvres n'est pas le volume mais
+  la **géométrie** : « a » large et ouvert, « o » rond et fermé, « ou » plus
+  encore, « i » étiré, « u » étroit, « eu » mi-ouvert et large. La langue
+  sort sur les dentales (l, n, d, t), les dents se voient sur les
+  sifflantes (s, z, ch, j). Voir `Visemes.kt` et `PartitionVisemes.kt`.
