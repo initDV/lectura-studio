@@ -58,14 +58,18 @@ class IntentionTest : TestDeBase() {
                 "Le cercle est-il rond ? D'abord on mesure. Donc c'est fini.",
             18_000L,
         )
-        assertEquals(5, cues.size, "phrases : ${cues.map { it.kind }}")
-        assertEquals("salut", cues[0].kind)
-        assertEquals("explique", cues[1].kind)
-        assertEquals("question", cues[2].kind)
-        assertEquals("enumere", cues[3].kind)
-        assertEquals("marque", cues[4].kind)
-        // Les phrases se suivent sans trou ni chevauchement.
-        for (i in 1 until cues.size) assertEquals(cues[i - 1].fin, cues[i].debut, 1e-9)
+        // Toutes ces phrases portent une intention : chacune geste (aucune
+        // n'est neutre, elles ne tombent donc pas dans la respiration du
+        // geste). L'ordre des intentions est celui du texte.
+        assertEquals(
+            listOf("salut", "explique", "question", "enumere", "marque"),
+            cues.map { it.kind },
+            "phrases : ${cues.map { it.kind }}",
+        )
+        // Les cues montent dans le temps sans se chevaucher.
+        for (i in 1 until cues.size) {
+            assertTrue(cues[i].debut >= cues[i - 1].fin - 1e-9, "chevauchement à $i")
+        }
     }
 
     @Test

@@ -43,6 +43,11 @@ internal fun planDepuisTexte(
         // paramètres de main ne lève pas le bras.
         cue.hand = if (aDesMains(c.kind)) c.cote else 0
         plan.cues.add(cue)
+        // La fenêtre de voix reste TOUTE la phrase (parole), pas seulement
+        // la cue : le visage parle pendant toute la phrase, même quand
+        // aucun geste ne l'anime. C'est cette séparation qui rend les deux
+        // lisibles — un geste au début de la phrase, une bouche qui parle
+        // jusqu'au bout.
         plan.speech.add(AichaMotion.Interval(c.debut, c.fin))
         // `plan.moods` reste vide : `AichaFaces.sample` retombe alors sur
         // le visage de la cue, qui porte déjà l'émotion du texte — et sur

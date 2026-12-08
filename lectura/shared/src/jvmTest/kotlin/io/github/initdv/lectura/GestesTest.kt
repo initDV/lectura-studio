@@ -19,16 +19,43 @@ class GestesTest : TestDeBase() {
     @Test
     fun leTexteSeDecoupeEnPhrasesSaisies() {
         val cues = planGestes("Bonjour ! Comment ça va ? Très bien.",12_000L)
-        assertEquals(3, cues.size, "phrases : $cues")
-        // Salut d'ouverture, puis question, puis tournée générique.
+        // Trois phrases, mais la dernière est NEUTRE et tombe un tour sur
+        // deux sans geste : le corps respire entre deux gestes au lieu de
+        // gesticuler à chaque phrase (sinon, effet métronome).
+        assertEquals(2, cues.size, "cues : $cues")
+        // Salut d'ouverture, puis question.
         assertEquals("salut", cues[0].kind)
         assertEquals("question", cues[1].kind)
-        // Les cues se suivent sans trou ni chevauchement.
-        assertEquals(0.0, cues[0].debut,1e-9)
+        // Les cues montent dans le temps, sans chevauchement.
+        assertEquals(0.0, cues[0].debut, 1e-9)
         for (i in 1 until cues.size) {
-            assertEquals(cues[i -1].fin, cues[i].debut,1e-9, "trou/chevauchement à $i")
+            assertTrue(cues[i].debut >= cues[i - 1].fin - 1e-9, "chevauchement à $i : $cues")
         }
-        assertTrue(cues.last().fin <=12_000L /1000.0 +1e-9, "dépasse la durée")
+        assertTrue(cues.last().fin <= 12_000L / 1000.0 + 1e-9, "dépasse la durée")
+
+        // Et aucune cue ne couvre la dernière phrase neutre : elle est dite
+        // sans geste, c'est le repos du moteur qui respire.
+        val fin = cues.last().fin
+        assertTrue(
+            cues.none { it.debut > fin + 1e-9 },
+            "la phrase neutre ne doit pas produire de geste : $cues",
+        )
+    }
+
+    @Test
+    fun lesPhrasesNeutresNeGesticulentPas() {
+        // Une phrase porteuse d'intention geste toujours ; une phrase
+        // neutre, une fois sur deux (deux tours sur quatre).
+        assertTrue(gesteDonne(1))
+        assertTrue(!gesteDonne(0))
+        assertTrue(!gesteDonne(2))
+        assertTrue(gesteDonne(3))
+
+        val cues = planGestes("Le ciel est bleu. L'herbe est verte. L'eau est claire.", 9_000L)
+        assertTrue(cues.isEmpty(), "trois phrases neutres : aucun geste attendu, vu $cues")
+
+        val questions = planGestes("Vraiment ? Oui ? Et alors ?", 9_000L)
+        assertEquals(3, questions.size, "une question geste toujours : $questions")
     }
 
     @Test

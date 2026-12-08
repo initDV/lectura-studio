@@ -43,11 +43,14 @@ class CycleScene(
     /** Position dans le cycle, en millisecondes. */
     fun position(tempsMs: Long): Long = if (cycleMs > 0L) tempsMs % cycleMs else tempsMs
 
-    /** Temps du plan de cues : borné à la lecture. */
+    /**
+     * Temps du plan de cues : borné à la lecture. Sans texte, il n'y a pas
+     * de plan à dater — le temps mural passe tel quel (c'est lui qui porte
+     * le repos du moteur, et la pose de référence doit rester identique).
+     */
     fun tempsPlan(tempsMs: Long): Long {
-        val p = position(tempsMs)
-        if (dureeLectureMs <= 0L) return 0L
-        return p.coerceAtMost(dureeLectureMs)
+        if (dureeLectureMs <= 0L) return tempsMs
+        return position(tempsMs).coerceAtMost(dureeLectureMs)
     }
 
     /** Temps d'attente hors lecture (0 pendant la lecture). */

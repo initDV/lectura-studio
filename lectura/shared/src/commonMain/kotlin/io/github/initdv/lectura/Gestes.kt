@@ -149,12 +149,27 @@ fun planGestes(texte: String, dureeMs: Long): List<CueGeste> {
         val intention = if (i ==0 && salue) Intention.Salut else intentionDe(phrase)
         val kind = kindDe(intention, tour)
         val cote = if (tour %2 ==0)1 else -1
-        cues += CueGeste(t, fin, kind, cote)
-        tour++
+        // Respiration du geste : un humain ne gesticule pas à chaque
+        // phrase. Une phrase neutre sur deux ne reçoit PAS de geste — elle
+        // est dite en parlant, le corps tranquille (et, pendant ce temps,
+        // le repos du moteur respire). Sans ces trous, les cues se
+        // succédaient sans répit : le corps avait l'air de battre la
+        // mesure, et aucune phrase ne se distinguait des autres.
+        if (intention != Intention.Neutre || gesteDonne(tour)) {
+            cues += CueGeste(t, fin, kind, cote)
+            tour++
+        }
         t = fin
     }
     return cues
 }
+
+/**
+ * Une phrase neutre reçoit-elle un geste ? Une fois sur deux : les
+ * phrases porteuses d'intention (question, explication, conclusion…)
+ * gestent toujours — ce sont elles qu'on doit voir.
+ */
+internal fun gesteDonne(tour: Int): Boolean = tour % 2 == 1
 
 /** La cue active à l'instant [t] (secondes), ou null. */
 fun cueAuTemps(cues: List<CueGeste>, t: Double): CueGeste? {

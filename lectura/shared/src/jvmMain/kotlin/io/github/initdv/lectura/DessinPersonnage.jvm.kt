@@ -34,20 +34,23 @@ actual fun DessinPersonnage(
             null
         }
     }
-    val plan = remember(texteScene, dureeAudioMs) {
-        if (texteScene.isBlank()) {
-            emptyList()
-        } else {
-            val duree = if (dureeAudioMs > 0) {
-                dureeAudioMs
-            } else {
-                // Estimation : ~14 caractères seconde (150 mots/minute).
-                maxOf(5_000L, texteScene.length * 60L / 14)
-            }
-            planGestes(texteScene, duree)
+    val dureeScene = remember(texteScene, dureeAudioMs) {
+        when {
+            texteScene.isBlank() -> 0L
+            dureeAudioMs > 0 -> dureeAudioMs
+            // Estimation : ~14 caractères seconde (150 mots/minute).
+            else -> maxOf(5_000L, texteScene.length * 60L / 14)
         }
     }
-    val cue = cueAuTemps(plan, (tAudio ?: temps) / 1000.0)
+    val plan = remember(texteScene, dureeScene) {
+        if (dureeScene <= 0L) emptyList() else planGestes(texteScene, dureeScene)
+    }
+    // Cycle lecture + respiration : le texte se joue, puis le personnage
+    // vit (ennui, soupir, humeur). Hors lecture, pas de cue active : le
+    // repos du moteur reprend la main — c'est là que la vie se voit.
+    val cycle = remember(dureeScene) { CycleScene(dureeScene) }
+    val tempsBase = tAudio ?: temps
+    val cue = cueAuTemps(plan, cycle.tempsPlan(tempsBase) / 1000.0)
     val overrides = remember(id, temps, document, cue, vie, affect) {
         rigDuPersonnage(personnage, temps, document, cue, vie, affect)
     }

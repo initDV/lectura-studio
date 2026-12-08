@@ -29,7 +29,9 @@ class CycleSceneTest {
         val vide = CycleScene(0)
         assertEquals(0, vide.respiration)
         assertEquals(0, vide.cycleMs)
-        assertEquals(0, vide.tempsPlan(12_345))
+        // Sans texte, le temps mural n'est pas replié dans un cycle : il
+        // porte le repos du moteur, comme avant.
+        assertEquals(12_345, vide.tempsPlan(12_345))
         assertEquals(0, vide.attente(12_345))
         assertFalse(vide.enRespiration(12_345))
     }
