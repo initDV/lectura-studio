@@ -138,7 +138,7 @@ fun ContenuVoix(etat: EtatScene, onChange: (EtatScene) -> Unit) {
                             VoixMoteur.telecharger(entree.id) { v, t ->
                                 telechargement = entree.id to (v to t)
                             }
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             erreur = "Téléchargement impossible : " +
                                 (e.message ?: "erreur inconnue")
                         } finally {
@@ -154,7 +154,7 @@ fun ContenuVoix(etat: EtatScene, onChange: (EtatScene) -> Unit) {
                             VoixMoteur.supprimer(entree.id)
                             if (etat.voix == entree.id) onChange(etat.copy(voix = ""))
                             rafraichir()
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             erreur = "Suppression impossible : " +
                                 (e.message ?: "erreur inconnue")
                         }

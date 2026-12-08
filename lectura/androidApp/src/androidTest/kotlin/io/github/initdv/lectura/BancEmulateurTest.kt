@@ -898,7 +898,10 @@ class BancEmulateurTest {
             // Le menu n'est plus inerte : ouverture réelle, ligne moteur
             // (ONNX Runtime doit être dans l'APK) et catalogue du moteur
             // ancien affiché. Aucun téléchargement dans le banc.
-            compose.onNodeWithContentDescription("Voix").performClick()
+            // Clic par l'action OnClick (et non performClick) : la colonne
+            // d'icônes défile et « Voix » (8e) est hors de l'écran en
+            // paysage — le tap au centre du nœud ne toucherait rien.
+            cliquer(compose.onNodeWithContentDescription("Voix"))
             attendreReel(
                 15_000,
                 "panneau Voix ouvert (moteur + catalogue)",
@@ -911,6 +914,9 @@ class BancEmulateurTest {
                             .fetchSemanticsNodes().size +
                         " · nœuds MOTEUR=" + compose
                             .onAllNodesWithText("MOTEUR")
+                            .fetchSemanticsNodes().size +
+                        " · nœuds inerte=" + compose
+                            .onAllNodesWithText("Pas encore branché")
                             .fetchSemanticsNodes().size
                 },
             ) {
@@ -921,7 +927,7 @@ class BancEmulateurTest {
                     compose.onAllNodesWithText("MOTEUR").fetchSemanticsNodes().isNotEmpty()
             }
             // Retour au Projet : la scène et son texte sont intacts.
-            compose.onNodeWithContentDescription("Projet").performClick()
+            cliquer(compose.onNodeWithContentDescription("Projet"))
             attendreReel(10_000, "panneau Projet rouvert après Voix") {
                 compose.onAllNodes(hasTestTag("texte-scene")).fetchSemanticsNodes().isNotEmpty()
             }

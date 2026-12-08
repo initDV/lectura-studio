@@ -103,8 +103,10 @@ public final class MoteurVoix {
                         spec != null ? spec.sha : "");
             }
             return sorties;
-        } catch (IOException | RuntimeException e) {
-            // Moteur ou contexte indisponible : le menu affiche l'absence.
+        } catch (Throwable e) {
+            // Moteur, contexte ou liaison indisponible : le menu dégrade
+            // en catalogue vide, jamais en crash — y compris les Errors
+            // (NoClassDefFoundError, JSONException non attrapé ailleurs).
             return new Entree[0];
         }
     }

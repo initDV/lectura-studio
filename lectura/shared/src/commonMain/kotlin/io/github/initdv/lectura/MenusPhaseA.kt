@@ -131,7 +131,9 @@ fun ContenuProjet(
                 // Menu changé pendant la synthèse : on abandonne proprement,
                 // sans faux message ni lecture « de repli » intempestive.
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Exception du moteur comme Error de liaison : la lecture
+                // retombe sur la bouche simulée, jamais de crash.
                 surEchec(e.message ?: "erreur inconnue")
             } finally {
                 syntheseEnCours = false
