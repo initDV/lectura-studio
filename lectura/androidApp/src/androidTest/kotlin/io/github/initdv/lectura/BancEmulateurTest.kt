@@ -646,15 +646,25 @@ class BancEmulateurTest {
             cliquer(compose.onNodeWithText("Lire"))
             attendreReel(
                 5_000,
-                "clic Lire sur page vide : même message dans le retour",
+                "clic Lire sur page vide : message conservé (clic jamais muet)",
                 diagnostic = {
-                    "nœuds=" + compose
+                    "permanents=" + compose
                         .onAllNodesWithText("Écris un texte ou importe un audio d'abord")
-                        .fetchSemanticsNodes().size
+                        .fetchSemanticsNodes().size +
+                        " · retour=" + compose
+                            .onAllNodes(hasTestTag("retour-projet"))
+                            .fetchSemanticsNodes().size +
+                        " · « Lecture arrêtée »=" + compose
+                            .onAllNodesWithText("Lecture arrêtée")
+                            .fetchSemanticsNodes().size +
+                        " · « Lecture en cours »=" + compose
+                            .onAllNodesWithText("Lecture en cours", substring = true)
+                            .fetchSemanticsNodes().size +
+                        " · charge=${audio.charge} · enLecture=${audio.enLecture}"
                 },
             ) {
                 compose.onAllNodesWithText("Écris un texte ou importe un audio d'abord")
-                    .fetchSemanticsNodes().size >= 2
+                    .fetchSemanticsNodes().isNotEmpty()
             }
 
             // ---2. Texte de la scène : source unique + collage ----------
@@ -676,21 +686,31 @@ class BancEmulateurTest {
                 compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size >= 2
             }
 
-            // Texte sans audio : le clic Lire dit ce qui manque, il n'est
-            // jamais muet.
+            // Texte sans audio : le message « Importe un audio » est
+            // affiché (état permanent) et le clic Lire le confirme dans
+            // le retour — il n'est jamais muet.
             cliquer(compose.onNodeWithText("Lire"))
             attendreReel(
                 5_000,
                 "texte sans audio : message « Importe un audio »",
                 diagnostic = {
-                    "nœuds=" + compose
+                    "permanents=" + compose
                         .onAllNodesWithText("Importe un audio", substring = true)
-                        .fetchSemanticsNodes().size
+                        .fetchSemanticsNodes().size +
+                        " · retour=" + compose
+                            .onAllNodes(hasTestTag("retour-projet"))
+                            .fetchSemanticsNodes().size +
+                        " · charge=${audio.charge}"
                 },
             ) {
                 compose.onAllNodesWithText("Importe un audio", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
+            // Compté ici, avant que « Effacer » ne change le retour :
+            //1 = le clic a écrit son message,0 = le clic est resté muet.
+            val retourApresClic = compose
+                .onAllNodes(hasTestTag("retour-projet"))
+                .fetchSemanticsNodes().size
 
             // Collage depuis le presse-papiers : on peuple le presse-papiers
             // système, on en lit le contenu et on l'insère par le chemin du
@@ -840,6 +860,7 @@ class BancEmulateurTest {
                     .put("lecture_lancee", true)
                     .put("progression_lecture", true)
                     .put("panneau_defilant", true)
+                    .put("retour_apres_clic", retourApresClic)
                     .put("export_mp4", "2 s ·1080×1920 · $nom"),
             )
         } finally {

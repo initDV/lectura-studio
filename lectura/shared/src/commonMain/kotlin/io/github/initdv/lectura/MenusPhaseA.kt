@@ -85,7 +85,8 @@ fun ContenuProjet(
 ) {
     var nom by remember { mutableStateOf("Nouveau projet") }
     var retour by remember { mutableStateOf("") }
-    val rienAJouer = texteScene.isBlank() && !audio.charge && !audio.enLecture
+    val sansAudio = !audio.charge && !audio.enLecture
+    val rienAJouer = texteScene.isBlank() && sansAudio
 
     // ------------------------------------------------------------- Projet
     Encart(titre = "Projet") {
@@ -168,6 +169,8 @@ fun ContenuProjet(
             ProgressionLecture(audio = audio)
         }
 
+        // Messages d'état visibles sans cliquer : on sait tout de suite
+        // pourquoi Lire ne joue rien, avant même d'appuyer.
         if (rienAJouer) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -176,6 +179,15 @@ fun ContenuProjet(
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 modifier = Modifier.testTag("rien-a-jouer"),
+            )
+        } else if (sansAudio) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Importe un audio dans le menu Son pour entendre la lecture.",
+                color = RougeExport,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.testTag("sans-audio"),
             )
         }
 
@@ -215,7 +227,13 @@ fun ContenuProjet(
 
         if (retour.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(retour, color = Sourdine, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(
+                text = retour,
+                color = Sourdine,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.testTag("retour-projet"),
+            )
         }
     }
 
