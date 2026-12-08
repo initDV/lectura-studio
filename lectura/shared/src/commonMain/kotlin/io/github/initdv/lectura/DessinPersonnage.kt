@@ -44,6 +44,11 @@ expect fun DessinPersonnage(
      * NEUTRE = pose de référence strictement inchangée.
      */
     vie: VieAutonome = VieAutonome.NEUTRE,
+    /**
+     * Catégorie3 : humeur de fond + émotion du texte, combinées. NEUTRE
+     * (détendue, sans émotion) = pose de référence inchangée.
+     */
+    affect: EtatAffectif = EtatAffectif.NEUTRE,
 )
 
 /**

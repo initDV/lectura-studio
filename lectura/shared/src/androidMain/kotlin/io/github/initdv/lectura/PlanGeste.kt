@@ -20,7 +20,11 @@ package io.github.initdv.lectura
  * À texte vide, le plan a une durée nulle : `pose()` retrouve alors
  * exactement la pose du repos (références du banc intactes).
  */
-internal fun planDepuisTexte(texte: String, dureeMs: Long): AichaMotion.Plan {
+internal fun planDepuisTexte(
+    texte: String,
+    dureeMs: Long,
+    affect: EtatAffectif = EtatAffectif.NEUTRE,
+): AichaMotion.Plan {
     val cues = planGestes(texte, dureeMs)
     val duree = if (cues.isEmpty()) 0.0 else maxOf(dureeMs, 1_000L) / 1000.0
     val plan = AichaMotion.Plan(duree)
@@ -30,7 +34,9 @@ internal fun planDepuisTexte(texte: String, dureeMs: Long): AichaMotion.Plan {
             c.fin,
             c.kind,
             c.cote,
-            "neutre",
+            // Catégorie3 : le visage de la cue porte l'émotion du texte ;
+            // l'humeur de fond colore la scène quand rien ne s'exprime.
+            affect.emotion?.visage ?: "neutre",
             0.55,
         )
         // Même règle que `plan()` du moteur : un geste qui n'a pas de
@@ -38,9 +44,23 @@ internal fun planDepuisTexte(texte: String, dureeMs: Long): AichaMotion.Plan {
         cue.hand = if (aDesMains(c.kind)) c.cote else 0
         plan.cues.add(cue)
         plan.speech.add(AichaMotion.Interval(c.debut, c.fin))
-        // `plan.moods` reste vide : les humeurs sont la catégorie3, et
-        // `AichaFaces.sample` retombe alors sur le visage de la cue
-        // (« neutre ») — le moteur d'origine fait exactement pareil.
+        // `plan.moods` reste vide : `AichaFaces.sample` retombe alors sur
+        // le visage de la cue, qui porte déjà l'émotion du texte — et sur
+        // l'humeur de fond quand il n'y en a pas.
+    }
+    // Catégorie3.1 : l'humeur de fond, en fenêtre unique sur toute la
+    // scène (amplitude douce : elle colore, elle ne joue pas).
+    if (duree > 0.0 && affect.humeur.visage != "neutre") {
+        plan.moods.add(
+            AichaFaces.Window(
+                0.0,
+                duree,
+                affect.humeur.visage,
+                0.5,
+                false,
+                emptyList(),
+            ),
+        )
     }
     return plan
 }

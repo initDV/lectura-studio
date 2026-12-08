@@ -43,6 +43,7 @@ actual fun DessinPersonnage(
     /** Position audio : le plan est daté sur la durée, pas sur la lecture. */
     tAudio: Long?,
     vie: VieAutonome,
+    affect: EtatAffectif,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -55,8 +56,8 @@ actual fun DessinPersonnage(
     val table = remember { visagesAicha(context) }
     // Catégorie2 : plan de cues du texte (mêmes intentions que le bureau).
     // Texte vide → plan de durée nulle, donc le repos exact du moteur.
-    val plan = remember(texteScene, dureeAudioMs) {
-        planDepuisTexte(texteScene, dureeAudioMs)
+    val plan = remember(texteScene, dureeAudioMs, affect) {
+        planDepuisTexte(texteScene, dureeAudioMs, affect)
     }
     if (moteur == null) {
         RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
@@ -91,6 +92,8 @@ actual fun DessinPersonnage(
             // Catégorie2 : traits d'intention (sourcils, paumes, buste) —
             // rien quand aucune cue n'est active.
             pose.appliquerTraits(plan, temps / 1000.0)
+            // Catégorie3 : humeur de fond + émotion du texte (corps).
+            pose.appliquerAffect(affect)
             rig.draw(pose, temps / 1000.0)
             moteur.svg.fit(cval.nativeCanvas, 0f, 0f, size.width, size.height, false)
         }

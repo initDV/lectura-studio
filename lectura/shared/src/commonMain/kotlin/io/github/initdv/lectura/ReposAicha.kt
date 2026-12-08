@@ -87,6 +87,9 @@ internal data class PoseRepos(
     val mainVetement: Double,
     /** Masse des bras (degrés d'épaule) : la fatigue les fait tomber. */
     val brasLourd: Double,
+    /** Catégorie3 : sourcils de l'émotion (0..1) et sourire (−1..1). */
+    val sourcilsEmotion: Double,
+    val sourire: Double,
     val hancheR: Double,
 )
 
@@ -110,6 +113,7 @@ internal fun poseRepos(
     a: ActingGeste = ACTING_VIDE,
     aPrecedent: ActingGeste = ACTING_VIDE,
     vie: VieAutonome = VieAutonome.NEUTRE,
+    affect: EtatAffectif = EtatAffectif.NEUTRE,
 ): PoseRepos {
     val t = tMs / 1000.0
     val activity = smooth(0.0, 0.32, t)
@@ -177,20 +181,24 @@ internal fun poseRepos(
     // bornes réappliquées qu'au téléphone (PoseVie.kt) : les deux côtés
     // doivent rester rigoureusement jumeaux.
     val d = vie.deltas(t)
+    // Catégorie3 : le corps de l'émotion (Ibañez) — joie qui redresse et
+    // ouvre, tristesse qui tasse, surprise qui relève le haut du corps.
+    // Nul pour l'état NEUTRE : la pose de référence ne bouge pas.
+    val e = affect.corps()
     return PoseRepos(
         t = t,
         breath = breath + d.breath,
         weight = weight + d.weight,
         settle = settle + d.settle,
         hip = hip + d.hip,
-        chest = chest + d.chest,
+        chest = chest + d.chest + e.chest,
         torse = (torse + d.torse).coerceIn(-BornesVie.TORSE, BornesVie.TORSE),
         neckDeg = neckDeg + d.neck,
-        tilt = tilt + d.tilt,
+        tilt = tilt + d.tilt + e.tilt,
         yawDeg = (yawDeg + d.yaw).coerceIn(-BornesVie.YAW, BornesVie.YAW),
-        pitchDeg = (pitchDeg + d.pitch).coerceIn(-BornesVie.PITCH, BornesVie.PITCH),
+        pitchDeg = (pitchDeg + d.pitch + e.pitch).coerceIn(-BornesVie.PITCH, BornesVie.PITCH),
         gazeX = (gazeX + d.gazeX).coerceIn(-BornesVie.GAZE_X, BornesVie.GAZE_X),
-        gazeY = gazeY + d.gazeY,
+        gazeY = gazeY + d.gazeY + e.gazeY,
         hairL = hairL,
         hairR = hairR,
         lunettes = lunettes,
@@ -204,6 +212,8 @@ internal fun poseRepos(
         talonR = d.talonR,
         mainVetement = d.mainVetement,
         brasLourd = d.brasLourd,
+        sourcilsEmotion = e.sourcils,
+        sourire = e.sourire,
         hancheR = hancheR,
     )
 }
@@ -216,7 +226,14 @@ internal fun poseRepos(
 internal fun poseReposVie(tMs: Long, vie: VieAutonome, portLunettes: Boolean = false): PoseRepos =
     poseRepos(tMs, portLunettes, ACTING_VIDE, ACTING_VIDE, vie)
 
+/** Variante avec état affectif, pour les tests de la catégorie3. */
+internal fun poseReposAffect(tMs: Long, affect: EtatAffectif, portLunettes: Boolean = false): PoseRepos =
+    poseRepos(tMs, portLunettes, ACTING_VIDE, ACTING_VIDE, VieAutonome.NEUTRE, affect)
+
 // ------------------------------------------------------------ géométrie (AichaGeometry)
+
+/** Trois décimales, point décimal : format stable du SVG. */
+private fun fmt(v: Double): String = (round(v * 1000) / 1000).toString()
 
 private fun rot(x: Double, y: Double, degres: Double, px: Double, py: Double): Pair<Double, Double> {
     if (degres == 0.0) return x to y
@@ -255,13 +272,14 @@ fun rigAicha(
     portLunettes: Boolean,
     cue: CueGeste? = null,
     vie: VieAutonome = VieAutonome.NEUTRE,
+    affect: EtatAffectif = EtatAffectif.NEUTRE,
 ): Map<String, List<TransfertSvg>> {
     // Cue par défaut du plan vide (v1.1.6) : écoute pendant les2,4 s.
     val cueEff = cue ?: if (tMs < 2400) CueGeste(0.0, 2.4, "ecoute", 1) else null
     val t = tMs / 1000.0
     val a = actingGeste(cueEff, t)
     val aPrecedent = actingGeste(cueEff, t - 0.158)
-    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie)
+    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect)
     val (mainL, mainR) = handsGeste(cueEff, t)
     // Côté qui mène : celui de la cue (même convention que `c.hand`).
     val coteMene = cueEff?.cote ?: 0
@@ -334,8 +352,10 @@ fun rigAicha(
     // — la course utile de la tête (40 px de haut) sans déformer l'arcade.
     // Op ajoutée SEULEMENT quand le trait est actif : à vide, la carte
     // reste celle du moteur, octet pour octet.
-    if (a.sourcils > 0.0) {
-        val monte = (-0.8 * a.sourcils).toFloat()
+    // Catégorie3 : les sourcils de l'émotion s'ajoutent à ceux de l'intention.
+    val sourcilsTotal = (a.sourcils + p.sourcilsEmotion).coerceAtMost(1.0)
+    if (sourcilsTotal > 0.0) {
+        val monte = (-0.8 * sourcilsTotal).toFloat()
         ops["sourcil-l"] = listOf(TransfertSvg.Deplacer(0f, monte))
         ops["sourcil-r"] = listOf(TransfertSvg.Deplacer(0f, monte))
     }
@@ -360,6 +380,21 @@ fun rigAicha(
     val gy = p.gazeY.toFloat()
     ops["iris-l"] = listOf(TransfertSvg.Deplacer(gx, gy))
     ops["iris-r"] = listOf(TransfertSvg.Deplacer(-gx, gy))
+
+    // Catégorie3 — sourire de l'émotion : les lèvres au repos sont un
+    // tracé fermé du fichier, non paramétré. Plutôt que de le redessiner
+    // (risque de déformer le visage), on ajoute un rialto : le bord des
+    // lèvres s'incurve de 1,1 px (la moitié de l'amplitude que le moteur
+    // s'autorise, 1,06·joy) — lu comme un sourire sans toucher au reste
+    // du visage. Op absente au repos : la carte reste celle du moteur.
+    if (p.sourire != 0.0) {
+        val courbe = 1.1 * p.sourire
+        ops["levres-repos"] = listOf(
+            TransfertSvg.Tracer(
+                "M-5.2 ${fmt(11 - 0.5 * courbe)} Q0 ${fmt(11.6 + 1.6 * courbe)} 5.2 ${fmt(11 - 0.5 * courbe)}",
+            ),
+        )
+    }
 
     // Clignement : aplatissement vertical de l'œil autour de son centre
     // (écart assumé au redessin exact des paupières — voir l'en-tête).

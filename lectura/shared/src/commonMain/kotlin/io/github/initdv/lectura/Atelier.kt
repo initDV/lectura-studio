@@ -258,7 +258,12 @@ fun Scene(
             // catégorie3) est lue à la dernière valeur SANS relancer la
             // boucle : un changement de fatigue ne doit pas remettre
             // l'ennui à zéro.
-            val fatigueCourante = rememberUpdatedState(etat.fatigue)
+            // Catégorie3 : l'état affectif combine l'humeur de fond (réglée)
+            // et l'émotion lue dans le texte — les deux à la fois.
+            val affect = remember(etat.humeur, etat.texteScene) {
+                EtatAffectif(etat.humeur, EmotionTexte.de(etat.texteScene))
+            }
+            val affectCourant = rememberUpdatedState(affect)
 
             // Niveau de la parole à chaque frame — la bouche du dessin
             // s'ouvre dessus. Boucle hors composition (jamais d'état écrit
@@ -275,10 +280,20 @@ fun Scene(
                         // ennui qui varie au dixième.
                         horlogeVie.avancer(nanos, parle = audio.niveau > 0.02f)
                         if (horlogeVie.doitPublier()) {
+                            // La fatigue de fond vient du projet ET de
+                            // l'humeur ; l'ennui de l'humeur s'ajoute au
+                            // silence mesuré (plancher, pas plafond).
                             val v = VieAutonome.deSilence(
                                 silenceMs = horlogeVie.silenceMs(),
-                                fatigue = fatigueCourante.value,
-                            )
+                                fatigue = affectCourant.value.fatigue(fatigueCourante.value),
+                            ).let { base ->
+                                val plancher = affectCourant.value.ennuiMinimal()
+                                if (plancher > base.ennui) {
+                                    base.copy(ennui = plancher)
+                                } else {
+                                    base
+                                }
+                            }
                             if (v != vie) vie = v
                         }
                         val attendu = if (audio.enLecture) {
@@ -354,10 +369,16 @@ fun Scene(
                         // lecture est continue, aucun silence >1,5 s) :
                         // deux exports d'un même projet se ressemblent.
                         vie = if (tMsPilotee != null) {
-                            VieAutonome(ennui = 0f, fatigue = etat.fatigue)
+                            VieAutonome(
+                                ennui = 0f,
+                                fatigue = affect.fatigue(etat.fatigue),
+                            )
                         } else {
                             vie
                         },
+                        // Catégorie3 : humeur de fond + émotion ponctuelle,
+                        // combinées (aucune des deux n'annule l'autre).
+                        affect = affect,
                     )
                 }
             }
@@ -536,6 +557,8 @@ private fun ContenuDuMenu(
             onPosition = { onEtat(etat.copy(positionPersonnage = it)) },
             fatigue = etat.fatigue,
             onFatigue = { onEtat(etat.copy(fatigue = it)) },
+            humeur = etat.humeur,
+            onHumeur = { onEtat(etat.copy(humeur = it)) },
         )
         Menu.Decors -> ContenuDecors(
             choisi = etat.decor,

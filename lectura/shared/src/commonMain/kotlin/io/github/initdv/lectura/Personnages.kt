@@ -70,6 +70,8 @@ fun ContenuPersonnages(
     onPosition: (PositionPersonnage) -> Unit,
     fatigue: Float = 0f,
     onFatigue: (Float) -> Unit = {},
+    humeur: HumeurDeFond = HumeurDeFond.Detendu,
+    onHumeur: (HumeurDeFond) -> Unit = {},
 ) {
     Text(
         text = "PERSONNAGES",
@@ -211,6 +213,51 @@ fun ContenuPersonnages(
 
     Spacer(Modifier.height(16.dp))
     Text(
+        text = "HUMEUR DE FOND",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "Elle colore le personnage même sans mot déclencheur, et se " +
+            "combine avec l'émotion de ce qu'il dit — jamais l'une à la " +
+            "place de l'autre.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+    Spacer(Modifier.height(6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (choix in HUMEURS) {
+            val actif = choix == humeur
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (actif) Violet else Bord,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onHumeur(choix) }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = choix.libelle,
+                    color = if (actif) Violet else Texte,
+                    fontSize = 12.sp,
+                    fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
         text = "Les sept personnages de l'ancien Lectura sont importés, " +
             "Robot Lectura compris (validé le 6 décembre). Le dessin à la " +
             "main reste en réserve dans le dépôt.",
@@ -219,6 +266,15 @@ fun ContenuPersonnages(
         lineHeight = 14.sp,
     )
 }
+
+/** Humeurs de fond offertes au menu (catégorie3.1). */
+private val HUMEURS = listOf(
+    HumeurDeFond.Detendu,
+    HumeurDeFond.Fatigue,
+    HumeurDeFond.Ennui,
+    HumeurDeFond.BonneHumeur,
+    HumeurDeFond.Concentre,
+)
 
 /** Niveaux proposés au menu Personnages (état de fond, catégorie1.3). */
 private val NIVEAUX_FATIGUE = listOf(

@@ -35,6 +35,12 @@ data class EtatScene(
      * [VieAutonome.deSilence]), sans réglage de l'utilisateur.
      */
     val fatigue: Float = 0f,
+    /**
+     * Humeur de fond (catégorie3.1) : elle colore tout le comportement,
+     * même sans mot déclencheur, et se combine avec les émotions du
+     * texte (3.2) — jamais l'une à la place de l'autre.
+     */
+    val humeur: HumeurDeFond = HumeurDeFond.Detendu,
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,
