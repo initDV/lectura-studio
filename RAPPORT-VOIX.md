@@ -234,3 +234,64 @@ les assets — tant que l'accord n'est pas donné.
   https://github.com/lawkitt/mdoc/pull/941
 - Découpe arm64 de l'AAR sherpa observée par un tiers (49,4 → 12,5 Mio) :
   https://github.com/oiupoyt/DSH-Android/pull/1
+
+---
+
+## 5. Avancement du branchement (feu vert donné le 8 décembre)
+
+**Étapes 1 à 7 livrées** (commits `61a44bf` puis `30b8d79`) :
+
+- **Étape 1 — APK** : `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`
+  déclaré dans `androidApp` (`libs.versions.toml`), MIT, Maven Central.
+  L'ancien moteur y accède déjà en réflexion — aucune ligne du moteur copié
+  n'a changé. `Hd.supported()` trouve le runtime sans compilation forcée.
+  Reste : la voix `kokoro-siwis` affiche « moteur absent » (sherpa-onnx
+  non intégré — reste de l'étape 8 du plan ci-dessus).
+- **Étape 2 — pont** : `VoixMoteur.kt` (expect) + `VoixMoteur.android.kt` +
+  `VoixMoteur.jvm.kt` + `MoteurVoix.java` (même paquet que le moteur, pour
+  appeler ses méthodes package). Un seul fil « voix-moteur » sérialise
+  téléchargement / suppression / synthèse (comme l'ancienne app).
+  Filets : catalogue, synthèse, téléchargement et suppression attrapent
+  `Throwable` — le menu dégrade (catalogue vide, bouche simulée), jamais
+  de crash ; la CancellationException d'un changement de menu pendant la
+  synthèse est relancée (pas de faux message).
+- **Étape 3 — menu Voix** : `Menu.Voix` n'est plus inerte. Le panneau
+  montre la ligne « ONNX Runtime présent · synthèse hors ligne. » (ou
+  l'absence en rouge), les 12 voix avec état (installée / à télécharger /
+  en cours), taille exacte, empreinte SHA-256 (16 premiers caractères),
+  attribution, téléchargement avec barre de progression et messages
+  d'erreur, suppression, choix (« Utiliser ») et « Retirer ». Aucun
+  téléchargement au lancement — tout part d'un clic.
+- **Étape 4 — Lire / Enregistrer** : la voix choisie déclenche la synthèse
+  hors du thread UI (progression « Synthèse en cours (k/n) ») puis
+  `EtatAudio.chargerSynthese` — bouche, gestes, sous-titre, progression et
+  export utilisent la piste comme une piste importée. Texte inchangé +
+  même voix → pas de ré-inférence (clé « voix|texte »). Échec →
+  « Synthèse impossible : … Lecture simulée. » (Lire) ou « … Export sans
+  voix. » (Enregistrer, qui part quand même). Sans voix → comportement
+  précédent strictement identique (message « Pas de voix : bouche
+  simulée … » conservé pour le banc). Sans piste et avec un texte,
+  Enregistrer synthétise d'abord.
+- **Étape 5 — polices** : `Refs.java` exigeait `jetbrains-mono.ttf`
+  (absent de l'APK : le menu Voix aurait levé à l'ouverture) — police
+  ajoutée (OFL, JetBrains Mono v2.304, 273 900 octets) avec son
+  `OFL-JetBrainsMono.txt` en assets.
+- **Étape 6 — tests** : section « Menu Voix » au banc émulateur (clic par
+  l'action OnClick : l'icône « Voix » est hors écran en paysage, le tap au
+  centre du nœud ne l'atteignait pas — premier échec `48132821104`
+  corrigé) ; 4 tests JVM dans `VoixMoteurTest.kt` (pont absent sur
+  desktop, marqueurs de piste synthétisée, clé rejetée si texte changé).
+- **Étape 7 — CI** : **verte sur `48135731380` (`30b8d79`) — tous les
+  jobs** : APK Android, tests JVM, Linux, Windows, captura d'écran,
+  banc émulateur (section « Menu Voix » incluse) et publication dans la
+  version « squelette » (APK 175 907 184 octets, taille vérifiée après
+  dépôt). Le banc prouve au passage `Hd.supported() == true` dans l'APK
+  (la ligne « ONNX Runtime présent » n'apparaît que si la classe
+  `ai.onnxruntime.OrtEnvironment` est trouvée). Premier essai
+  `48132821104` en échec sur le clic de l'icône « Voix » hors écran —
+  corrigé (voir étape 6). Reste : **essai manuel sur Redmi** — choix
+  d'une voix, téléchargement réel (taille + SHA-256), « Lire » avec la
+  voix, export avec piste audio réelle, mémoire et chaleur.
+
+**Non modifié, jamais** : `Hd`, `VoicePacks`, `Pcm`, `SpeechPlan`,
+`VoiceRender`, `Project`, `Refs`, `ParoleSimulee` (copie intacte).
