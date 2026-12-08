@@ -81,10 +81,15 @@ fun rigDuPersonnage(
     cue: CueGeste? = null,
     vie: VieAutonome = VieAutonome.NEUTRE,
     affect: EtatAffectif = EtatAffectif.NEUTRE,
+    /**
+     * Attente hors lecture (secondes) — la respiration du cycle. Elle fait
+     * avancer la vie sans ré-échelonner le repos ; 0 = rien ne change.
+     */
+    attente: Double = 0.0,
 ): Map<String, List<TransfertSvg>> =
     when (personnage) {
         // Les robots suivent le repos : leurs pièces n'ont pas le
         // maillage de gestes des lectrices (voir Gestes.kt).
         Personnage.RobotLectura, Personnage.RobotRouge -> rigRobot(tMs)
-        else -> rigAicha(tMs, lunettesDuDocument(document), cue, vie, affect)
+        else -> rigAicha(tMs, lunettesDuDocument(document), cue, vie, affect, attente)
     }

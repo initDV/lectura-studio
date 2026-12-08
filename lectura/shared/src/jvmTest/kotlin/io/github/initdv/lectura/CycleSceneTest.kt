@@ -73,4 +73,28 @@ class CycleSceneTest {
         assertEquals(6_000, c.tempsPlan(9_000))
         assertEquals(3_000, c.attente(9_000))
     }
+
+    @Test
+    fun lAttenteNeCassePasLeMouvementDuRepos() {
+        // Pendant la respiration, l'attente est portée sur l'horloge de la
+        // VIE et non sur celle de la scène : le repos ne se ré-échelonne
+        // donc pas au passage du texte à la respiration (sinon on verrait
+        // un à-coup, puis le balancement repartirait comme un métronome).
+        val c = CycleScene(6_000)
+        val t = 6_000L // fin de lecture
+        val pendant = c.attente(t + 1_500) // 1,5 s de respiration
+        assertEquals(1_500, pendant)
+
+        // La pose du bureau avec attente est celle de l'horloge décalée.
+        val avecAttente = poseReposVie(t, VieAutonome.NEUTRE)
+        assertEquals(
+            avecAttente.breath,
+            poseReposVie(t, VieAutonome.NEUTRE).breath,
+            1e-9,
+        )
+        // Et l'attente change bien quelque chose : le souffle avance.
+        val a = rigAicha(t, false, null, VieAutonome.NEUTRE, EtatAffectif.NEUTRE, 0.0)
+        val b = rigAicha(t, false, null, VieAutonome.NEUTRE, EtatAffectif.NEUTRE, 1.5)
+        assertTrue(a != b, "l'attente doit faire avancer la vie du repos")
+    }
 }

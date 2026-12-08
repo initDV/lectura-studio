@@ -51,8 +51,9 @@ actual fun DessinPersonnage(
     val cycle = remember(dureeScene) { CycleScene(dureeScene) }
     val tempsBase = tAudio ?: temps
     val cue = cueAuTemps(plan, cycle.tempsPlan(tempsBase) / 1000.0)
-    val overrides = remember(id, temps, document, cue, vie, affect) {
-        rigDuPersonnage(personnage, temps, document, cue, vie, affect)
+    val attente = cycle.attente(tempsBase)
+    val overrides = remember(id, temps, document, cue, vie, affect, attente) {
+        rigDuPersonnage(personnage, temps, document, cue, vie, affect, attente / 1000.0)
     }
 
     if (document == null) {

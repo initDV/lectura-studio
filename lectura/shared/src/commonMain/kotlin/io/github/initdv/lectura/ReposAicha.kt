@@ -114,10 +114,22 @@ internal fun poseRepos(
     aPrecedent: ActingGeste = ACTING_VIDE,
     vie: VieAutonome = VieAutonome.NEUTRE,
     affect: EtatAffectif = EtatAffectif.NEUTRE,
+    /**
+     * Attente hors lecture (secondes) : pendant la respiration du cycle,
+     * c'est elle qui fait vivre le personnage du bureau. 0 = rien ne
+     * change (références du banc intactes).
+     */
+    attente: Double = 0.0,
 ): PoseRepos {
     val t = tMs / 1000.0
-    val activity = smooth(0.0, 0.32, t)
-    val foyer = sin(t * 0.91 - 0.32) + 0.27 * sin(t * 1.63)
+    // L'attente est portée sur le temps de la VIE, pas sur celui de la
+    // scène : le mouvement propre du repos (poids, déhanchement, coup de
+    // tête) ne doit pas être ré-échelonné au passage du texte à la
+    // respiration — sinon on verrait un à-coup, puis le balancement se
+    // relancerait comme un métronome.
+    val horloge = t + attente
+    val activity = smooth(0.0, 0.32, horloge)
+    val foyer = sin(horloge * 0.91 - 0.32) + 0.27 * sin(horloge * 1.63)
     val q = t % 17.4
 
     fun free(fen: DoubleArray): Double = pulse(q, fen[0], fen[1], fen[2], fen[3])
@@ -141,21 +153,21 @@ internal fun poseRepos(
     // dans weight/hip/chest/torse. Le fusionner après coup (base + a)
     // laissait le torse et le bassin hors référence (8,34 % au souffle).
     val aAppui = a.appui.coerceIn(0.0, 1.0)
-    val repos = activity * (0.64 + 0.36 * cos(0.51 * t - 0.23)) * (1 - 0.84 * aAppui)
+    val repos = activity * (0.64 + 0.36 * cos(0.51 * horloge - 0.23)) * (1 - 0.84 * aAppui)
     val dehanche = 2.35 * repos * (1 - appui) + 4.4 * hanche
     val torse = bound((a.torse + 13 * repos - 27 * hanche) * (1 - lunettes), -33.0, 33.0)
     val lids = max(0.58 * talon, 0.62 * relache)
 
-    val breath = activity * (0.52 * sin(1.83 * t - 0.29) + 0.16 * sin(2.43 * t + 0.30)) +
+    val breath = activity * (0.52 * sin(1.83 * horloge - 0.29) + 0.16 * sin(2.43 * horloge + 0.30)) +
         5.2 * talon - 8 * relache
     val weight = a.weight + activity * 0.88 * foyer + dehanche - 0.5 * lunettes - 4.6 * fatigue
-    val settle = 0.26 * activity * (1 - cos(t * 1.19)) + 1.9 * fatigue +
+    val settle = 0.26 * activity * (1 - cos(horloge * 1.19)) + 1.9 * fatigue +
         (1.1 * activity + 1.2 * hanche + a.ressort)
     val hip = a.hip + activity * -0.46 * foyer - 0.45 * dehanche + bassin
     val chest = a.chest + activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin +
         0.5 * a.busteAvant
     val neckDeg = a.neck + 0.64 * tete + 1.35 * tourne
-    val tilt = a.tilt + activity * 0.56 * sin(t * 1.51) + 1.15 * tete -
+    val tilt = a.tilt + activity * 0.56 * sin(horloge * 1.51) + 1.15 * tete -
         0.75 * lunettes + 2.15 * hanche
     val yawDeg = bound(a.yaw + 2.4 * tete + 14.6 * tourne - 6.4 * hanche, -19.0, 19.0)
     // Catégorie2.2 : le buste avance légèrement en question (mieux écouter
@@ -170,8 +182,8 @@ internal fun poseRepos(
     // Inertie des cheveux : décalage de phase de 0,158 s (v1.1.6).
     fun phase(v: ActingGeste) = v.tilt + v.neck * 1.65 + v.yaw * 0.21 + v.pitch * 0.25
     val inertia = bound((phase(aPrecedent) - phase(a)) * 0.94, -5.1, 5.1)
-    val hairL = inertia + activity * 0.24 * sin(t * 2.3)
-    val hairR = 0.79 * inertia + activity * 0.29 * sin(t * 2.11 + 0.5)
+    val hairL = inertia + activity * 0.24 * sin(horloge * 2.3)
+    val hairR = 0.79 * inertia + activity * 0.29 * sin(horloge * 2.11 + 0.5)
     val ajuste = -0.9 * lunettes * pulse(q, GLASSES[1], 3.78, GLASSES[2], 4.23)
     val blinkBase = max(lids, blink(t))
     val hancheR = max(0.0, hanche)
@@ -179,8 +191,10 @@ internal fun poseRepos(
     // Catégorie1 : vie autonome (ennui, fatigue) — deltas additives,
     // nulles à VieAutonome.NEUTRE (références du banc intactes). Mêmes
     // bornes réappliquées qu'au téléphone (PoseVie.kt) : les deux côtés
-    // doivent rester rigoureusement jumeaux.
-    val d = vie.deltas(t)
+    // doivent rester rigoureusement jumeaux. L'horloge de la vie inclut
+    // l'attente, comme au téléphone : soupirs et pieds agités se
+    // produisent pendant les respirations, pas au rythme des phrases.
+    val d = vie.deltas(horloge)
     // Catégorie3 : le corps de l'émotion (Ibañez) — joie qui redresse et
     // ouvre, tristesse qui tasse, surprise qui relève le haut du corps.
     // Nul pour l'état NEUTRE : la pose de référence ne bouge pas.
@@ -273,13 +287,14 @@ fun rigAicha(
     cue: CueGeste? = null,
     vie: VieAutonome = VieAutonome.NEUTRE,
     affect: EtatAffectif = EtatAffectif.NEUTRE,
+    attente: Double = 0.0,
 ): Map<String, List<TransfertSvg>> {
     // Cue par défaut du plan vide (v1.1.6) : écoute pendant les2,4 s.
     val cueEff = cue ?: if (tMs < 2400) CueGeste(0.0, 2.4, "ecoute", 1) else null
     val t = tMs / 1000.0
     val a = actingGeste(cueEff, t)
     val aPrecedent = actingGeste(cueEff, t - 0.158)
-    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect)
+    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente)
     val (mainL, mainR) = handsGeste(cueEff, t)
     // Côté qui mène : celui de la cue (même convention que `c.hand`).
     val coteMene = cueEff?.cote ?: 0
