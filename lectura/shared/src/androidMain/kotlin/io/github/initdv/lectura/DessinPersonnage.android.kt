@@ -16,9 +16,13 @@ import org.json.JSONObject
  * fichiers de personnages des assets (`characters/<id>.svg`).
  *
  * Le plan vient du texte (`planDepuisTexte`) : mêmes cues que le bureau,
- * donc même catégorie2 (intention → geste). Sans texte, le plan a une
- * durée nulle et `pose()` retrouve exactement la pose du repos ; le temps
- * est porté par `wait`, qui fait tourner le cycle de17,4 s.
+ * donc même catégorie2 (intention → geste). Le texte se joue **puis se
+ * repose** (lecture + respiration) : sans cette respiration, les cues se
+ * succédaient sans silence et les comportements des catégories1/3 — qui
+ * vivent précisément dans les pauses — restaient invisibles. Sans texte,
+ * le plan a une durée nulle et `pose()` retrouve exactement la pose du
+ * repos ; le temps est porté par `wait`, qui fait tourner le cycle de
+ * 17,4 s.
  *
  * La **bouche** articule : la scène fournit le visème courant
  * (`viseme`), calculé sur le texte et sur la position de lecture
@@ -81,6 +85,12 @@ actual fun DessinPersonnage(
         planDepuisTexte(texteScene, dureeScene, affect)
     }
 
+    // Cycle de la scène : le texte se joue, puis le personnage respire
+    // ([CycleScene]). Sans cette respiration, le texte rejouait bout à
+    // bout — aucune pause de plus de 2 s, donc l'ennui ne montait jamais
+    // et les comportements autonomes restaient invisibles.
+    val cycle = remember(dureeScene) { CycleScene(dureeScene) }
+
     Canvas(modifier) {
         drawIntoCanvas { cval ->
             val rig = moteur.rig
@@ -88,10 +98,18 @@ actual fun DessinPersonnage(
             // foyer) et faisait « pomper » la silhouette au rythme de la
             // voix — l'effet métronome. Le texte agit désormais par les
             // cues du plan, pas par un gain global.
-            // Temps du plan : temps mural, ramené dans la durée du texte
-            // (le texte rejoue tant que la scène tourne — sans boucle, tout
-            // geste s'arrêtait au bout d'une lecture).
-            val tPlan = if (dureeScene > 0) temps % dureeScene else temps
+            // Temps du plan : celui de la lecture, dans le cycle
+            // lecture + respiration. Pendant la respiration il reste borné
+            // à la fin du texte : plus aucune cue n'est active, `pose()`
+            // retombe au repos — c'est là que la vie autonome se voit.
+            val tPlan = cycle.tempsPlan(temps)
+            // `wait` du moteur : le temps d'attente qui fait avancer la VIE
+            // autonome (fenêtres de vie, clignements) indépendamment du
+            // plan. Pendant la lecture il vaut 0 (le plan porte le temps) ;
+            // pendant la respiration il compte l'attente — sans lui, la vie
+            // resterait figée sur le dernier instant du texte, exactement
+            // quand elle doit se voir.
+            val attente = cycle.attente(temps)
             val pose = AichaMotion.pose(
                 plan,
                 // Sans cela la pose restait figée sur t=0 : aucun geste.
@@ -102,7 +120,7 @@ actual fun DessinPersonnage(
                 // La bouche est pilotée par le visème du texte ; sans
                 // visème (robot, instantané) par le niveau de parole.
                 viseme ?: boucheAuNiveau(niveauVoix.toDouble()),
-                temps.toDouble(),
+                attente.toDouble(),
                 rig.glasses,
                 table,
             )
@@ -111,7 +129,7 @@ actual fun DessinPersonnage(
             pose.appliquerVie(vie, temps / 1000.0)
             // Catégorie2 : traits d'intention (sourcils, paumes, buste) —
             // rien quand aucune cue n'est active.
-            pose.appliquerTraits(plan, temps / 1000.0)
+            pose.appliquerTraits(plan, tPlan / 1000.0)
             // Catégorie3 : humeur de fond + émotion du texte (corps).
             pose.appliquerAffect(affect)
             rig.draw(pose, temps / 1000.0)
