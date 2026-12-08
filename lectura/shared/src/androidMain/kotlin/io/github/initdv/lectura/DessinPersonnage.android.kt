@@ -15,11 +15,10 @@ import org.json.JSONObject
  * dans androidMain : `Svg`, `AichaRig`, `AichaMotion`…) sur les
  * fichiers de personnages des assets (`characters/<id>.svg`).
  *
- * Le plan est le repos de l'ancien (`AichaMotion.REST`) : le temps est
- * porté par `wait`, c'est lui qui fait tourner le cycle de17,4 s — le
- * même que l'ancienne scène au repos. Les gestes du texte ne sont pas
- * branchés ici : la chaîne de cues ancienne (`AichaTrack`) exige
- * l'audio, hors périmètre — la voix actuelle n'est pas touchée.
+ * Le plan vient du texte (`planDepuisTexte`) : mêmes cues que le bureau,
+ * donc même catégorie2 (intention → geste). Sans texte, le plan a une
+ * durée nulle et `pose()` retrouve exactement la pose du repos ; le temps
+ * est porté par `wait`, qui fait tourner le cycle de17,4 s.
  *
  * La **bouche**, elle, suit le niveau de parole passé par la scène
  * (`niveauVoix` = `audio.niveau`) : même fondu que le bureau,
@@ -37,11 +36,11 @@ actual fun DessinPersonnage(
     tMs: Long?,
     /** Niveau de la parole0..1 : pilote l'ouverture de la bouche. */
     niveauVoix: Float,
-    /** Texte de la scène : ignoré ici, le plan ancien des cues n'est pas câblé. */
+    /** Texte de la scène : source des gestes (catégorie2). */
     texteScene: String,
-    /** Durée de l'audio importé : ignorée ici (idem). */
+    /** Durée de l'audio importé (0 = estimation du texte). */
     dureeAudioMs: Long,
-    /** Position audio : ignorée ici (idem). */
+    /** Position audio : le plan est daté sur la durée, pas sur la lecture. */
     tAudio: Long?,
     vie: VieAutonome,
 ) {
@@ -54,6 +53,11 @@ actual fun DessinPersonnage(
     val context = LocalContext.current
     val moteur = remember(id) { moteurAicha(context, id) }
     val table = remember { visagesAicha(context) }
+    // Catégorie2 : plan de cues du texte (mêmes intentions que le bureau).
+    // Texte vide → plan de durée nulle, donc le repos exact du moteur.
+    val plan = remember(texteScene, dureeAudioMs) {
+        planDepuisTexte(texteScene, dureeAudioMs)
+    }
     if (moteur == null) {
         RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
         return
@@ -71,7 +75,7 @@ actual fun DessinPersonnage(
             // ce qui active les gestes du corps en rythme avec la bouche.
             val gain = (1.0 + 0.3 * niveauVoix.toDouble()).coerceIn(0.0, 1.3)
             val pose = AichaMotion.pose(
-                AichaMotion.REST,
+                plan,
                 0.0,
                 gain,
                 false,
@@ -84,6 +88,9 @@ actual fun DessinPersonnage(
             // Catégorie1 : vie autonome (ennui, fatigue) — deltas additives
             // nulles à NEUTRE, pose de référence du banc intacte.
             pose.appliquerVie(vie, temps / 1000.0)
+            // Catégorie2 : traits d'intention (sourcils, paumes, buste) —
+            // rien quand aucune cue n'est active.
+            pose.appliquerTraits(plan, temps / 1000.0)
             rig.draw(pose, temps / 1000.0)
             moteur.svg.fit(cval.nativeCanvas, 0f, 0f, size.width, size.height, false)
         }

@@ -6,7 +6,8 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Les gestes (bloc2b.4) — port du moteur v1.1.6.
+ * Les gestes (bloc2b.4) — port du moteur v1.1.6, prolongé par la
+ * catégorie2 (`Intention.kt`).
  *
  * Table `GESTURES`, `acting()` et `hands()` d'`AichaMotion` : à chaque
  * cue (salut, question, nuance…), la pose gagne des termes de tête,
@@ -31,11 +32,6 @@ data class CueGeste(
 ) {
     val duree: Double get() = fin - debut
 }
-
-/** Tournes des gestes génériques — ordre exact du moteur. */
-private val TURNS = listOf(
-    "presente", "confie", "marque", "ouvre", "hoche", "presente", "nuance", "confie",
-)
 
 /**
  * Table `AichaMotion.GESTURES` : [0] = paramètres de main
@@ -147,12 +143,11 @@ fun planGestes(texte: String, dureeMs: Long): List<CueGeste> {
         val dureePhrase = fin - t
         if (dureePhrase <0.14) { t = fin; continue }
 
-        val kind = when {
-            i ==0 && salue -> "salut"
-            phrase.endsWith("?") -> "question"
-            tour %2 ==1 && phrase.endsWith("!") -> "rejouit"
-            else -> TURNS[tour % TURNS.size]
-        }
+        // Catégorie2 : l'intention de la phrase (ponctuation puis contenu)
+        // choisit le geste du moteur. La première phrase qui salue garde
+        // le salut d'ouverture ; les phrases neutres tournent comme avant.
+        val intention = if (i ==0 && salue) Intention.Salut else intentionDe(phrase)
+        val kind = kindDe(intention, tour)
         val cote = if (tour %2 ==0)1 else -1
         cues += CueGeste(t, fin, kind, cote)
         tour++
@@ -186,6 +181,16 @@ internal data class ActingGeste(
     val appui: Double,
     /** Ressort de « rejouit » (0 pour les autres gestes). */
     val ressort: Double =0.0,
+    /**
+     * Catégorie2 — traits propres à l'intention, que le moteur ne portait
+     * pas : sourcils de question (2.2), buste qui avance, ouverture des
+     * paumes, main qui monte près du visage. Nuls pour les gestes du
+     * moteur d'origine (compatibilité des références).
+     */
+    val sourcils: Double =0.0,
+    val busteAvant: Double =0.0,
+    val paumes: Double =0.0,
+    val mainVisage: Double =0.0,
 )
 
 private fun pulseGeste(t: Double, a: Double, b: Double, c: Double, d: Double): Double =
@@ -236,6 +241,11 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
         0.0
     }
 
+    // Catégorie2 : traits d'intention (sourcils de question, paumes
+    // ouvertes, main près du visage, buste qui avance). Nuls pour les cues
+    // que la table ne connaît pas — les gestes du moteur restent intacts.
+    val traits = if (cue == null) TraitsIntention.AUCUN else TraitsIntention.de(kind, u)
+
     return ActingGeste(
         intensity = intensity,
         face = face,
@@ -255,6 +265,10 @@ internal fun actingGeste(cue: CueGeste?, t: Double): ActingGeste {
         },
         torse = (body?.get(0) ?:10.0) * side * support * turn,
         appui = support,
+        sourcils = traits.sourcils,
+        busteAvant = traits.busteAvant,
+        paumes = traits.paumes,
+        mainVisage = traits.mainVisage,
     )
 }
 

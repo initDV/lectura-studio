@@ -148,12 +148,19 @@ internal fun poseRepos(
     val settle = 0.26 * activity * (1 - cos(t * 1.19)) + 1.9 * fatigue +
         (1.1 * activity + 1.2 * hanche + a.ressort)
     val hip = a.hip + activity * -0.46 * foyer - 0.45 * dehanche + bassin
-    val chest = a.chest + activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin
+    val chest = a.chest + activity * 0.62 * foyer + 0.56 * dehanche - 0.83 * bassin +
+        0.5 * a.busteAvant
     val neckDeg = a.neck + 0.64 * tete + 1.35 * tourne
     val tilt = a.tilt + activity * 0.56 * sin(t * 1.51) + 1.15 * tete -
         0.75 * lunettes + 2.15 * hanche
     val yawDeg = bound(a.yaw + 2.4 * tete + 14.6 * tourne - 6.4 * hanche, -19.0, 19.0)
-    val pitchDeg = bound(a.pitch + 0.29 * settle + 1.4 * lunettes + 3.4 * fatigue, -13.0, 13.0)
+    // Catégorie2.2 : le buste avance légèrement en question (mieux écouter
+    // la réponse) — la tête suit d'un demi-degré, jamais plus.
+    val pitchDeg = bound(
+        a.pitch + 0.29 * settle + 1.4 * lunettes + 3.4 * fatigue +
+            0.9 * a.busteAvant,
+        -13.0, 13.0,
+    )
     val gazeX = bound(a.gazeX + coup + 1.72 * regard, -1.8, 1.8)
     val gazeY = a.gazeY + 0.75 * talon + 1.3 * relache + 0.45 * regard
     // Inertie des cheveux : décalage de phase de 0,158 s (v1.1.6).
@@ -256,6 +263,8 @@ fun rigAicha(
     val aPrecedent = actingGeste(cueEff, t - 0.158)
     val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie)
     val (mainL, mainR) = handsGeste(cueEff, t)
+    // Côté qui mène : celui de la cue (même convention que `c.hand`).
+    val coteMene = cueEff?.cote ?: 0
 
     // Bras : formules armL/armR de poseAicha (y compris les
     // contre-points en poids : −.16·weight / +.16·weight). Les poignets
@@ -319,6 +328,18 @@ fun rigAicha(
         TransfertSvg.Deplacer(0f, up.toFloat()),
         TransfertSvg.Etirer(sx.toFloat(), sy.toFloat()),
     )
+    // Catégorie2.2 : sourcils qui se soulèvent (question). Le rig v1.1.6
+    // redessine le tracé selon `out`/`in` ; ici, faute de ces entrées
+    // (émotions = catégorie3), les deux sourcils montent d'un demi-pixel
+    // — la course utile de la tête (40 px de haut) sans déformer l'arcade.
+    // Op ajoutée SEULEMENT quand le trait est actif : à vide, la carte
+    // reste celle du moteur, octet pour octet.
+    if (a.sourcils > 0.0) {
+        val monte = (-0.8 * a.sourcils).toFloat()
+        ops["sourcil-l"] = listOf(TransfertSvg.Deplacer(0f, monte))
+        ops["sourcil-r"] = listOf(TransfertSvg.Deplacer(0f, monte))
+    }
+
     ops["plan-visage"] = listOf(
         TransfertSvg.Deplacer(faceX.toFloat(), faceY.toFloat()),
         TransfertSvg.Etirer(rx.toFloat(), ry.toFloat()),
@@ -441,6 +462,13 @@ fun rigAicha(
     if (p.mainVetement > 0.0) {
         poignetL.add(TransfertSvg.Tourner((6.0 * p.mainVetement).toFloat(), 0f, 0f))
     }
+    // Catégorie2.4 — hésitation : la main gauche monte près du menton,
+    // sans le couvrir (2,6 px de remontée, 4° de poignet). Op ajoutée
+    // seulement quand le trait est actif.
+    if (a.mainVisage > 0.0) {
+        poignetL.add(TransfertSvg.Deplacer(0.6f * a.mainVisage.toFloat(), (-2.6 * a.mainVisage).toFloat()))
+        poignetL.add(TransfertSvg.Tourner((-4.0 * a.mainVisage).toFloat(), 0f, 0f))
+    }
     ops["poignet-l"] = poignetL
     ops["poignet-r"] = listOf(
         TransfertSvg.Deplacer(mainRx.toFloat(), mainRy.toFloat()),
@@ -475,15 +503,22 @@ fun rigAicha(
     // prise = 0, largeur = .68, face = 0, appui = 0. Les gestes de
     // main (ouverture, prise, appui à la hanche) viendront avec les
     // cues qui les pilotent.
+    // Catégorie2.1 : les paumes s'ouvrent vers l'interlocuteur quand elle
+    // explique ou présente — même amplitude que le 0,32 du moteur, mais
+    // seulement du côté qui mène (asymétrie naturelle, pas deux mains
+    // symétriques).
     val face = 0.0 // smooth(.18, .77, ouvert) — ouvert nul (mesuré)
+    val ouverturePaume = if (coteMene != 0) 0.32 * a.paumes else 0.0
     val largeur = 0.68 // .68 + .32·max(face, .78·hanche, .48·ourlet)
     val ombre = 0.0 // smooth(.94, 1, appui) — appui nul (mesuré)
+    val largeurL = largeur + if (coteMene < 0) ouverturePaume else 0.0
+    val largeurR = largeur + if (coteMene > 0) ouverturePaume else 0.0
     ops["paume-l"] = listOf(
-        TransfertSvg.Etirer(largeur.toFloat(), 1f),
+        TransfertSvg.Etirer(largeurL.toFloat(), 1f),
         TransfertSvg.Opaquer(1f),
     )
     ops["paume-r"] = listOf(
-        TransfertSvg.Etirer(largeur.toFloat(), 1f),
+        TransfertSvg.Etirer(largeurR.toFloat(), 1f),
         TransfertSvg.Opaquer(1f),
     )
     for (cote in listOf("l", "r")) {
