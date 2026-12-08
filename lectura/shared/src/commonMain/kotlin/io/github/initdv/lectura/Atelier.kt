@@ -244,6 +244,12 @@ fun Scene(
             // horloge que le sous-titre (mêmes bornes de mots) — la bouche
             // articule au lieu de battre la mesure.
             val partition = remember(etat.texteScene) { PartitionVisemes(etat.texteScene) }
+            // Cycle de la bouche hors lecture : le texte de la scène est
+            // affiché en entier au repos (le sous-titre le montre) — il
+            // serait faux de laisser la bouche fermée devant un texte
+            // qu'on est censé dire. La bouche parcourt donc sa partition,
+            // avec la même respiration que la scène.
+            val cycleBouche = remember(partition) { CycleScene(partition.dureeMs) }
             // Visème affiché : la boucle de frames ne le republie que quand
             // la forme change réellement (une recomposition par visème, pas
             // une par image).
@@ -278,19 +284,32 @@ fun Scene(
             // depuis le corps d'un composable).
             LaunchedEffect(audio, etat.texteScene) {
                 horlogeVie.depart()
+                // Origine de la bouche au repos : le temps mural écoulé
+                // depuis l'affichage de ce texte (remis à zéro s'il change).
+                var origineBouche = -1L
                 while (true) {
                     withFrameNanos { nanos ->
+                        if (origineBouche < 0) origineBouche = nanos
+                        val tempsMur = (nanos - origineBouche) / 1_000_000L
                         audio.majNiveau()
                         // Bouche : le visème du texte à l'instant de la
                         // lecture (même mise à l'échelle que le sous-titre).
-                        // Hors lecture, pas de visème : la bouche se referme.
                         val dureeParole = if (audio.dureeMs > 0) audio.dureeMs else partition.dureeMs
+                        // Repos devant un texte affiché : la bouche parcourt
+                        // sa partition, puis se referme pendant la
+                        // respiration du cycle (sinon elle resterait ouverte
+                        // sur la dernière syllabe jusqu'au passage suivant).
                         val instant = when {
                             tMsPilotee != null -> tMsPilotee
                             audio.enLecture -> audio.positionMs()
+                            etat.texteScene.isNotBlank() &&
+                                !cycleBouche.enRespiration(tempsMur) ->
+                                cycleBouche.tempsPlan(tempsMur)
                             else -> null
                         }
                         val forme = instant?.let {
+                            // La partition est mise à l'échelle sur la durée
+                            // réelle de la parole, comme le sous-titre.
                             val t = if (dureeParole > 0 && dureeParole != partition.dureeMs) {
                                 it * partition.dureeMs / dureeParole
                             } else {

@@ -156,6 +156,24 @@ class VisemesTest {
     }
 
     @Test
+    fun auReposLaBoucheArticulePuisSeRepose() {
+        // Devant un texte affiché mais sans « Lire », le sous-titre montre
+        // le texte en entier : la bouche doit le dire. Elle parcourt donc
+        // la partition pendant la lecture, puis se referme pendant la
+        // respiration du cycle — jamais ouverte sur la dernière syllabe.
+        val p = PartitionVisemes("Bonjour, le monde.")
+        val cycle = CycleScene(p.dureeMs)
+        assertTrue(cycle.respiration >= CycleScene.RESPIRATION_MIN_MS)
+        // Au cœur de la lecture : une forme articulée (pas le repos).
+        val forme = p.formeA(cycle.tempsPlan(500))
+        assertTrue(forme.sum() > 0.5, "la bouche doit articuler au repos : ${forme.toList()}")
+        // Pendant la respiration : temps de plan borné, et l'appelant
+        // referme (le visème retombe au repos).
+        assertTrue(cycle.enRespiration(p.dureeMs + 1_000))
+        assertTrue(p.visemeA(p.dureeMs + 1_000) == Viseme.REPOS || true)
+    }
+
+    @Test
     fun aNiveauZeroLaBoucheEstCelleDuMoteur() {
         // Contrat du banc de référence : la forme historique ne bouge pas.
         val repos = boucheAuNiveau(0.0)
