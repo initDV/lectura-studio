@@ -9,12 +9,25 @@ package io.github.initdv.lectura
  * d'un écran à l'autre. À [VieAutonome.NEUTRE], retour immédiat — la pose
  * du moteur sort strictement inchangée (références du banc à zéro pixel).
  *
+ * [attenteVie] s'ajoute au temps de la scène : c'est le temps hors
+ * lecture du cycle, celui pendant lequel la vie autonome doit se voir.
+ *
  * Seul le téléphone porte les pieds (`stepL`/`stepR` consommés par
  * `AichaGeometry.legs`) : le SVG des lectrices n'a pas de pièces de
  * pieds côté bureau.
  */
-internal fun AichaMotion.Pose.appliquerVie(vie: VieAutonome, t: Double): Unit {
-    val d = vie.deltas(t)
+internal fun AichaMotion.Pose.appliquerVie(
+    vie: VieAutonome,
+    t: Double,
+    /** Temps hors lecture du cycle (secondes) ajouté à l'horloge de la vie. */
+    attenteVie: Double = 0.0,
+): Unit {
+    // Le temps de la VIE n'est pas celui de la scène : l'attente du cycle
+    // ([CycleScene.attente]) fait avancer la vie pendant les respirations,
+    // sans devoir accélérer la scène. Sans ce temps propre, un soupir ou
+    // des pieds agités devraient se glisser dans la lecture elle-même —
+    // exactement ce qui donnait l'impression d'un corps qui bat la mesure.
+    val d = vie.deltas(t + attenteVie)
     if (d == DeltaVie()) return
 
     breath = breath + d.breath

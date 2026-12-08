@@ -125,8 +125,11 @@ actual fun DessinPersonnage(
                 table,
             )
             // Catégorie1 : vie autonome (ennui, fatigue) — deltas additives
-            // nulles à NEUTRE, pose de référence du banc intacte.
-            pose.appliquerVie(vie, temps / 1000.0)
+            // nulles à NEUTRE, pose de référence du banc intacte. L'horloge
+            // de la vie est celle de la scène DÉCALÉE de l'attente : un
+            // soupir ou des pieds agités se produisent donc pendant les
+            // respirations, jamais au rythme des phrases.
+            pose.appliquerVie(vie, temps / 1000.0, attente / 1000.0)
             // Catégorie2 : traits d'intention (sourcils, paumes, buste) —
             // rien quand aucune cue n'est active.
             pose.appliquerTraits(plan, tPlan / 1000.0)
