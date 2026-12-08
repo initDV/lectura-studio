@@ -166,19 +166,37 @@ data class EtatAffectif(
     val emotion: EmotionTexte? = null,
 ) {
     /**
-     * Valence et éveil combinés : humeur de fond atténuée (elle colore)
-     * + émotion ponctuelle pleine (elle s'exprime), bornés au plan.
+     * Valence et éveil combinés, **mesurés depuis l'état de repos**
+     * (détendue = zéro) : c'est ce qui permet à `NEUTRE` de ne rien
+     * déplacer dans la pose (références du banc).
+     *
+     * Pondération : l'humeur de fond colore (0,6), l'émotion ponctuelle
+     * s'impose (0,85) — une personne détendue qui annonce une mauvaise
+     * nouvelle est triste, pas « un peu moins détendue » (Plutchik : le
+     * sentiment présent domine la teinte de fond, sans l'effacer).
      */
-    val valence: Double get() = borne(humeur.valence + (emotion?.valence ?: 0.0) * 0.35)
-    val arousal: Double get() = borne(humeur.arousal + (emotion?.arousal ?: 0.0) * 0.35)
+    val valence: Double
+        get() = borne(
+            (humeur.valence - HumeurDeFond.Detendu.valence) * 0.6 +
+                (emotion?.valence ?: 0.0) * 0.85,
+        )
+
+    val arousal: Double
+        get() = borne(
+            (humeur.arousal - HumeurDeFond.Detendu.arousal) * 0.6 +
+                (emotion?.arousal ?: 0.0) * 0.7,
+        )
 
     /**
      * Force de l'expression au visage : l'humeur n'impose qu'un fond doux
      * (0,45), l'émotion du texte monte plus haut — et les deux s'additionnent.
      */
     val forceVisage: Double
-        get() = min(1.0, 0.45 * if (humeur == HumeurDeFond.Detendu) 0.5 else 1.0 +
-            (emotion?.force ?: 0.0) * 0.75)
+        get() = min(
+            1.0,
+            0.45 * if (humeur == HumeurDeFond.Detendu) 0.5 else 1.0 +
+                (emotion?.force ?: 0.0) * 0.75,
+        )
 
     /** Fatigue transmise à la catégorie1 : celle du projet, relevée par l'humeur. */
     fun fatigue(projet: Float): Float = max(projet, humeur.fatigue.toFloat()).coerceIn(0f, 1f)
