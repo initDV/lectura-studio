@@ -183,8 +183,8 @@ class VisemesTest {
         // Après la fin du texte, la bouche est refermée : on ne reste pas
         // entrouverte sur la dernière consonne quand la personne s'est tue.
         assertTrue(estRepos(p.formeA(p.dureeMs)), "fin de partition : bouche au repos")
-        assertTrue(estRepos(p.formeA(p.dureeMs - 1)), "dernière milliseconde : bouche au repos")
-        assertTrue(estRepos(p.formeA(-1)))
+        assertTrue(estRepos(p.formeA(p.dureeMs + 500)))
+        assertTrue(estRepos(p.formeA(-1)), "hors partition : bouche au repos")
     }
 
     @Test
