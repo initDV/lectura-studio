@@ -92,7 +92,7 @@ Notes de recherche qui fondent les trois catégories du cahier des charges
 sont exactement nuls — les références du banc (repos v1.1.6, rendus
 `wait=0`/`wait=850`) sont touchées à zéro pixel.
 
-## Catégorie 2 — comportements liés au texte (À FAIRE)
+## Catégorie 2 — comportements liés au texte (LIVRÉ)
 
 - Le moteur possède déjà16 cues (`salut`, `question`, `explique`,
   `enumere`, `hoche`, `nuance`, `accent`, `rejouit`…) et les motifs de
@@ -100,27 +100,60 @@ sont exactement nuls — les références du banc (repos v1.1.6, rendus
   `?`→question, `!`→accent/rejouit). **Bureau** : câblé (`planGestes`).
   **Android** : pas encore — la chaîne de cues ancienne exige l'audio ;
   à brancher avec les cues Kotlin (même package → accès à `Plan`/`Cue`).
-- Enrichissements prévus (mapping sur les cues existantes) : expliquer
-  (`par exemple`, `c'est-à-dire` → `explique`/`ouvre`), énumération
-  (chiffres, `d'abord/ensuite` → `enumere`), montrer (`voici`, `regarde`
-  → `illustre`), hésitation (`euh`, `peut-être`, `je crois` → `confie`
-  + regard qui s'égare), insister (`!` répété → `accent` plus ample),
-  rassure (`tranquille`, `c'est bon` → `confie` doux), conclusion
-  (`donc`, `bref` → `marque`/`hoche`).
+- **Livré** (`Intention.kt`, `TraitsIntention.kt`) : l'intention d'une
+  phrase se lit dans sa ponctuation puis dans des marqueurs de discours
+  français, et choisit l'un des15 gestes du moteur (aucun geste inventé) :
+  explication→`explique`, présentation→`presente`, montrer→`illustre`,
+  énumération→`enumere`, comparaison→`compare`, question→`question`,
+  affirmation→`hoche`, conclusion→`marque`, hésitation→`nuance`,
+  insistance→`accent`, rassurer→`confie`, joie→`rejouit`. Table complète :
+  voir `Intention.kt` (une dizaine de marqueurs par famille, avec les
+  variantes sans accent).
+- **Traits que le moteur ne portait pas** : sourcils qui se soulèvent et
+  buste qui avance en question (2.2), paumes ouvertes du côté qui mène en
+  explication (2.1), main près du menton en hésitation (2.4), hochement
+  tenu jusqu'à la fin de l'affirmation (2.3). Bornés au rig.
+- **Android était muet** : le texte n'y avait aucun effet (plan vide).
+  Il joue désormais le même plan de cues que le bureau (`PlanGeste.kt`),
+  donc exactement la même catégorie2.
 - Régulateurs (Ekman) : le hochement en fin d'affirmation, l'inclinaison
-  en question — déjà dans les cues `hoche`/`question`.
+  en question — déjà dans les cues `hoche`/`question`, désormais choisis
+  par le contenu et non plus seulement par un tour de rôle.
 
-## Catégorie 3 — sentiments (À FAIRE)
+## Catégorie 3 — sentiments (LIVRÉ)
 
-- **Humeur de fond (autonome)** : Plutchik intensité faible + circumplex
-  Russell (valence × arousal) →6 humeurs : neutre-détendu, légèrement
-  fatigué, ennuyé, de bonne humeur, concentré, inquiet léger.
-- **Émotions liées au texte** : détection par marqueurs (merci/bravo →
-  joie, dommage/triste → tristesse, wow/incroyable → surprise, euh/peur →
-  crainte…) enrichissant la liste existante (`expressions.json`/`Visages`
-  du moteur : `neutre`, `concentre`… + les profils du catalogue).
-- **Combinaison** : humeur de fond (fenêtre longue, amplitude basse) +
-  émotion ponctuelle (fenêtre courte sur une phrase) — le moteur a déjà
-  la mécanique (`Plan.moods` fenêtres + `AichaFaces.sample`) ; la
-  combinaison se fait en additionnant les enveloppes, jamais en écrasant
-  (dyades de Plutchik : les deux restent lisibles).
+- **Humeur de fond (autonome)** — `HumeurDeFond` : détendue (base),
+  un peu fatiguée, en attente, de bonne humeur, concentrée. Chacune est
+  un point du plan de Russell ; la détendue est le zéro de référence.
+- **Émotions liées au texte** — `EmotionTexte` : content/soulagé,
+  enthousiaste, curieux, surpris, pensif/sceptique, tendre, gêné, triste.
+  Détection par familles de marqueurs français ; les visages joués sont
+  ceux du catalogue du moteur (`expressions.json`, 37 profils) ; l'intensité
+  monte avec les répétitions (Plutchik).
+- **Combinaison** — `EtatAffectif` : valence/éveil = humeur (0,6) +
+  émotion (0,85), mesurés DEPUIS l'état détendu (d'où zéro delta à
+  l'état neutre). Une personne fatiguée qui annonce une bonne nouvelle
+  reste fatiguée ET contente : la fatigue passe à la catégorie1 (plancher,
+  sans écraser une fatigue de projet plus forte), la joie au corps et au
+  visage. Inversement, « détendue + mauvaise nouvelle » devient triste —
+  vérifié par test (l'humeur ne compense plus l'émotion).
+- **Corps** (Ibañez) : joie → poitrine ouverte ; tristesse → tête et
+  regard bas ; surprise → haut du corps relevé. Bornés au moteur.
+- **Interface** : menu Personnages → section « Humeur de fond » (5 choix)
+  à côté de la fatigue, avec la règle de combinaison affichée.
+
+## Vérification globale (fin de parcours)
+
+- **Cohabitation** : les deltas des catégories 1 et 3 sont **additifs**
+  (jamais des remplacements) ; les gestes de la catégorie2 passent par les
+  cues du moteur, qui gardent leur propre pulsation — un soupir d'ennui
+  pendant une phrase explicative ne coupe ni le geste ni la parole.
+  L'ennui retombe dès que la voix reprend (`audio.niveau > 0,02`).
+- **Combinaison humeur × émotion** : testée sur les deux sens (fatiguée +
+  contente, détendue + triste) et sur la transmission à la vie autonome.
+- **Non-régression** : à `VieAutonome.NEUTRE` et `EtatAffectif.NEUTRE`,
+  tous les deltas sont nuls. Banc : **0 % de pixels divergents** au pire
+  (seuil 6 %), pieds→hanche 0 px, mains→poignet 3,96 px (seuil 6 px),
+  MP4 60 images à 30 i/s, p95 33,33 ms.
+- **Tests** : 11 (cat1) + 6 (cat2) + 7 (cat3) = 24 tests neufs, tous verts
+  au run 48167211664 (7/7 jobs).
