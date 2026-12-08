@@ -26,7 +26,7 @@ import org.json.JSONObject
  *
  * La **bouche** articule : la scène fournit le visème courant
  * (`viseme`), calculé sur le texte et sur la position de lecture
- * ([PartitionVisemes]) ; à défaut, le niveau de parole donne l'ouverture
+ * ([ParoleDite]) ; à défaut, le niveau de parole donne l'ouverture
  * historique ([boucheAuNiveau], exactement `REST_MOUTH` à zéro — la pose
  * de référence du banc ne bouge pas d'un pixel).
  *
@@ -74,11 +74,17 @@ actual fun DessinPersonnage(
     // 1 s (toutes les cues dans la première seconde, jamais jouées) ; on
     // prend donc la durée estimée du texte, bornée bas pour que les
     // gestes aient de la place.
-    val dureeScene = remember(texteScene, dureeAudioMs) {
+    // La parole dite : une syllabe, une forme de bouche, et SA durée. Le
+    // temps des gestes, celui de la bouche et celui du sous-titre viennent
+    // tous de ce découpage — trois choses qui ne peuvent plus diverger.
+    val parole = remember(texteScene) { ParoleDite(texteScene) }
+    val dureeScene = remember(texteScene, dureeAudioMs, parole) {
         when {
+            // Une piste audio réelle impose son temps (la voix peut être
+            // plus lente ou plus rapide que l'estimation).
             dureeAudioMs > 0 -> dureeAudioMs
-            texteScene.isBlank() -> 0L
-            else -> maxOf(6_000L, texteScene.length * 60L / 14)
+            parole.dureeMs > 0 -> parole.dureeMs
+            else -> 0L
         }
     }
     val plan = remember(texteScene, dureeScene, affect) {
@@ -102,6 +108,11 @@ actual fun DessinPersonnage(
             // lecture + respiration. Pendant la respiration il reste borné
             // à la fin du texte : plus aucune cue n'est active, `pose()`
             // retombe au repos — c'est là que la vie autonome se voit.
+            // Sans texte (`dureeScene = 0`), le cycle est vide : le temps
+            // mural passe tel quel et le moteur garde sa vie (respiration,
+            // clignements, transferts de poids). Le figer à 0 — ce que
+            // faisait `tempsPlan(0)` — laissait le personnage absolument
+            // immobile dès que la scène n'avait pas de texte.
             val tPlan = cycle.tempsPlan(temps)
             // `wait` du moteur : le temps d'attente qui fait avancer la VIE
             // autonome (fenêtres de vie, clignements) indépendamment du
@@ -117,9 +128,14 @@ actual fun DessinPersonnage(
                 1.0,
                 false,
                 "",
-                // La bouche est pilotée par le visème du texte ; sans
-                // visème (robot, instantané) par le niveau de parole.
-                viseme ?: boucheAuNiveau(niveauVoix.toDouble()),
+                // Bouche : la forme de la syllabe en cours (une forme
+                // tenue, comme l'ancien Lectura — pas un lissage). Pendant
+                // la respiration et avant la première syllable : repos.
+                viseme ?: if (dansLaParole(cycle, temps, parole)) {
+                    parole.formeA(tPlan)
+                } else {
+                    boucheAuNiveau(niveauVoix.toDouble())
+                },
                 attente.toDouble(),
                 rig.glasses,
                 table,
@@ -140,6 +156,16 @@ actual fun DessinPersonnage(
         }
     }
 }
+
+/**
+ * Le temps du plan tombe-t-il dans la parole ? Pendant la respiration du
+ * cycle, la bouche se repose : elle ne reste pas ouverte sur la dernière
+ * syllabe. `niveauVoix` prend alors le relais (piste audio réelle, ou 0).
+ */
+private fun dansLaParole(cycle: CycleScene, temps: Long, parole: ParoleDite): Boolean =
+    parole.dureeMs > 0L &&
+        !cycle.enRespiration(temps) &&
+        cycle.tempsPlan(temps) < parole.dureeMs
 
 /** Document + rig ancien pour un personnage des assets, ou null si absent. */
 private fun moteurAicha(context: Context, id: String): MoteurAicha? = runCatching {

@@ -18,7 +18,7 @@ import kotlin.math.abs
  * par l'override pendant qu'on parle — voir [TransfertSvg.Cacher].
  *
  * **Deux sources de forme** :
- *  - l'**articulation** ([PartitionVisemes]) : le visème du texte, avec ses
+ *  - l'**articulation** ([ParoleDite]) : le visème du texte, avec ses
  *    voyelles lisibles (o, a, i, u…), la langue des dentales et les dents
  *    des sifflantes — c'est ce que la scène passe à [dessinerBouche] ;
  *  - le **niveau** ([boucheAuNiveau]) : l'ancienne API, conservée pour le

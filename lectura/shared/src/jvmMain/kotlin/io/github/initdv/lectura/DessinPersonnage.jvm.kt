@@ -13,7 +13,7 @@ actual fun DessinPersonnage(
     tMs: Long?,
     /** Niveau de la parole0..1 : ouverture de la bouche par défaut. */
     niveauVoix: Float,
-    /** Visème courant : articulation lue sur le texte (null = niveau seul). */
+    /** Visème forcé (instantané figé) : null = la bouche suit le texte. */
     viseme: DoubleArray?,
     /** Texte de la scène : source des gestes. */
     texteScene: String,
@@ -34,12 +34,14 @@ actual fun DessinPersonnage(
             null
         }
     }
-    val dureeScene = remember(texteScene, dureeAudioMs) {
+    // La parole dite : une syllabe, une forme de bouche, et SA durée.
+    // Gestes, bouche et sous-titre partagent ce découpage.
+    val parole = remember(texteScene) { ParoleDite(texteScene) }
+    val dureeScene = remember(texteScene, dureeAudioMs, parole) {
         when {
-            texteScene.isBlank() -> 0L
             dureeAudioMs > 0 -> dureeAudioMs
-            // Estimation : ~14 caractères seconde (150 mots/minute).
-            else -> maxOf(5_000L, texteScene.length * 60L / 14)
+            parole.dureeMs > 0 -> parole.dureeMs
+            else -> 0L
         }
     }
     val plan = remember(texteScene, dureeScene) {
@@ -50,7 +52,18 @@ actual fun DessinPersonnage(
     // repos du moteur reprend la main — c'est là que la vie se voit.
     val cycle = remember(dureeScene) { CycleScene(dureeScene) }
     val tempsBase = tAudio ?: temps
-    val cue = cueAuTemps(plan, cycle.tempsPlan(tempsBase) / 1000.0)
+    val tPlan = cycle.tempsPlan(tempsBase)
+    val cue = cueAuTemps(plan, tPlan / 1000.0)
+    // Bouche : la forme de la syllabe en cours (une syllabe = une forme),
+    // tenue pendant toute la durée de la syllabe — la méthode de l'ancien
+    // Lectura, qui garantissait que la bouche suive le texte.
+    val formeSyllabe = remember(tPlan, parole) {
+        if (parole.dureeMs > 0L && tPlan < parole.dureeMs && !cycle.enRespiration(tempsBase)) {
+            parole.formeA(tPlan)
+        } else {
+            null
+        }
+    }
     val attente = cycle.attente(tempsBase)
     val overrides = remember(id, temps, document, cue, vie, affect, attente) {
         rigDuPersonnage(personnage, temps, document, cue, vie, affect, attente / 1000.0)
@@ -68,8 +81,8 @@ actual fun DessinPersonnage(
         // La bouche animée n'existe que sur le visage des lectrices —
         // les robots n'ont pas de plan-visage, leur bouche reste celle du fichier.
         val aBouche = document.index.containsKey("plan-visage")
-        val articulate = viseme != null
-        val parle = aBouche && (articulate || boucheParle(niveauVoix.toDouble()))
+        val mouth = viseme ?: formeSyllabe
+        val parle = aBouche && (mouth != null || boucheParle(niveauVoix.toDouble()))
         val carte = if (parle) {
             overrides + mapOf(
                 "levres-repos" to listOf(TransfertSvg.Cacher),
@@ -80,11 +93,11 @@ actual fun DessinPersonnage(
         }
         dessiner(document, carte)
         if (parle) {
-            val mouth = viseme ?: boucheAuNiveau(niveauVoix.toDouble())
+            val formee = mouth ?: boucheAuNiveau(niveauVoix.toDouble())
             dessinerCoucheBouche(
                 document = document,
                 overrides = overrides,
-                mouth = mouth,
+                mouth = formee,
                 levres = niveauVoix.toDouble() * 1.4,
             )
         }

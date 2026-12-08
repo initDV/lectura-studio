@@ -25,9 +25,23 @@ internal fun planDepuisTexte(
     dureeMs: Long,
     affect: EtatAffectif = EtatAffectif.NEUTRE,
 ): AichaMotion.Plan {
-    val cues = planGestes(texte, dureeMs)
-    val duree = if (cues.isEmpty()) 0.0 else maxOf(dureeMs, 1_000L) / 1000.0
-    val plan = AichaMotion.Plan(duree)
+    // Durée RÉELLE du texte : le découpage en syllabes du modèle de parole
+    // (170 ms par syllabe). C'est le même temps que celui de la bouche et
+    // du sous-titre — les gestes ne peuvent donc pas se désaligner de la
+    // voix. Avant, le plan était étalé sur une durée arbitraire (estimée
+    // au nombre de caractères, plancher 6 s) pendant que la bouche parlait
+    // sur le temps des syllabes : les deux ne se rencontraient jamais.
+    val dureeParole = SimulateurParole(texte).dureeMs
+    val dureePlan = if (dureeParole > 0L) dureeParole else dureeMs
+    val cues = planGestes(texte, dureePlan)
+    // `AichaMotion.Plan(double ms)` attend des MILLISECONDES et divise par
+    // 1000 pour obtenir sa durée en secondes. Lui passer des secondes —
+    // ce que faisait ce code — donnait un plan de 0,008 s : toutes les
+    // cues tombaient hors de la durée, `at()` ne trouvait jamais rien et
+    // le personnage restait au repos, immobile. C'était le gel.
+    val dureeMsPlan = if (cues.isEmpty()) 0.0 else maxOf(dureePlan, 1_000L).toDouble()
+    val plan = AichaMotion.Plan(dureeMsPlan)
+
     for (c in cues) {
         val cue = AichaMotion.Cue(
             c.debut,
@@ -55,11 +69,11 @@ internal fun planDepuisTexte(
     }
     // Catégorie3.1 : l'humeur de fond, en fenêtre unique sur toute la
     // scène (amplitude douce : elle colore, elle ne joue pas).
-    if (duree > 0.0 && affect.humeur.visage != "neutre") {
+    if (plan.duration > 0.0 && affect.humeur.visage != "neutre") {
         plan.moods.add(
             AichaFaces.Window(
                 0.0,
-                duree,
+                plan.duration,
                 affect.humeur.visage,
                 0.5,
                 false,

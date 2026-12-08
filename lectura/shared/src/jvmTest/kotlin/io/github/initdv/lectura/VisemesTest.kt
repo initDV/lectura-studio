@@ -111,80 +111,73 @@ class VisemesTest {
     }
 
     @Test
-    fun laPartitionSuitLesSyllabesEtLeTemps() {
-        val p = PartitionVisemes("Bonjour, le monde. Une autre phrase.")
-        assertFalse(p.vide)
-        assertTrue(p.dureeMs > 1_000, "durée de la partition : ${p.dureeMs}")
+    fun chaqueSyllabeDonneSaFormeEtSaDuree() {
+        // La leçon de l'ancien Lectura : c'est le MÊME découpage qui donne le
+        // temps et la forme. Une syllabe = une forme de bouche tenue.
+        val parole = ParoleDite("Bonjour tout le monde.")
+        assertFalse(parole.vide)
+        assertTrue(parole.dureeMs > 500, "durée de la parole : ${parole.dureeMs}")
 
-        // Les voyelles doivent apparaître au fil du temps, pas une seule
-        // forme répétée : on échantillonne et on compte les visèmes vus.
+        // Les syllabes lues : « bon », « jour », « tout », « le », « mon »,
+        // « de » — chacune avec sa forme.
+        val lues = parole.syllabesLues()
+        assertTrue(lues.size >= 5, "syllabes : $lues")
+        assertTrue(lues.any { it.startsWith("BILABIALE") }, "le b de bonjour : $lues")
+        assertTrue(lues.any { it.startsWith("OU") }, "le ou de bonjour/tout : $lues")
+        assertTrue(lues.any { it.startsWith("O") }, "le on de bonjour/monde : $lues")
+
+        // Et dans le temps : plusieurs formes différentes se succèdent.
         val vus = mutableSetOf<Viseme>()
         var t = 0L
-        while (t < p.dureeMs) {
-            vus += p.visemeA(t)
-            t += 20
-        }
-        assertTrue(
-            vus.size >= 6,
-            "le texte doit produire plusieurs visèmes, vu : $vus",
-        )
-        assertTrue(Viseme.O in vus || Viseme.OU in vus, "des voyelles rondes : $vus")
-        assertTrue(Viseme.REPOS in vus, "des fermetures (ponctuation) : $vus")
-
-        // Le temps monotone ne doit pas osciller : à la fin, au repos.
-        assertEquals(Viseme.REPOS, p.visemeA(p.dureeMs + 500))
-    }
-
-    @Test
-    fun laPartitionBougePlusQueLeSeulNiveau() {
-        val p = PartitionVisemes("Voilà une phrase pour lire sur les lèvres.")
-        val formes = mutableListOf<DoubleArray>()
-        var t = 0L
-        while (t < p.dureeMs) {
-            formes += p.formeA(t)
+        while (t < parole.dureeMs) {
+            vus += parole.visemeA(t)
             t += 15
         }
-        // L'écart maximal d'ouverture entre deux instants : une bouche qui
-        // n'a qu'une forme ne varie que par le niveau, jamais autant.
-        val ouvertureMax = formes.maxOf { it[1] }
-        val ouvertureMin = formes.minOf { it[1] }
-        assertTrue(ouvertureMax - ouvertureMin > 2.0, "l'ouverture doit varier : $ouvertureMin → $ouvertureMax")
-
-        // Et la langue doit apparaître à un moment (dentales du texte).
-        assertTrue(formes.any { it[5] > 0.5 }, "la langue doit être visible au moins une fois")
-        assertTrue(formes.any { it[4] > 0.4 }, "les dents doivent être visibles au moins une fois")
+        assertTrue(vus.size >= 4, "visèmes vus : $vus")
     }
 
     @Test
-    fun auReposLaBoucheArticulePuisSeRepose() {
-        // Devant un texte affiché mais sans « Lire », le sous-titre montre
-        // le texte en entier : la bouche doit le dire. Elle parcourt donc
-        // la partition pendant la lecture, puis se referme pendant la
-        // respiration du cycle — jamais ouverte sur la dernière syllabe.
-        val p = PartitionVisemes("Bonjour, le monde. Comment allez-vous ?")
-        val cycle = CycleScene(p.dureeMs)
-        assertTrue(cycle.respiration >= CycleScene.RESPIRATION_MIN_MS)
-
-        // Sur toute la lecture, la bouche s'ouvre vraiment à un moment.
-        var maxOuverture = 0.0
+    fun laFormeEstTenuePendantLaSyllabe() {
+        // Au cœur d'une syllabe, la bouche a EXACTEMENT la forme de sa
+        // voyelle : c'est ce qui la rend lisible (l'ancien faisait pareil).
+        val parole = ParoleDite("Ma maison est ouverte.")
         var t = 0L
-        while (t < p.dureeMs) {
-            maxOuverture = maxOf(maxOuverture, p.formeA(cycle.tempsPlan(t))[1])
-            t += 20
+        var tenues = 0
+        while (t < parole.dureeMs) {
+            val v = parole.visemeA(t)
+            val attendue = v.forme()
+            val forme = parole.formeA(t)
+            // Même largeur et même arrondi que le visème (seule
+            // l'ouverture respire avec l'enveloppe de la syllabe).
+            if (kotlin.math.abs(forme[0] - attendue[0]) < 0.01 &&
+                kotlin.math.abs(forme[2] - attendue[2]) < 0.15 * attendue[2].coerceAtLeast(0.1)
+            ) tenues++
+            t += 10
         }
-        assertTrue(maxOuverture > 1.5, "la bouche doit articuler au repos, pas rester fermée : $maxOuverture")
+        assertTrue(tenues > 20, "la forme de la syllabe doit être tenue, pas glissée : $tenues images")
+    }
 
-        // Pendant la respiration, le temps du plan est borné à la fin du
-        // texte : plus aucune syllabe, la bouche se referme.
-        val finLecture = p.dureeMs
-        val pendant = finLecture + 1_000
-        assertTrue(cycle.enRespiration(pendant))
-        assertEquals(finLecture, cycle.tempsPlan(pendant))
-        // Après la fin du texte, la bouche est refermée : on ne reste pas
-        // entrouverte sur la dernière consonne quand la personne s'est tue.
-        assertTrue(estRepos(p.formeA(p.dureeMs)), "fin de partition : bouche au repos")
-        assertTrue(estRepos(p.formeA(p.dureeMs + 500)))
-        assertTrue(estRepos(p.formeA(-1)), "hors partition : bouche au repos")
+    @Test
+    fun lOuvertureRespireAvecLaSyllabe() {
+        val parole = ParoleDite("papa mama")
+        // Au cœur d'une syllabe ouverte, l'ouverture est proche du maximum ;
+        // aux bords, elle se referme — c'est une bouche qui parle, pas un
+        // robinet ouvert en permanence.
+        val formes = mutableListOf<Double>()
+        var t = 0L
+        while (t < parole.dureeMs) {
+            formes += parole.formeA(t)[1]
+            t += 5
+        }
+        assertTrue(formes.max() > 1.5, "une voyelle ouverte doit s'ouvrir : ${formes.max()}")
+        assertTrue(formes.min() < 0.6, "la bouche doit se refermer entre les syllabes : ${formes.min()}")
+    }
+
+    @Test
+    fun horsDeLaParoleLaBoucheEstFermee() {
+        val parole = ParoleDite("Bonjour.")
+        assertTrue(estRepos(parole.formeA(parole.dureeMs + 1)))
+        assertTrue(estRepos(parole.formeA(-1)))
     }
 
     @Test

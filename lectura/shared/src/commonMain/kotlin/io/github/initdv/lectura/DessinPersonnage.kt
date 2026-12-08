@@ -36,7 +36,7 @@ expect fun DessinPersonnage(
     /**
      * Visème courant (six champs du moteur : largeur, ouverture, rond,
      * menton, dents, langue) — l'articulation lue sur le texte
-     * ([PartitionVisemes]). Null : la bouche suit [niveauVoix].
+     * ([ParoleDite]). Null : la bouche suit [niveauVoix].
      */
     viseme: DoubleArray? = null,
     /** Texte de la scène : source des gestes. */

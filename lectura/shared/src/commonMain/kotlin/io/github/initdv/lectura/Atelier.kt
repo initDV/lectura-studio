@@ -240,20 +240,6 @@ fun Scene(
             // sous-titre qui suit la lecture — le même modèle que la
             // bouche du personnage, recalculé seulement si le texte change.
             val paroles = remember(etat.texteScene) { SimulateurParole(etat.texteScene) }
-            // Partition de la bouche : un visème par syllabe, sur la même
-            // horloge que le sous-titre (mêmes bornes de mots) — la bouche
-            // articule au lieu de battre la mesure.
-            val partition = remember(etat.texteScene) { PartitionVisemes(etat.texteScene) }
-            // Cycle de la bouche hors lecture : le texte de la scène est
-            // affiché en entier au repos (le sous-titre le montre) — il
-            // serait faux de laisser la bouche fermée devant un texte
-            // qu'on est censé dire. La bouche parcourt donc sa partition,
-            // avec la même respiration que la scène.
-            val cycleBouche = remember(partition) { CycleScene(partition.dureeMs) }
-            // Visème affiché : la boucle de frames ne le republie que quand
-            // la forme change réellement (une recomposition par visème, pas
-            // une par image).
-            var visemeCourant by remember { mutableStateOf<DoubleArray?>(null) }
             // Phrase affichée en lecture directe : la boucle de frames ne
             // la réécrit que quand la phrase change — une recomposition
             // par phrase, pas une par image.
@@ -289,35 +275,7 @@ fun Scene(
                 var origineBouche = -1L
                 while (true) {
                     withFrameNanos { nanos ->
-                        if (origineBouche < 0) origineBouche = nanos
-                        val tempsMur = (nanos - origineBouche) / 1_000_000L
                         audio.majNiveau()
-                        // Bouche : le visème du texte à l'instant de la
-                        // lecture (même mise à l'échelle que le sous-titre).
-                        val dureeParole = if (audio.dureeMs > 0) audio.dureeMs else partition.dureeMs
-                        // Repos devant un texte affiché : la bouche parcourt
-                        // sa partition, puis se referme pendant la
-                        // respiration du cycle (sinon elle resterait ouverte
-                        // sur la dernière syllabe jusqu'au passage suivant).
-                        val instant = when {
-                            tMsPilotee != null -> tMsPilotee
-                            audio.enLecture -> audio.positionMs()
-                            etat.texteScene.isNotBlank() &&
-                                !cycleBouche.enRespiration(tempsMur) ->
-                                cycleBouche.tempsPlan(tempsMur)
-                            else -> null
-                        }
-                        val forme = instant?.let {
-                            // La partition est mise à l'échelle sur la durée
-                            // réelle de la parole, comme le sous-titre.
-                            val t = if (dureeParole > 0 && dureeParole != partition.dureeMs) {
-                                it * partition.dureeMs / dureeParole
-                            } else {
-                                it
-                            }
-                            partition.formeA(t)
-                        }
-                        if (!memeViseme(visemeCourant, forme)) visemeCourant = forme
                         // La parole (simulée ou piste) remet l'ennui à zéro ;
                         // un silence au-delà de la grâce le laisse monter
                         // (spec1.1/1.2). L'état n'est publié que toutes les
@@ -401,7 +359,6 @@ fun Scene(
                             .height(hauteurPerso),
                         tMs = tMsPilotee,
                         niveauVoix = niveauPilote ?: audio.niveau,
-                        viseme = visemeCourant,
                         texteScene = etat.texteScene,
                         dureeAudioMs = audio.dureeMs,
                         // L'export pilote le temps : la position de
