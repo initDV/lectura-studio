@@ -672,7 +672,14 @@ class BancEmulateurTest {
             // Clic d'abord : sans focus, InsertTextAtCursor est ignoré
             // silencieusement et le texte n'arriverait jamais à la scène.
             champ.performClick()
-            champ.performTextInput("Bonjour la scène")
+            // Texte long : la lecture simulée (rythme de syllabes) doit
+            // durer assez pour que les vérifications UI passent avant
+            // que le simulateur ne termine de lui-même.
+            champ.performTextInput(
+                "Bonjour la scène, voici un texte beaucoup plus long pour " +
+                    "observer la lecture simulée du personnage, sa bouche " +
+                    "animée au rythme des syllabes et ses gestes accompagnateurs",
+            )
             // Le sous-titre de la scène affiche la même donnée (deux nœuds :
             // le champ de saisie et le sous-titre de la scène).
             attendreReel(
@@ -686,24 +693,49 @@ class BancEmulateurTest {
                 compose.onAllNodesWithText("Bonjour la scène").fetchSemanticsNodes().size >= 2
             }
 
-            // Texte sans audio : le message « Importe un audio » est
-            // affiché (état permanent) et le clic Lire le confirme dans
-            // le retour — il n'est jamais muet.
+            // Texte sans audio : message permanent « Pas de voix : bouche
+            // simulée… » affiché — un seul nœud, pas de doublon.
+            attendreReel(
+                5_000,
+                "message « Pas de voix : bouche simulée » (unique)",
+                diagnostic = {
+                    "nœuds « Pas de voix : bouche simulée »=" +
+                        compose.onAllNodesWithText("Pas de voix : bouche simulée", substring = true)
+                        .fetchSemanticsNodes().size +
+                        " · nœuds « Importe un audio dans le menu Son »=" +
+                        compose.onAllNodesWithText("Importe un audio dans le menu Son").fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("Pas de voix : bouche simulée", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // Clic Lire : lance la **lecture simulée** (pas de piste audio).
+            // La bouche s'anime au rythme des syllabes, les gestes s'activent,
+            // le sous-titre affiche le texte — enLecture passe à vrai.
             cliquer(compose.onNodeWithText("Lire"))
             attendreReel(
                 5_000,
-                "texte sans audio : message « Importe un audio »",
+                "lecture simulée lancée (audio.enLecture)",
                 diagnostic = {
-                    "permanents=" + compose
-                        .onAllNodesWithText("Importe un audio", substring = true)
-                        .fetchSemanticsNodes().size +
-                        " · retour=" + compose
-                            .onAllNodes(hasTestTag("retour-projet"))
-                            .fetchSemanticsNodes().size +
-                        " · charge=${audio.charge}"
+                    "charge=${audio.charge} · enLecture=${audio.enLecture} · " +
+                        "durée=${audio.dureeMs} ms · retour=" +
+                        compose.onAllNodes(hasTestTag("retour-projet")).fetchSemanticsNodes().size
+                },
+            ) { audio.enLecture }
+            attendreReel(5_000, "libellé Arrêter affiché (simulation)") {
+                compose.onAllNodesWithText("Arrêter").fetchSemanticsNodes().isNotEmpty()
+            }
+            attendreReel(
+                5_000,
+                "barre de progression affichée (simulation)",
+                diagnostic = {
+                    "nœuds=" + compose
+                        .onAllNodes(hasTestTag("progression-lecture"))
+                        .fetchSemanticsNodes().size
                 },
             ) {
-                compose.onAllNodesWithText("Importe un audio", substring = true)
+                compose.onAllNodes(hasTestTag("progression-lecture"))
                     .fetchSemanticsNodes().isNotEmpty()
             }
             // Compté ici, avant que « Effacer » ne change le retour :
@@ -711,6 +743,13 @@ class BancEmulateurTest {
             val retourApresClic = compose
                 .onAllNodes(hasTestTag("retour-projet"))
                 .fetchSemanticsNodes().size
+            // Arrête la simulation avant les tests suivants.
+            cliquer(compose.onNodeWithText("Arrêter"))
+            attendreReel(
+                5_000,
+                "lecture simulée arrêtée",
+                diagnostic = { "enLecture=${audio.enLecture}" },
+            ) { !audio.enLecture }
 
             // Collage depuis le presse-papiers : on peuple le presse-papiers
             // système, on en lit le contenu et on l'insère par le chemin du
@@ -860,7 +899,7 @@ class BancEmulateurTest {
                     .put("collage_presse_papiers", true)
                     .put("message_vide", true)
                     .put("boutons_coller_effacer", true)
-                    .put("lecture_lancee", true)
+                    .put("lecture_simulee", true)
                     .put("progression_lecture", true)
                     .put("panneau_defilant", true)
                     .put("retour_apres_clic", retourApresClic)

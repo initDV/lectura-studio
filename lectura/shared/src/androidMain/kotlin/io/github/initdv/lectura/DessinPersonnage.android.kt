@@ -64,10 +64,15 @@ actual fun DessinPersonnage(
             // Repos ancien : `wait` porte le temps mural, le cycle de
             //17,4 s sort de `vie = t + wait/1000` (t = 0 sur REST).
             // La bouche suit le niveau de la lecture (banc :0 → REST).
+            // Le gain (3e arg) est modulé par le niveau de parole : au
+            // repos (niveau 0) il reste 1,0 — pose de référence inchangée ;
+            // pendant la parole il monte jusqu'à 1,3 (plafond du moteur),
+            // ce qui active les gestes du corps en rythme avec la bouche.
+            val gain = (1.0 + 0.3 * niveauVoix.toDouble()).coerceIn(0.0, 1.3)
             val pose = AichaMotion.pose(
                 AichaMotion.REST,
                 0.0,
-                1.0,
+                gain,
                 false,
                 "",
                 boucheAuNiveau(niveauVoix.toDouble()),

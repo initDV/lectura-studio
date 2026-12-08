@@ -61,19 +61,20 @@ private const val VERSION = "0.2.0"
 // ---------------------------------------------------------------- Projet
 
 /**
- * Menu Projet : nom, texte de la scène, lecture de l'aperçu, export vidéo
- * et actions de base — regroupé en **trois cartes arrondies** :
- * « Projet », « Texte de la scène » et « Actions ».
+ * Menu Projet : texte de la scène et actions — **deux cartes arrondies**
+ * « Texte de la scène » (zone de saisie, Coller, Effacer, compteur) et
+ * « Actions » (Lire, Enregistrer).
  *
- * Le texte est [texteScene] lui-même, sans état local — la même donnée que
- * le menu Texte, dans les deux sens. La lecture pilote l'[EtatAudio] de
- * l'atelier (gestes, bouche, piste importée) et l'export réutilise
- * l'[ExportEtat] et le moteur du menu Export, à l'identique.
- *
- * Sans rien à jouer (ni texte ni audio), le panneau le dit clairement
- * plutôt que de laisser un clic muet ; pendant la lecture, le bouton
- * devient « Arrêter » et une barre de progression montre le temps
- * écoulé sur la durée du WAV.
+ * Le texte est [texteScene] lui-même, sans état local — la même donnée
+ * que le menu Texte, dans les deux sens. La lecture pilote l'[EtatAudio]
+ * de l'atelier :
+ * - avec une piste audio importée : bouche synchronisée sur l'audio ;
+ * - **sans piste mais avec un texte** : **lecture simulée** — la bouche
+ *   s'anime au rythme des syllabes estimées ([SimulateurParole]), les
+ *   gestes s'activent, le sous-titre affiche le texte. Aucun son : le
+ *   message dit « Pas de voix : bouche simulée. Importe un audio pour le
+ *   son réel. » Pendant la lecture, le bouton devient « Arrêter » et une
+ *   barre de progression montre le temps écoulé.
  */
 @Composable
 fun ContenuProjet(
@@ -83,27 +84,9 @@ fun ContenuProjet(
     export: ExportEtat,
     onDemarrerExport: () -> Unit,
 ) {
-    var nom by remember { mutableStateOf("Nouveau projet") }
     var retour by remember { mutableStateOf("") }
     val sansAudio = !audio.charge && !audio.enLecture
     val rienAJouer = texteScene.isBlank() && sansAudio
-
-    // ------------------------------------------------------------- Projet
-    Encart(titre = "Projet") {
-        ChampTexte(valeur = nom, onValeur = { nom = it })
-        Spacer(Modifier.height(8.dp))
-        RangeeActions(
-            listOf(
-                "Nouveau" to { retour = "Projet vide préparé en mémoire." },
-                "Ouvrir" to { retour = "L'ouverture d'un fichier viendra avec le moteur." },
-                "Sauvegarder le projet" to {
-                    retour = "L'enregistrement sur disque viendra avec le moteur."
-                },
-            ),
-        )
-    }
-
-    Spacer(Modifier.height(14.dp))
 
     // -------------------------------------------------- Texte de la scène
     Encart(titre = "Texte de la scène") {
@@ -183,7 +166,8 @@ fun ContenuProjet(
         } else if (sansAudio) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Importe un audio dans le menu Son pour entendre la lecture.",
+                text = "Pas de voix : bouche simulée. Importe un audio " +
+                    "pour le son réel.",
                 color = RougeExport,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -236,16 +220,6 @@ fun ContenuProjet(
             )
         }
     }
-
-    Spacer(Modifier.height(14.dp))
-    TitreBloc("État")
-    Text(
-        text = "Ce projet n'existe qu'en mémoire. Rien n'a encore été écrit " +
-            "sur le disque.",
-        color = Sourdine,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-    )
 }
 
 /**
@@ -293,7 +267,8 @@ private const val EXEMPLE_TEXTE =
 /**
  * Bouton Lire / Arrêter : grand bouton à icône de lecture. S'il n'y a
  * vraiment rien à jouer, le clic dit exactement ce qui manque au lieu de
- * ne rien faire.
+ * ne rien faire. Avec un texte mais sans audio, le clic **lance la
+ * lecture simulée** (bouche, gestes, sous-titre — pas de son).
  */
 @Composable
 private fun RowScope.BoutonLire(
@@ -320,11 +295,11 @@ private fun RowScope.BoutonLire(
             .clickable {
                 when {
                     enLecture -> {
-                        audio.basculerLecture()
+                        audio.arreter()
                         onRetour("Lecture arrêtée.")
                     }
                     audio.charge -> {
-                        audio.basculerLecture()
+                        audio.basculerLecture(texteScene)
                         onRetour(
                             "Lecture en cours : gestes, bouche et audio " +
                                 "synchronisés.",
@@ -334,9 +309,13 @@ private fun RowScope.BoutonLire(
                         onRetour("Écris un texte ou importe un audio d'abord")
                     }
                     else -> {
+                        // Texte mais pas de piste audio : lecture simulée —
+                        // la bouche s'anime au rythme des syllabes, les
+                        // gestes s'activent, le sous-titre affiche le texte.
+                        audio.basculerLecture(texteScene)
                         onRetour(
-                            "Importe un audio dans le menu Son pour entendre " +
-                                "la lecture.",
+                            "Lecture simulée lancée : bouche et gestes au " +
+                                "rythme du texte, pas de son.",
                         )
                     }
                 }
@@ -648,45 +627,6 @@ private fun TitreBloc(texte: String) {
         fontWeight = FontWeight.SemiBold,
     )
     Spacer(Modifier.height(6.dp))
-}
-
-/**
- * Champ de saisie intégré. BasicTextField et non un composant Material :
- * on garde la main sur le fond, le contour et la couleur du curseur, pour
- * que le champ ressemble au reste de l'atelier et non à un formulaire.
- */
-@Composable
-private fun ChampTexte(valeur: String, onValeur: (String) -> Unit) {
-    BasicTextField(
-        value = valeur,
-        onValueChange = onValeur,
-        singleLine = true,
-        textStyle = TextStyle(color = Texte, fontSize = 12.sp),
-        cursorBrush = SolidColor(Violet),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Carte, RoundedCornerShape(8.dp))
-            .border(1.dp, Bord, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-    )
-}
-
-@Composable
-private fun RangeeActions(actions: List<Pair<String, () -> Unit>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((libelle, action) in actions) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Carte, RoundedCornerShape(8.dp))
-                    .border(1.dp, Bord, RoundedCornerShape(8.dp))
-                    .clickable(onClick = action)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            ) {
-                Text(libelle, color = Texte, fontSize = 12.sp)
-            }
-        }
-    }
 }
 
 @Composable
