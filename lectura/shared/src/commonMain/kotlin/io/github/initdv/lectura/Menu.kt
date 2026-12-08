@@ -24,7 +24,7 @@ enum class Menu(
     Camera("Caméra", "Caméra"),
     Son("Son", "Son"),
     Chronologie("Chronologie", "Chrono"),
-    Voix("Voix", "Voix", inerte = true),
+    Voix("Voix", "Voix"),
     Export("Export", "Export"),
     Reglages("Réglages", "Réglages"),
     Aide("Aide", "Aide"),

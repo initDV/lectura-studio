@@ -9,11 +9,17 @@ android-targetSdk = "37"
 activity-compose = "1.13.0"
 androidx-core = "1.15.0"
 kotlinx-coroutines = "1.10.2"
+# ONNX Runtime (MIT) : le moteur d'inférence des voix (Piper, Estelle).
+# Version pinnée :1.32.0 (Maven Central, nov. 2026). L'ancien moteur
+# l'appelle en réflexion (OrtLocal) — la dépendance ne sert qu'à mettre
+# les classes dans l'APK.
+onnxruntime-android = "1.32.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime-android" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

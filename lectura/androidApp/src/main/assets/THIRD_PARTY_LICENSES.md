@@ -13,6 +13,14 @@ Tout le reste du dossier publié (code, robots SVG, icônes de l'interface, icô
 mots-clés, textes d'exemple, convertisseur texte → phonèmes) a été écrit ou dessiné pour Lectura : licence MIT.
 Aucune bibliothèque JavaScript tierce n'est chargée au démarrage.
 
+## 1 bis. Dans l'APK Android (application native `lectura/`)
+
+| Composant | Rôle | Licence | Source |
+|---|---|---|---|
+| JetBrains Mono (`jetbrains-mono.ttf`, tag v2.304) | Police exigée par l'ancien moteur (`Refs`) | SIL Open Font License 1.1 (`OFL-JetBrainsMono.txt`) | https://github.com/JetBrains/JetBrainsMono |
+| onnxruntime-android 1.32.0 (AAR, Maven Central) | Exécute les modèles de voix (Piper, Estelle) hors ligne ; appelé en réflexion | MIT | https://github.com/microsoft/onnxruntime |
+| sherpa-onnx (voix kokoro-siwis) | **Pas encore intégré** — AAR à vendoriser (voir `RAPPORT-VOIX.md`) | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
+
 ## 2. Chargé seulement si l'utilisateur télécharge la voix « Lectura HD »
 
 Ces fichiers ne sont pas dans le dépôt Git. `tools/fetch_voice.mjs` les place dans `models/` au moment du déploiement.
@@ -21,6 +29,18 @@ Ces fichiers ne sont pas dans le dépôt Git. `tools/fetch_voice.mjs` les place 
 |---|---|---|---|
 | onnxruntime-web 1.20.1 (`ort.wasm.min.mjs`, `ort-wasm-simd-threaded.mjs`, `.wasm`) | Exécute le modèle de voix dans le navigateur | MIT | https://github.com/microsoft/onnxruntime |
 | Voix Piper `fr_FR-siwis-medium` (fichier `.onnx` + `.onnx.json`) | Modèle de la voix française | Voir ci-dessous | https://huggingface.co/rhasspy/piper-voices (révision `6b9cfaac…`) |
+
+### Téléchargés à la demande par l'APK Android (menu Voix)
+
+Ces archives ne sont pas dans le dépôt Git : le moteur les récupère au clic,
+après vérification de la taille exacte puis du SHA-256 (empreintes codées
+dans `VoicePacks.java`).
+
+| Composant | Rôle | Licence | Source |
+|---|---|---|---|
+| Estelle (`fr-pocket-tts-202610-preset.zip`, ≈ 184,6 Mo) | Voix française Estelle (moteur Pocket) | Voix : CC BY 4.0 (Kyutai/Okuvia) — mention affichée dans le menu | https://github.com/ByBrawe/Okuvia-models |
+| Kokoro-Siwis (`kokoro-int8-multi-lang-v1_0.tar.bz2`, ≈ 126,2 Mo) | Voix Siwis (moteur Kokoro) | Apache-2.0 (Kokoro) ; corpus SIWIS CC BY 4.0 | https://github.com/k2-fsa/sherpa-onnx |
+| Voix du catalogue Piper (`initdv.github.io/Lectura/models/`) | Voix secondaires (siwis, tom, upmc, gilles, mls…) | Une licence par fichier, affichée par le menu à l'installation | https://initdv.github.io/Lectura/models/ |
 
 ### Voix `fr_FR-siwis-medium` : licence vérifiée
 

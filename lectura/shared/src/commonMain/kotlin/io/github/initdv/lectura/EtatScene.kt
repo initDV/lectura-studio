@@ -23,6 +23,11 @@ data class EtatScene(
      * l'affiche, et les gestes (bloc2b) s'en déduisent.
      */
     val texteScene: String = "",
+    /**
+     * Voix de lecture choisie dans le menu Voix (id du catalogue) ;
+     * vide = aucune — « Lire » fait alors une bouche simulée.
+     */
+    val voix: String = "",
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,

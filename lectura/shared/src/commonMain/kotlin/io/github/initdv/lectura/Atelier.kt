@@ -441,6 +441,7 @@ private fun ContenuDuMenu(
         Menu.Projet -> ContenuProjet(
             texteScene = etat.texteScene,
             onTexteScene = { onEtat(etat.copy(texteScene = it)) },
+            voix = etat.voix,
             audio = audio,
             export = export,
             onDemarrerExport = onDemarrerExport,
@@ -482,19 +483,10 @@ private fun ContenuDuMenu(
             export = export,
             onDemarrer = onDemarrerExport,
         )
-        // La voix reste inerte jusqu'à la phase B.
-        Menu.Voix -> TexteProvisoire()
+        // La voix est branchée sur l'ancien moteur (VoixMoteur) : catalogue,
+        // téléchargement à la demande, puis synthèse à la lecture.
+        Menu.Voix -> ContenuVoix(etat = etat, onChange = onEtat)
     }
-}
-
-@Composable
-private fun TexteProvisoire() {
-    Text(
-        text = TEXTE_PROVISOIRE,
-        color = Sourdine,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-    )
 }
 
 @Composable
@@ -510,7 +502,4 @@ private fun Etiquette(texte: String) {
     }
 }
 
-/** Texte provisoire : chaque menu sera rempli à son propre bloc. */
-private const val TEXTE_PROVISOIRE =
-    "Le contenu de ce menu viendra à l'étape suivante. Pour l'instant, il n'y a " +
-        "que la disposition et la navigation."
+

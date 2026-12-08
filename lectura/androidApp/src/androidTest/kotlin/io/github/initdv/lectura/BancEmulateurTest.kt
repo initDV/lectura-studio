@@ -894,6 +894,46 @@ class BancEmulateurTest {
                 .onNodeWithText("Même moteur que le menu Export", substring = true)
                 .assertExists()
 
+            // ---5. Menu Voix : branché, moteur présent, catalogue affiché --
+            // Le menu n'est plus inerte : ouverture réelle, ligne moteur
+            // (ONNX Runtime doit être dans l'APK) et catalogue du moteur
+            // ancien affiché. Aucun téléchargement dans le banc.
+            compose.onNodeWithContentDescription("Voix").performClick()
+            attendreReel(
+                15_000,
+                "panneau Voix ouvert (moteur + catalogue)",
+                diagnostic = {
+                    "nœuds ONNX Runtime=" + compose
+                        .onAllNodesWithText("ONNX Runtime", substring = true)
+                        .fetchSemanticsNodes().size +
+                        " · nœuds Estelle=" + compose
+                            .onAllNodesWithText("Estelle", substring = true)
+                            .fetchSemanticsNodes().size +
+                        " · nœuds MOTEUR=" + compose
+                            .onAllNodesWithText("MOTEUR")
+                            .fetchSemanticsNodes().size
+                },
+            ) {
+                compose.onAllNodesWithText("ONNX Runtime", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithText("Estelle", substring = true)
+                        .fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithText("MOTEUR").fetchSemanticsNodes().isNotEmpty()
+            }
+            // Retour au Projet : la scène et son texte sont intacts.
+            compose.onNodeWithContentDescription("Projet").performClick()
+            attendreReel(10_000, "panneau Projet rouvert après Voix") {
+                compose.onAllNodes(hasTestTag("texte-scene")).fetchSemanticsNodes().isNotEmpty()
+            }
+            champ.assertTextContains("Texte collé", substring = true)
+            resultats.put(
+                "menu_voix",
+                JSONObject()
+                    .put("moteur_present", true)
+                    .put("catalogue_affiche", true)
+                    .put("telechargements", 0),
+            )
+
             resultats.put(
                 "menu_projet",
                 JSONObject()

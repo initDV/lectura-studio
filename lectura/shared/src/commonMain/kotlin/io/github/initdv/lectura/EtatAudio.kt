@@ -46,6 +46,20 @@ class EtatAudio {
     val audioCharge: Boolean
         get() = piste != null
 
+    /**
+     * vrai si la piste courante vient de la synthèse vocale (menu Voix)
+     * et non d'un fichier importé — l'import remet le marqueur à faux.
+     */
+    var synthetisee by mutableStateOf(false)
+        private set
+
+    /**
+     * Clé « voix|texte » de la dernière synthèse réussie : rejouer le même
+     * texte avec la même voix réutilise la piste sans ré-inférer.
+     */
+    var cleSynthese by mutableStateOf<String?>(null)
+        private set
+
     val dureeMs: Long
         get() = simulateur?.dureeMs ?: piste?.dureeMs ?: 0L
 
@@ -64,6 +78,30 @@ class EtatAudio {
             nom = null
             erreur = "Lecture impossible : ${e.message}. Convertissez le fichier en WAV."
         }
+        synthetisee = false
+        cleSynthese = null
+    }
+
+    /**
+     * Décode une piste venue du moteur de voix ([VoixMoteur.synthetiser]) :
+     * même mécanique que [charger], mais la piste est marquée synthétisée
+     * et sa clé permet de la réutiliser à l'identique.
+     */
+    fun chargerSynthese(cle: String, donnees: ByteArray) {
+        arreter()
+        try {
+            piste = decoderWav(donnees)
+            nom = "Synthèse · voix de la scène"
+            erreur = null
+            synthetisee = true
+            cleSynthese = cle
+        } catch (e: Exception) {
+            piste = null
+            nom = null
+            erreur = "Synthèse illisible : ${e.message}."
+            synthetisee = false
+            cleSynthese = null
+        }
     }
 
     fun oublier() {
@@ -71,6 +109,8 @@ class EtatAudio {
         piste = null
         nom = null
         erreur = null
+        synthetisee = false
+        cleSynthese = null
     }
 
     /**

@@ -80,6 +80,12 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // core-ktx : WindowInsetsControllerCompat, pour masquer les barres système.
     implementation(libs.androidx.core)
+    // ONNX Runtime (MIT) : moteur des voix (Piper + Estelle). L'ancien
+    // moteur Java y accède en réflexion — sans ce paquet, Hd.supported()
+    // reste faux et le menu Voix le dit. Déclaré ici (module application)
+    // et non dans shared : AGP refuse les .aar locaux dans un module qui
+    // produit lui-même un AAR.
+    implementation(libs.onnxruntime.android)
     // Compose est déclaré ici explicitement : le module partagé l'expose en
     // « implementation », donc il ne se propage pas tout seul.
     implementation(compose.ui)

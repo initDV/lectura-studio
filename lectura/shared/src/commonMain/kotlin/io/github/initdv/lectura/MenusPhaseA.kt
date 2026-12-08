@@ -25,9 +25,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,7 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Contenus des menus de la phase A.
@@ -67,26 +71,131 @@ private const val VERSION = "0.2.0"
  *
  * Le texte est [texteScene] lui-même, sans état local — la même donnée
  * que le menu Texte, dans les deux sens. La lecture pilote l'[EtatAudio]
- * de l'atelier :
+ * de l'atelier, dans cet ordre de préférence :
  * - avec une piste audio importée : bouche synchronisée sur l'audio ;
- * - **sans piste mais avec un texte** : **lecture simulée** — la bouche
- *   s'anime au rythme des syllabes estimées ([SimulateurParole]), les
- *   gestes s'activent, le sous-titre affiche le texte. Aucun son : le
- *   message dit « Pas de voix : bouche simulée. Importe un audio pour le
- *   son réel. » Pendant la lecture, le bouton devient « Arrêter » et une
- *   barre de progression montre le temps écoulé.
+ * - **avec une voix choisie** ([voix], menu Voix) et un texte : synthèse
+ *   hors ligne par l'ancien moteur ([VoixMoteur.synthetiser]) → la piste
+ *   devient un audio comme un autre (bouche, gestes, export) ;
+ * - **sans piste ni voix mais avec un texte** : **lecture simulée** — la
+ *   bouche s'anime au rythme des syllabes estimées ([SimulateurParole]),
+ *   les gestes s'activent, le sous-titre affiche le texte. Aucun son.
+ * Pendant la lecture, le bouton devient « Arrêter » et une barre de
+ * progression montre le temps écoulé ; pendant une synthèse, il est
+ * inactif et la progression indique les fragments traités.
  */
 @Composable
 fun ContenuProjet(
     texteScene: String,
     onTexteScene: (String) -> Unit,
+    voix: String,
     audio: EtatAudio,
     export: ExportEtat,
     onDemarrerExport: () -> Unit,
 ) {
     var retour by remember { mutableStateOf("") }
+    var syntheseEnCours by remember { mutableStateOf(false) }
+    var progressionSynthese by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val portee = rememberCoroutineScope()
     val sansAudio = !audio.charge && !audio.enLecture
     val rienAJouer = texteScene.isBlank() && sansAudio
+
+    /** Clé de la piste synthétisée pour ce couple voix|texte. */
+    fun cleVoix() = "$voix|$texteScene"
+
+    /** true si la piste en mémoire correspond à ce qu'il faut jouer/exporter. */
+    fun pisteValide(): Boolean = when {
+        !audio.charge -> false
+        !audio.synthetisee -> true // piste importée : prioritaire, comme avant
+        else -> audio.cleSynthese == cleVoix()
+    }
+
+    /**
+     * Synthétise le texte avec la voix choisie, puis exécute [agir].
+     * En cas d'échec, [surEchec] garde l'application utilisable (message +
+     * repli sur la lecture simulée pour Lire, export sans voix pour
+     * Enregistrer).
+     */
+    fun synthetiserEt(agir: () -> Unit, surEchec: (String) -> Unit) {
+        if (syntheseEnCours) return
+        val cle = cleVoix()
+        syntheseEnCours = true
+        progressionSynthese = null
+        portee.launch {
+            try {
+                val wav = VoixMoteur.synthetiser(texteScene, voix) { v, t ->
+                    progressionSynthese = v to t
+                }
+                audio.chargerSynthese(cle, wav)
+                agir()
+            } catch (e: CancellationException) {
+                // Menu changé pendant la synthèse : on abandonne proprement,
+                // sans faux message ni lecture « de repli » intempestive.
+                throw e
+            } catch (e: Exception) {
+                surEchec(e.message ?: "erreur inconnue")
+            } finally {
+                syntheseEnCours = false
+                progressionSynthese = null
+            }
+        }
+    }
+
+    fun demarrerLecture() {
+        when {
+            syntheseEnCours -> Unit
+            audio.enLecture -> {
+                audio.arreter()
+                retour = "Lecture arrêtée."
+            }
+            audio.charge && !audio.synthetisee -> {
+                audio.basculerLecture(texteScene)
+                retour = "Lecture en cours : gestes, bouche et audio synchronisés."
+            }
+            texteScene.isBlank() -> retour = "Écris un texte ou importe un audio d'abord"
+            voix.isBlank() -> {
+                audio.basculerLecture(texteScene)
+                retour = "Lecture simulée lancée : bouche et gestes au rythme " +
+                    "du texte, pas de son."
+            }
+            pisteValide() -> {
+                audio.basculerLecture(texteScene)
+                retour = "Lecture en cours : voix synthétisée, gestes et bouche " +
+                    "synchronisés."
+            }
+            else -> synthetiserEt(
+                agir = {
+                    audio.basculerLecture(texteScene)
+                    retour = "Lecture en cours : voix synthétisée, gestes et " +
+                        "bouche synchronisés."
+                },
+                surEchec = { raison ->
+                    // Une piste synthétisée périmée ne doit pas être jouée :
+                    // on l'oublie, puis on retombe sur la bouche simulée.
+                    if (audio.synthetisee && audio.cleSynthese != cleVoix()) audio.oublier()
+                    audio.basculerLecture(texteScene)
+                    retour = "Synthèse impossible : $raison. Lecture simulée."
+                },
+            )
+        }
+    }
+
+    fun lancerEnregistrement() {
+        if (syntheseEnCours) return
+        if (voix.isNotBlank() && texteScene.isNotBlank() && !pisteValide()) {
+            // La piste manque ou le texte a changé depuis la dernière
+            // synthèse : la voix doit être dans la vidéo. Si la synthèse
+            // échoue, l'export part quand même (bouche muette, comme avant).
+            synthetiserEt(
+                agir = onDemarrerExport,
+                surEchec = { raison ->
+                    retour = "Synthèse impossible : $raison. Export sans voix."
+                    onDemarrerExport()
+                },
+            )
+        } else {
+            onDemarrerExport()
+        }
+    }
 
     // -------------------------------------------------- Texte de la scène
     Encart(titre = "Texte de la scène") {
@@ -137,13 +246,26 @@ fun ContenuProjet(
     Encart(titre = "Actions") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BoutonLire(
-                audio = audio,
-                texteScene = texteScene,
-                onRetour = { retour = it },
+                actif = !syntheseEnCours,
+                enLecture = audio.enLecture,
+                onClic = ::demarrerLecture,
             )
             BoutonEnregistrer(
-                onClic = onDemarrerExport,
-                actif = export !is ExportEtat.EnCours,
+                onClic = ::lancerEnregistrement,
+                actif = export !is ExportEtat.EnCours && !syntheseEnCours,
+            )
+        }
+
+        if (syntheseEnCours) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = progressionSynthese
+                    ?.let { (v, t) -> "Synthèse en cours… fragment $v / $t" }
+                    ?: "Synthèse en cours…",
+                color = Violet,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.testTag("synthese-en-cours"),
             )
         }
 
@@ -166,8 +288,13 @@ fun ContenuProjet(
         } else if (sansAudio) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Pas de voix : bouche simulée. Importe un audio " +
-                    "pour le son réel.",
+                text = if (voix.isBlank()) {
+                    "Pas de voix : bouche simulée. Importe un audio " +
+                        "pour le son réel."
+                } else {
+                    "Voix choisie : Lire synthétisera le texte avec cette " +
+                        "voix (menu Voix)."
+                },
                 color = RougeExport,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -265,18 +392,17 @@ private const val EXEMPLE_TEXTE =
 // ----------------------------------------------------------------- Actions
 
 /**
- * Bouton Lire / Arrêter : grand bouton à icône de lecture. S'il n'y a
- * vraiment rien à jouer, le clic dit exactement ce qui manque au lieu de
- * ne rien faire. Avec un texte mais sans audio, le clic **lance la
- * lecture simulée** (bouche, gestes, sous-titre — pas de son).
+ * Bouton Lire / Arrêter : grand bouton à icône de lecture. La décision
+ * (piste importée, voix choisie, synthèse, bouche simulée) appartient à
+ * [ContenuProjet] : ce bouton ne fait que l'appeler, inactif pendant une
+ * synthèse — on ne lance jamais deux synthèses en parallèle.
  */
 @Composable
 private fun RowScope.BoutonLire(
-    audio: EtatAudio,
-    texteScene: String,
-    onRetour: (String) -> Unit,
+    actif: Boolean,
+    enLecture: Boolean,
+    onClic: () -> Unit,
 ) {
-    val enLecture = audio.enLecture
     Box(
         modifier = Modifier
             .weight(1f)
@@ -292,34 +418,8 @@ private fun RowScope.BoutonLire(
                     Modifier
                 },
             )
-            .clickable {
-                when {
-                    enLecture -> {
-                        audio.arreter()
-                        onRetour("Lecture arrêtée.")
-                    }
-                    audio.charge -> {
-                        audio.basculerLecture(texteScene)
-                        onRetour(
-                            "Lecture en cours : gestes, bouche et audio " +
-                                "synchronisés.",
-                        )
-                    }
-                    texteScene.isBlank() -> {
-                        onRetour("Écris un texte ou importe un audio d'abord")
-                    }
-                    else -> {
-                        // Texte mais pas de piste audio : lecture simulée —
-                        // la bouche s'anime au rythme des syllabes, les
-                        // gestes s'activent, le sous-titre affiche le texte.
-                        audio.basculerLecture(texteScene)
-                        onRetour(
-                            "Lecture simulée lancée : bouche et gestes au " +
-                                "rythme du texte, pas de son.",
-                        )
-                    }
-                }
-            }
+            .alpha(if (actif) 1f else 0.55f)
+            .clickable(enabled = actif, onClick = onClic)
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -584,15 +684,15 @@ fun ContenuAide() {
     Spacer(Modifier.height(14.dp))
     TitreBloc("Menus")
     val descriptions = listOf(
-        "Projet" to "Nom du projet et actions de base.",
+        "Projet" to "Texte de la scène, Lire et Enregistrer.",
         "Personnages" to "Qui parle et apparaît à l'écran.",
         "Décors" to "Le fond derrière le personnage.",
         "Texte" to "Style et taille des sous-titres.",
         "Caméra" to "Cadrage et zoom sur la scène.",
         "Son" to "Volumes et musique.",
         "Chrono" to "Ordre et durée des scènes.",
-        "Voix" to "Synthèse vocale. Pas encore branché.",
-        "Export" to "Rendu vidéo. Pas encore branché.",
+        "Voix" to "Choix de la voix, téléchargement, synthèse hors ligne.",
+        "Export" to "Rendu vidéo vertical 1080×1920.",
         "Réglages" to "Langue, à propos, version.",
         "Aide" to "Cette page.",
     )
