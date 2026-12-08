@@ -1,6 +1,5 @@
 package io.github.initdv.lectura
 
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,7 +12,14 @@ import kotlin.test.assertTrue
  */
 class VisemesTest {
 
-    private fun somme(a: DoubleArray) = a.sum()
+    /**
+     * Distance entre deux bouches dans les six champs du moteur. On ne
+     * somme PAS les champs : un « i » étiré et étroit peut avoir la même
+     * somme qu'un « ou » arrondi et ramassé — deux bouches opposées. La
+     * géométrie se compare champ par champ, en distance euclidienne.
+     */
+    private fun distance(a: DoubleArray, b: DoubleArray): Double =
+        kotlin.math.sqrt(a.indices.sumOf { (a[it] - b[it]) * (a[it] - b[it]) })
 
     @Test
     fun lesVoyellesOntChacuneLeurForme() {
@@ -28,8 +34,9 @@ class VisemesTest {
             for ((vb, fb) in formes) {
                 if (va == vb) continue
                 assertTrue(
-                    abs(somme(fa) - somme(fb)) > 0.15,
-                    "$va et $vb ont la même bouche : $fa / $fb",
+                    distance(fa, fb) > 0.25,
+                    "$va et $vb ont quasiment la même bouche " +
+                        "(distance ${distance(fa, fb)}) : ${fa.toList()} / ${fb.toList()}",
                 )
             }
         }

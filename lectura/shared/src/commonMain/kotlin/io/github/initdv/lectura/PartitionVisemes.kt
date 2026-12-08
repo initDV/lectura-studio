@@ -186,24 +186,26 @@ internal object VisemesMot {
      * « ou » doit l'emporter sur « o », « eau » sur « e ».
      */
     private fun visemeDuNoyau(groupe: String): Viseme = when {
-        groupe.startsWith("eau") -> Viseme.O
-        groupe.startsWith("ai") || groupe.startsWith("ei") -> Viseme.E_OUVERT
-        groupe.startsWith("ou") -> Viseme.OU
-        groupe.startsWith("oi") -> Viseme.EU
-        groupe.startsWith("au") -> Viseme.O
-        groupe.startsWith("eu") || groupe.startsWith("œ") -> Viseme.EU
+        // Les nasales d'abord : « ain » commence par « ai », et
+        // « comment » finit par « ent » — l'ordre des tests décide du son.
+        groupe.startsWith("ain") || groupe.startsWith("ein") -> Viseme.E_OUVERT
         groupe.startsWith("an") || groupe.startsWith("am") ||
             groupe.startsWith("en") || groupe.startsWith("em") -> Viseme.A_NASAL
         groupe.startsWith("on") || groupe.startsWith("om") -> Viseme.O
-        groupe.startsWith("in") || groupe.startsWith("im") ||
-            groupe.startsWith("ain") || groupe.startsWith("ein") -> Viseme.E_OUVERT
+        groupe.startsWith("in") || groupe.startsWith("im") -> Viseme.E_OUVERT
         groupe.startsWith("un") || groupe.startsWith("um") -> Viseme.EU
+        groupe.startsWith("ai") || groupe.startsWith("ei") -> Viseme.E_OUVERT
+        groupe.startsWith("eau") -> Viseme.O
+        groupe.startsWith("au") -> Viseme.O
+        groupe.startsWith("ou") -> Viseme.OU
+        groupe.startsWith("oi") -> Viseme.EU
+        groupe.startsWith("eu") || groupe.startsWith("œ") -> Viseme.EU
         groupe.startsWith("u") -> Viseme.U
         groupe.startsWith("i") || groupe.startsWith("y") -> Viseme.I
         groupe.startsWith("o") -> Viseme.O
         groupe.startsWith("é") || groupe.startsWith("è") || groupe.startsWith("ê") -> Viseme.E_OUVERT
         groupe.startsWith("e") -> Viseme.E
-        groupe.startsWith("a") || groupe.startsWith("â") -> Viseme.A
+        groupe.startsWith("a") || groupe.startsWith("â") || groupe.startsWith("à") -> Viseme.A
         else -> Viseme.deLettre(groupe.first())
     }
 }

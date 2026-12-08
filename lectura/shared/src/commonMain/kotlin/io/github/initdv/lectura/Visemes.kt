@@ -52,19 +52,23 @@ enum class Viseme(
     I(1.30, 0.80, 0.0, 0.35, 0.15, 0.45),
 
     /** « o/au/eau » : ronde, fermée, lèvres en avant. */
-    O(0.78, 1.55, 0.85, 0.70, 0.0, 0.15),
+    O(0.76, 1.60, 0.88, 0.72, 0.0, 0.15),
 
-    /** « ou » : la plus ronde et la plus fermée. */
-    OU(0.66, 0.95, 1.0, 0.45, 0.0, 0.10),
+    /** « ou » : la plus ronde et la plus fermée des voyelles. */
+    OU(0.64, 0.90, 1.0, 0.40, 0.0, 0.08),
 
-    /** « u » (tu, lune) : ronde et étroite, langue haute. */
-    U(0.72, 1.05, 0.95, 0.50, 0.0, 0.20),
+    /**
+     * « u » (tu, lune) : ronde et étroite aussi, mais un peu plus ouverte
+     * que « ou » — c'est le seul écart visible entre les deux, et il suffit
+     * (les lèvres ne peuvent pas faire plus).
+     */
+    U(0.70, 1.30, 1.0, 0.55, 0.0, 0.25),
 
-    /** « eu/œu » : ronde à mi-ouverture. */
-    EU(0.86, 1.35, 0.60, 0.60, 0.0, 0.20),
+    /** « eu/œu » : ronde à mi-ouverture, plus large que le o. */
+    EU(0.94, 1.50, 0.55, 0.72, 0.0, 0.20),
 
     /** Schwa de « le, de, ce » : à peine ouverte, neutre. */
-    SCHWA(0.98, 0.95, 0.15, 0.40, 0.05, 0.25),
+    SCHWA(0.98, 1.05, 0.15, 0.50, 0.05, 0.25),
 
     /** « m, b, p » : lèvres fermées. */
     BILABIALE(1.0, 0.0, 0.10, 0.0, 0.0, 0.0),
@@ -79,10 +83,10 @@ enum class Viseme(
     Sifflante(1.09, 0.60, 0.0, 0.20, 0.75, 0.35),
 
     /** « r » : bouche entrouverte, langue en arrière. */
-    R(1.0, 1.0, 0.10, 0.35, 0.05, 0.45),
+    R(1.0, 1.20, 0.10, 0.25, 0.05, 0.30),
 
     /** « k, g, q » : entrouverte, langue en arrière. */
-    VELAIRE(1.0, 1.0, 0.10, 0.35, 0.0, 0.10),
+    VELAIRE(1.0, 0.85, 0.10, 0.30, 0.0, 0.10),
 
     /** Pause, respiration : bouche au repos. */
     REPOS(1.0, 0.0, 0.0, 0.0, 0.0, 0.0),
