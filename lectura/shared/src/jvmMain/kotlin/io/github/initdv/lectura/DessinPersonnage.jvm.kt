@@ -19,6 +19,7 @@ actual fun DessinPersonnage(
     dureeAudioMs: Long,
     /** Position audio quand elle pilote les gestes (null = temps propre). */
     tAudio: Long?,
+    vie: VieAutonome,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -44,8 +45,8 @@ actual fun DessinPersonnage(
         }
     }
     val cue = cueAuTemps(plan, (tAudio ?: temps) / 1000.0)
-    val overrides = remember(id, temps, document, cue) {
-        rigDuPersonnage(personnage, temps, document, cue)
+    val overrides = remember(id, temps, document, cue, vie) {
+        rigDuPersonnage(personnage, temps, document, cue, vie)
     }
 
     if (document == null) {

@@ -35,7 +35,8 @@ internal fun smooth(a: Double, b: Double, t: Double): Double {
     return u * u * (3 - 2 * u)
 }
 
-private fun pulse(t: Double, a: Double, b: Double, c: Double, d: Double): Double =
+/** Identique à `AichaMotion.pulse` — repris par [VieAutonome]. */
+internal fun pulse(t: Double, a: Double, b: Double, c: Double, d: Double): Double =
     smooth(a, b, t) * (1 - smooth(c, d, t))
 
 private val GLASSES = doubleArrayOf(2.62, 3.52, 3.94, 4.88)
@@ -78,6 +79,14 @@ internal data class PoseRepos(
     val coup: Double,
     val tete: Double,
     val ourlet: Double,
+    /** Coup de talon du pied gauche (degrés,0 = à plat) — catégorie1. */
+    val talonL: Double,
+    /** Coup de talon du pied droit (idem). */
+    val talonR: Double,
+    /** Frôlement de la cuisse0..1 (catégorie1, main qui glisse). */
+    val mainVetement: Double,
+    /** Masse des bras (degrés d'épaule) : la fatigue les fait tomber. */
+    val brasLourd: Double,
     val hancheR: Double,
 )
 
@@ -100,6 +109,7 @@ internal fun poseRepos(
     portLunettes: Boolean,
     a: ActingGeste = ACTING_VIDE,
     aPrecedent: ActingGeste = ACTING_VIDE,
+    vie: VieAutonome = VieAutonome.NEUTRE,
 ): PoseRepos {
     val t = tMs / 1000.0
     val activity = smooth(0.0, 0.32, t)
@@ -152,36 +162,52 @@ internal fun poseRepos(
     val hairL = inertia + activity * 0.24 * sin(t * 2.3)
     val hairR = 0.79 * inertia + activity * 0.29 * sin(t * 2.11 + 0.5)
     val ajuste = -0.9 * lunettes * pulse(q, GLASSES[1], 3.78, GLASSES[2], 4.23)
-    val blinkL = max(lids, blink(t))
-    val blinkR = max(lids, blink(t - 0.009))
+    val blinkBase = max(lids, blink(t))
     val hancheR = max(0.0, hanche)
 
+    // Catégorie1 : vie autonome (ennui, fatigue) — deltas additives,
+    // nulles à VieAutonome.NEUTRE (références du banc intactes). Mêmes
+    // bornes réappliquées qu'au téléphone (PoseVie.kt) : les deux côtés
+    // doivent rester rigoureusement jumeaux.
+    val d = vie.deltas(t)
     return PoseRepos(
         t = t,
-        breath = breath,
-        weight = weight,
-        settle = settle,
-        hip = hip,
-        chest = chest,
-        torse = torse,
-        neckDeg = neckDeg,
-        tilt = tilt,
-        yawDeg = yawDeg,
-        pitchDeg = pitchDeg,
-        gazeX = gazeX,
-        gazeY = gazeY,
+        breath = breath + d.breath,
+        weight = weight + d.weight,
+        settle = settle + d.settle,
+        hip = hip + d.hip,
+        chest = chest + d.chest,
+        torse = (torse + d.torse).coerceIn(-BornesVie.TORSE, BornesVie.TORSE),
+        neckDeg = neckDeg + d.neck,
+        tilt = tilt + d.tilt,
+        yawDeg = (yawDeg + d.yaw).coerceIn(-BornesVie.YAW, BornesVie.YAW),
+        pitchDeg = (pitchDeg + d.pitch).coerceIn(-BornesVie.PITCH, BornesVie.PITCH),
+        gazeX = (gazeX + d.gazeX).coerceIn(-BornesVie.GAZE_X, BornesVie.GAZE_X),
+        gazeY = gazeY + d.gazeY,
         hairL = hairL,
         hairR = hairR,
         lunettes = lunettes,
         ajuste = ajuste,
-        blinkL = blinkL,
-        blinkR = blinkR,
+        blinkL = max(blinkBase, d.blink),
+        blinkR = maxOf(blink(t - 0.009), lids, d.blink),
         coup = coup,
         tete = tete,
         ourlet = ourlet,
+        talonL = d.talonL,
+        talonR = d.talonR,
+        mainVetement = d.mainVetement,
+        brasLourd = d.brasLourd,
         hancheR = hancheR,
     )
 }
+
+/**
+ * La pose du bureau pour un état de vie et un instant — ouverte aux tests
+ * (jeu vide, gain1, sans geste) pour vérifier les talons, le frôlement et
+ * la garantie « NEUTRE = zéro ».
+ */
+internal fun poseReposVie(tMs: Long, vie: VieAutonome, portLunettes: Boolean = false): PoseRepos =
+    poseRepos(tMs, portLunettes, ACTING_VIDE, ACTING_VIDE, vie)
 
 // ------------------------------------------------------------ géométrie (AichaGeometry)
 
@@ -221,13 +247,14 @@ fun rigAicha(
     tMs: Long,
     portLunettes: Boolean,
     cue: CueGeste? = null,
+    vie: VieAutonome = VieAutonome.NEUTRE,
 ): Map<String, List<TransfertSvg>> {
     // Cue par défaut du plan vide (v1.1.6) : écoute pendant les2,4 s.
     val cueEff = cue ?: if (tMs < 2400) CueGeste(0.0, 2.4, "ecoute", 1) else null
     val t = tMs / 1000.0
     val a = actingGeste(cueEff, t)
     val aPrecedent = actingGeste(cueEff, t - 0.158)
-    val p = poseRepos(tMs, portLunettes, a, aPrecedent)
+    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie)
     val (mainL, mainR) = handsGeste(cueEff, t)
 
     // Bras : formules armL/armR de poseAicha (y compris les
@@ -235,8 +262,10 @@ fun rigAicha(
     // (wristL/wristR de poseAicha) sont compris dans l'angle mesuré du
     // bloc poignet plus bas — seul l'angle total a été mesuré sur
     // l'ancien, aux deux points de calibration.
-    val armL = 0.55 + mainL[0] - 0.16 * p.weight
-    val armR = 0.25 + mainR[0] + 0.16 * p.weight
+    // Épaules : la fatigue les fait tomber (brasLourd), même sens des deux
+    // côtés — le poids du corps, pas un geste.
+    val armL = 0.55 + mainL[0] - 0.16 * p.weight - p.brasLourd
+    val armR = 0.25 + mainR[0] + 0.16 * p.weight - p.brasLourd
 
     // Tête (AichaGeometry.Head) — origin, angle, échelles.
     val yawRad = p.yawDeg * PI / 180.0
@@ -316,6 +345,23 @@ fun rigAicha(
     ops["oeil-l"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkL).toFloat()))
     ops["oeil-r"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkR).toFloat()))
 
+    // Catégorie1 — pieds qui s'agitent : le talon se lève et la chaussure
+    // bascule sur son orteil (le SVG n'a que la chaussure, pas la jambe :
+    // la cheville suit le pantalon, c'est la bascule qui se lit). Le coup
+    // est porté par [PoseRepos.talonL]/[talonR] (vie.deltas) ; op absente
+    // du tout quand le pied est à plat — la carte reste alors identique
+    // au moteur, octet pour octet.
+    if (p.talonL > 0.0) {
+        ops["chaussure-l"] = listOf(
+            TransfertSvg.Tourner(-p.talonL.toFloat(), -17f, 231f),
+        )
+    }
+    if (p.talonR > 0.0) {
+        ops["chaussure-r"] = listOf(
+            TransfertSvg.Tourner(p.talonR.toFloat(), 17f, 231f),
+        )
+    }
+
     // Tresses : rotation autour des pivots d'origine, miroir à droite.
     for (i in STRANDS.indices) {
         val (px, py) = STRANDS[i]
@@ -383,11 +429,19 @@ fun rigAicha(
     val mainRy = 101.44738285047549 + 0.27405616937928273 * poids
     val angleL = 9.175016348901794 + 0.06748292436314617 * poids
     val angleR = 10.175016348901808 - 0.1715715031827728 * poids
-    ops["poignet-l"] = listOf(
+    val poignetL = mutableListOf<TransfertSvg>(
         TransfertSvg.Deplacer(mainLx.toFloat(), mainLy.toFloat()),
         TransfertSvg.Tourner((angleL - 7.1).toFloat(), 0f, 0f),
         TransfertSvg.Deplacer(33.1f, -101.7f),
     )
+    // Frôlement de la cuisse (catégorie1) : le poignet gauche tourne vers
+    // le corps et la main glisse le long de la jambe — même ampleur que
+    // l'ajustement de vêtement du moteur (5·ourlet). Op ajoutée seulement
+    // quand la main frôle : à NEUTRE, la carte ne bouge pas d'un octet.
+    if (p.mainVetement > 0.0) {
+        poignetL.add(TransfertSvg.Tourner((6.0 * p.mainVetement).toFloat(), 0f, 0f))
+    }
+    ops["poignet-l"] = poignetL
     ops["poignet-r"] = listOf(
         TransfertSvg.Deplacer(mainRx.toFloat(), mainRy.toFloat()),
         TransfertSvg.Tourner((angleR - 7.1).toFloat(), 0f, 0f),

@@ -28,6 +28,13 @@ data class EtatScene(
      * vide = aucune — « Lire » fait alors une bouche simulée.
      */
     val voix: String = "",
+    /**
+     * Fatigue de fond du personnage0..1 (catégorie1.3) — alimentera la
+     * vie autonome de la scène ; la catégorie3 (humeurs) y accédera.
+     * Un silence très long en ajoute une part autonome (voir
+     * [VieAutonome.deSilence]), sans réglage de l'utilisateur.
+     */
+    val fatigue: Float = 0f,
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,

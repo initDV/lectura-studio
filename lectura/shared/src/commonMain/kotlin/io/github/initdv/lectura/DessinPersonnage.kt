@@ -39,6 +39,11 @@ expect fun DessinPersonnage(
     dureeAudioMs: Long = 0L,
     /** Position audio quand elle pilote les gestes (null = temps propre). */
     tAudio: Long? = null,
+    /**
+     * Vie autonome (catégorie1) : ennui/fatigue mesurés par la scène.
+     * NEUTRE = pose de référence strictement inchangée.
+     */
+    vie: VieAutonome = VieAutonome.NEUTRE,
 )
 
 /**

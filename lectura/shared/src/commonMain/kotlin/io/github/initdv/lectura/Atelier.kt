@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -243,14 +244,43 @@ fun Scene(
             // la réécrit que quand la phrase change — une recomposition
             // par phrase, pas une par image.
             var phraseLecture by remember { mutableStateOf("") }
+            // Vie autonome (catégorie1) : ennui mesuré dans la boucle de
+            // frames, fatigue de fond du projet. NEUTRE tant que rien n'est
+            // mesuré — la pose de référence reste intacte.
+            var vie by remember { mutableStateOf(VieAutonome.NEUTRE) }
+
+            // Silence courant pour le calcul de l'ennui. Horloge dédiée
+            // (pas l'horloge d'animation de Compose) : la vie autonome suit
+            // le temps réel du projet, et la scène s'ouvre sur le repos
+            // exact — la parole, si elle démarre plus tard, repart de zéro.
+            val horlogeVie = remember { HorlogeVie() }
+            // La fatigue de fond (état réglé ou, plus tard, humeur de la
+            // catégorie3) est lue à la dernière valeur SANS relancer la
+            // boucle : un changement de fatigue ne doit pas remettre
+            // l'ennui à zéro.
+            val fatigueCourante = rememberUpdatedState(etat.fatigue)
 
             // Niveau de la parole à chaque frame — la bouche du dessin
             // s'ouvre dessus. Boucle hors composition (jamais d'état écrit
             // depuis le corps d'un composable).
             LaunchedEffect(audio, etat.texteScene) {
+                horlogeVie.depart()
                 while (true) {
-                    withFrameNanos {
+                    withFrameNanos { nanos ->
                         audio.majNiveau()
+                        // La parole (simulée ou piste) remet l'ennui à zéro ;
+                        // un silence au-delà de la grâce le laisse monter
+                        // (spec1.1/1.2). L'état n'est publié que toutes les
+                        // quatre images : le rig ne se recalcule pas pour un
+                        // ennui qui varie au dixième.
+                        horlogeVie.avancer(nanos, parle = audio.niveau > 0.02f)
+                        if (horlogeVie.doitPublier()) {
+                            val v = VieAutonome.deSilence(
+                                silenceMs = horlogeVie.silenceMs(),
+                                fatigue = fatigueCourante.value,
+                            )
+                            if (v != vie) vie = v
+                        }
                         val attendu = if (audio.enLecture) {
                             paroles.phraseA(audio.positionMs(), audio.dureeMs)
                         } else {
@@ -319,6 +349,14 @@ fun Scene(
                             audio.positionMs()
                         } else {
                             null
+                        },
+                        // Export = temps figé, donc ennui figé à0 (la
+                        // lecture est continue, aucun silence >1,5 s) :
+                        // deux exports d'un même projet se ressemblent.
+                        vie = if (tMsPilotee != null) {
+                            VieAutonome(ennui = 0f, fatigue = etat.fatigue)
+                        } else {
+                            vie
                         },
                     )
                 }
@@ -496,6 +534,8 @@ private fun ContenuDuMenu(
             onChoisir = { onEtat(etat.copy(personnage = it)) },
             position = etat.positionPersonnage,
             onPosition = { onEtat(etat.copy(positionPersonnage = it)) },
+            fatigue = etat.fatigue,
+            onFatigue = { onEtat(etat.copy(fatigue = it)) },
         )
         Menu.Decors -> ContenuDecors(
             choisi = etat.decor,

@@ -79,10 +79,11 @@ fun rigDuPersonnage(
     tMs: Long,
     document: DocumentSvg? = null,
     cue: CueGeste? = null,
+    vie: VieAutonome = VieAutonome.NEUTRE,
 ): Map<String, List<TransfertSvg>> =
     when (personnage) {
         // Les robots suivent le repos : leurs pièces n'ont pas le
         // maillage de gestes des lectrices (voir Gestes.kt).
         Personnage.RobotLectura, Personnage.RobotRouge -> rigRobot(tMs)
-        else -> rigAicha(tMs, lunettesDuDocument(document), cue)
+        else -> rigAicha(tMs, lunettesDuDocument(document), cue, vie)
     }

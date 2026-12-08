@@ -68,6 +68,8 @@ fun ContenuPersonnages(
     onChoisir: (Personnage) -> Unit,
     position: PositionPersonnage,
     onPosition: (PositionPersonnage) -> Unit,
+    fatigue: Float = 0f,
+    onFatigue: (Float) -> Unit = {},
 ) {
     Text(
         text = "PERSONNAGES",
@@ -164,6 +166,51 @@ fun ContenuPersonnages(
 
     Spacer(Modifier.height(16.dp))
     Text(
+        text = "ÉTAT",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "Fatigue de fond — épaules affaissées, clignements plus " +
+            "lents, gestes plus lourds. Elle colore la vie autonome et " +
+            "se combinera avec les humeurs de la catégorie 3.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+    Spacer(Modifier.height(6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((niveau, libelle) in NIVEAUX_FATIGUE) {
+            val actif = kotlin.math.abs(fatigue - niveau) < 0.01f
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        if (actif) Violet else Bord,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onFatigue(niveau) }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = libelle,
+                    color = if (actif) Violet else Texte,
+                    fontSize = 12.sp,
+                    fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
         text = "Les sept personnages de l'ancien Lectura sont importés, " +
             "Robot Lectura compris (validé le 6 décembre). Le dessin à la " +
             "main reste en réserve dans le dépôt.",
@@ -172,6 +219,14 @@ fun ContenuPersonnages(
         lineHeight = 14.sp,
     )
 }
+
+/** Niveaux proposés au menu Personnages (état de fond, catégorie1.3). */
+private val NIVEAUX_FATIGUE = listOf(
+    0f to "Reposée",
+    0.35f to "Un peu fatiguée",
+    0.7f to "Fatiguée",
+    1f to "Épuisée",
+)
 
 /**
  * Menu Décors : la liste, chaque ligne prévisualisée par le décor lui-même.

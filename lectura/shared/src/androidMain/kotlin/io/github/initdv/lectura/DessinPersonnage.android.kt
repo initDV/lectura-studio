@@ -43,6 +43,7 @@ actual fun DessinPersonnage(
     dureeAudioMs: Long,
     /** Position audio : ignorée ici (idem). */
     tAudio: Long?,
+    vie: VieAutonome,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -80,6 +81,9 @@ actual fun DessinPersonnage(
                 rig.glasses,
                 table,
             )
+            // Catégorie1 : vie autonome (ennui, fatigue) — deltas additives
+            // nulles à NEUTRE, pose de référence du banc intacte.
+            pose.appliquerVie(vie, temps / 1000.0)
             rig.draw(pose, temps / 1000.0)
             moteur.svg.fit(cval.nativeCanvas, 0f, 0f, size.width, size.height, false)
         }
