@@ -20,10 +20,11 @@ import org.json.JSONObject
  * durée nulle et `pose()` retrouve exactement la pose du repos ; le temps
  * est porté par `wait`, qui fait tourner le cycle de17,4 s.
  *
- * La **bouche**, elle, suit le niveau de parole passé par la scène
- * (`niveauVoix` = `audio.niveau`) : même fondu que le bureau,
- * [boucheAuNiveau] — au repos (niveau 0) c'est exactement
- * `REST_MOUTH`, la pose de référence du banc ne bouge pas d'un pixel.
+ * La **bouche** articule : la scène fournit le visème courant
+ * (`viseme`), calculé sur le texte et sur la position de lecture
+ * ([PartitionVisemes]) ; à défaut, le niveau de parole donne l'ouverture
+ * historique ([boucheAuNiveau], exactement `REST_MOUTH` à zéro — la pose
+ * de référence du banc ne bouge pas d'un pixel).
  *
  * Filet : sans fichier de personnage (ou pièce SVG manquante), le
  * robot maison [RobotLectura] prend le relais, comme côté bureau.
@@ -34,8 +35,13 @@ actual fun DessinPersonnage(
     modifier: Modifier,
     /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
     tMs: Long?,
-    /** Niveau de la parole0..1 : pilote l'ouverture de la bouche. */
+    /** Niveau de la parole0..1 : ouverture de la bouche par défaut. */
     niveauVoix: Float,
+    /**
+     * Visème courant (6 champs du moteur : largeur, ouverture, rond,
+     * menton, dents, langue). Null = bouche guidée par [niveauVoix].
+     */
+    viseme: DoubleArray?,
     /** Texte de la scène : source des gestes (catégorie2). */
     texteScene: String,
     /** Durée de l'audio importé (0 = estimation du texte). */
@@ -54,34 +60,48 @@ actual fun DessinPersonnage(
     val context = LocalContext.current
     val moteur = remember(id) { moteurAicha(context, id) }
     val table = remember { visagesAicha(context) }
-    // Catégorie2 : plan de cues du texte (mêmes intentions que le bureau).
-    // Texte vide → plan de durée nulle, donc le repos exact du moteur.
-    val plan = remember(texteScene, dureeAudioMs, affect) {
-        planDepuisTexte(texteScene, dureeAudioMs, affect)
-    }
     if (moteur == null) {
         RobotLectura(modifier = modifier, ouvertureBouche = niveauVoix)
         return
     }
 
+    // Durée de la scène : celle que le plan peut utiliser. Sans piste ni
+    // lecture, `audio.dureeMs` vaut 0 — le plan serait alors écrasé sur
+    // 1 s (toutes les cues dans la première seconde, jamais jouées) ; on
+    // prend donc la durée estimée du texte, bornée bas pour que les
+    // gestes aient de la place.
+    val dureeScene = remember(texteScene, dureeAudioMs) {
+        when {
+            dureeAudioMs > 0 -> dureeAudioMs
+            texteScene.isBlank() -> 0L
+            else -> maxOf(6_000L, texteScene.length * 60L / 14)
+        }
+    }
+    val plan = remember(texteScene, dureeScene, affect) {
+        planDepuisTexte(texteScene, dureeScene, affect)
+    }
+
     Canvas(modifier) {
         drawIntoCanvas { cval ->
             val rig = moteur.rig
-            // Repos ancien : `wait` porte le temps mural, le cycle de
-            //17,4 s sort de `vie = t + wait/1000` (t = 0 sur REST).
-            // La bouche suit le niveau de la lecture (banc :0 → REST).
-            // Le gain (3e arg) est modulé par le niveau de parole : au
-            // repos (niveau 0) il reste 1,0 — pose de référence inchangée ;
-            // pendant la parole il monte jusqu'à 1,3 (plafond du moteur),
-            // ce qui active les gestes du corps en rythme avec la bouche.
-            val gain = (1.0 + 0.3 * niveauVoix.toDouble()).coerceIn(0.0, 1.3)
+            // Le gain reste 1,0 : il multiplie TOUT le corps (activity,
+            // foyer) et faisait « pomper » la silhouette au rythme de la
+            // voix — l'effet métronome. Le texte agit désormais par les
+            // cues du plan, pas par un gain global.
+            // Temps du plan : temps mural, ramené dans la durée du texte
+            // (le texte rejoue tant que la scène tourne — sans boucle, tout
+            // geste s'arrêtait au bout d'une lecture).
+            val tPlan = if (dureeScene > 0) temps % dureeScene else temps
             val pose = AichaMotion.pose(
                 plan,
-                0.0,
-                gain,
+                // Sans cela la pose restait figée sur t=0 : aucun geste.
+                tPlan.toDouble(),
+                1.0,
                 false,
                 "",
-                boucheAuNiveau(niveauVoix.toDouble()),
+                // La bouche est pilotée par le visème du texte ; sans
+                // visème (robot, instantané) par le niveau de parole.
+                viseme ?: boucheAuNiveau(niveauVoix.toDouble()),
                 temps.toDouble(),
                 rig.glasses,
                 table,

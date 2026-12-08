@@ -11,8 +11,10 @@ actual fun DessinPersonnage(
     modifier: Modifier,
     /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
     tMs: Long?,
-    /** Niveau de la parole0..1 : pilote la bouche synchronisée. */
+    /** Niveau de la parole0..1 : ouverture de la bouche par défaut. */
     niveauVoix: Float,
+    /** Visème courant : articulation lue sur le texte (null = niveau seul). */
+    viseme: DoubleArray?,
     /** Texte de la scène : source des gestes. */
     texteScene: String,
     /** Durée de l'audio importé (0 = estimation du texte). */
@@ -62,7 +64,8 @@ actual fun DessinPersonnage(
         // La bouche animée n'existe que sur le visage des lectrices —
         // les robots n'ont pas de plan-visage, leur bouche reste celle du fichier.
         val aBouche = document.index.containsKey("plan-visage")
-        val parle = aBouche && boucheParle(niveauVoix.toDouble())
+        val articulate = viseme != null
+        val parle = aBouche && (articulate || boucheParle(niveauVoix.toDouble()))
         val carte = if (parle) {
             overrides + mapOf(
                 "levres-repos" to listOf(TransfertSvg.Cacher),
@@ -73,7 +76,7 @@ actual fun DessinPersonnage(
         }
         dessiner(document, carte)
         if (parle) {
-            val mouth = boucheAuNiveau(niveauVoix.toDouble())
+            val mouth = viseme ?: boucheAuNiveau(niveauVoix.toDouble())
             dessinerCoucheBouche(
                 document = document,
                 overrides = overrides,

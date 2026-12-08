@@ -240,6 +240,14 @@ fun Scene(
             // sous-titre qui suit la lecture — le même modèle que la
             // bouche du personnage, recalculé seulement si le texte change.
             val paroles = remember(etat.texteScene) { SimulateurParole(etat.texteScene) }
+            // Partition de la bouche : un visème par syllabe, sur la même
+            // horloge que le sous-titre (mêmes bornes de mots) — la bouche
+            // articule au lieu de battre la mesure.
+            val partition = remember(etat.texteScene) { PartitionVisemes(etat.texteScene) }
+            // Visème affiché : la boucle de frames ne le republie que quand
+            // la forme change réellement (une recomposition par visème, pas
+            // une par image).
+            var visemeCourant by remember { mutableStateOf<DoubleArray?>(null) }
             // Phrase affichée en lecture directe : la boucle de frames ne
             // la réécrit que quand la phrase change — une recomposition
             // par phrase, pas une par image.
@@ -273,6 +281,24 @@ fun Scene(
                 while (true) {
                     withFrameNanos { nanos ->
                         audio.majNiveau()
+                        // Bouche : le visème du texte à l'instant de la
+                        // lecture (même mise à l'échelle que le sous-titre).
+                        // Hors lecture, pas de visème : la bouche se referme.
+                        val dureeParole = if (audio.dureeMs > 0) audio.dureeMs else partition.dureeMs
+                        val instant = when {
+                            tMsPilotee != null -> tMsPilotee
+                            audio.enLecture -> audio.positionMs()
+                            else -> null
+                        }
+                        val forme = instant?.let {
+                            val t = if (dureeParole > 0 && dureeParole != partition.dureeMs) {
+                                it * partition.dureeMs / dureeParole
+                            } else {
+                                it
+                            }
+                            partition.formeA(t)
+                        }
+                        if (!memeViseme(visemeCourant, forme)) visemeCourant = forme
                         // La parole (simulée ou piste) remet l'ennui à zéro ;
                         // un silence au-delà de la grâce le laisse monter
                         // (spec1.1/1.2). L'état n'est publié que toutes les
@@ -356,6 +382,7 @@ fun Scene(
                             .height(hauteurPerso),
                         tMs = tMsPilotee,
                         niveauVoix = niveauPilote ?: audio.niveau,
+                        viseme = visemeCourant,
                         texteScene = etat.texteScene,
                         dureeAudioMs = audio.dureeMs,
                         // L'export pilote le temps : la position de

@@ -27,6 +27,13 @@ internal class SimulateurParole(texte: String) {
 
     private data class Bloc(val debutMs: Long, val finMs: Long)
 
+    /**
+     * Un mot du texte et les bornes de sa prononciation : de la première
+     * syllabe à la dernière. C'est l'unité de la partition de visèmes —
+     * la bouche articule mot par mot, sur la même horloge que le sous-titre.
+     */
+    data class Mot(val texte: String, val debutMs: Long, val finMs: Long)
+
     /** Une phrase du texte, du début de sa première syllabe à sa pause. */
     private data class Phrase(val texte: String, val debutMs: Long, val finMs: Long)
 
@@ -37,6 +44,9 @@ internal class SimulateurParole(texte: String) {
     val phrases: List<String>
 
     private val bornes: List<Phrase>
+
+    /** Mots du texte, avec le début et la fin de leur prononciation. */
+    val mots: List<Mot>
 
     init {
         val SYL = 170L // ms par syllabe
@@ -51,6 +61,7 @@ internal class SimulateurParole(texte: String) {
         // comprise), sans retoucher au texte.
         val tokens = Regex("\\S+").findAll(texte).toList()
         val liste = mutableListOf<Bloc>()
+        val mots = mutableListOf<Mot>()
         val enCours = mutableListOf<Phrase>()
         var t = 0L
         var premier = 0 // index du premier jeton de la phrase en cours
@@ -64,10 +75,14 @@ internal class SimulateurParole(texte: String) {
             }
             val mot = jeton.value.trimEnd('.', ',', ';', '!', '?', ':', '…')
             val nb = compterSyllabes(mot, voyelles)
+            val motDebut = t
             for (s in 0 until nb) {
                 liste.add(Bloc(t, t + SYL))
                 t += SYL
                 if (s < nb - 1) t += ESPACE
+            }
+            if (nb > 0 && mot.isNotBlank()) {
+                mots += Mot(mot, motDebut, t)
             }
             if (jeton.value.any { it in ".;!?…" }) {
                 t += PAUSE_SENTENCE
@@ -94,6 +109,7 @@ internal class SimulateurParole(texte: String) {
             )
         }
         blocs = liste
+        this.mots = mots
         bornes = enCours
         phrases = enCours.map { it.texte }
         dureeMs = t

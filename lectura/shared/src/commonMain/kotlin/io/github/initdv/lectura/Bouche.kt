@@ -9,38 +9,41 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.abs
 
 /**
- * La bouche synchronisée (bloc 2b.3).
+ * La bouche synchronisée (bloc 2b.3), et son articulation.
  *
- * Port de `AichaMouth` + `AichaRig.mouth()` : la forme parlée par défaut
- * (« a » du tableau SHAPES) est mixée avec le repos selon le niveau de
- * l'audio, et les six tracés de la bouche sont redessinés à chaque frame
- * dans le repère du visage. Les pièces du fichier (`levres-repos`,
- * `bouche`) sont masquées par l'override pendant qu'on parle — voir
- * [TransfertSvg.Cacher].
+ * Port de `AichaMouth` + `AichaRig.mouth()` : les six tracés de la bouche
+ * sont redessinés à chaque frame dans le repère du visage, à partir des
+ * mêmes six champs que le moteur Android (`w, speech, rond, jaw, bite,
+ * tongue`). Les pièces du fichier (`levres-repos`, `bouche`) sont masquées
+ * par l'override pendant qu'on parle — voir [TransfertSvg.Cacher].
  *
- * Écart assumé : `visage-peau`/`visage-ombre` (le menton qui descend)
- * restent ceux du fichier ; viendront avec les visèmes du texte.
+ * **Deux sources de forme** :
+ *  - l'**articulation** ([PartitionVisemes]) : le visème du texte, avec ses
+ *    voyelles lisibles (o, a, i, u…), la langue des dentales et les dents
+ *    des sifflantes — c'est ce que la scène passe à [dessinerBouche] ;
+ *  - le **niveau** ([boucheAuNiveau]) : l'ancienne API, conservée pour le
+ *    robot dessiné à la main et les instantanés figés. À zéro, c'est
+ *    exactement la pose de référence du banc (aucun pixel ne bouge).
  */
 
 internal fun mix(a: Double, b: Double, u: Double): Double = a + (b - a) * u
 
-private val REST_MOUTH = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-
-/** SHAPES[0] du moteur d'origine : la voyelle ouverte « a ». */
-private val FORME_PARLEE = doubleArrayOf(1.02, 3.42, 0.10, 1.64, 0.0, 0.12)
+/** Bouche au repos du moteur (AichaMotion.REST_MOUTH). */
+internal val REST_MOUTH: DoubleArray = Viseme.REPOS.forme()
 
 /**
- * Forme de bouche pour un niveau de parole [env] (0 = repos,
- *1 = bouche grande ouverte). Fondu linéaire, comme le blend du moteur.
+ * Forme de bouche pour un niveau de parole [niveau] (0 = repos, 1 =
+ * bouche grande ouverte, forme « a » du moteur). Fondu linéaire, comme le
+ * blend d'origine.
  */
-fun boucheAuNiveau(env: Double): DoubleArray {
-    val k = env.coerceIn(0.0, 1.0)
+fun boucheAuNiveau(niveau: Double): DoubleArray {
+    val k = niveau.coerceIn(0.0, 1.0)
     if (k <= 0.0) return REST_MOUTH
-    return DoubleArray(6) { i -> REST_MOUTH[i] + (FORME_PARLEE[i] - REST_MOUTH[i]) * k }
+    return melangeVisemes(Viseme.REPOS, Viseme.A, k)
 }
 
 /** Vrai quand la bouche doit être redessinée et les pièces masquées. */
-fun boucheParle(env: Double): Boolean = env > 0.02
+fun boucheParle(niveau: Double): Boolean = niveau > 0.02
 
 private fun curve(
     p: Path,
@@ -137,10 +140,13 @@ fun DrawScope.dessinerBouche(
         quad(this, -b * 0.75, u + 0.77 + 0.44 * bite, -b * 0.88, u - 1.16)
         close()
     }
+    // La pointe monte d'autant plus que `tongue` est fort : sur « l, n, d,
+    // t » elle vient toucher les dents, c'est le seul indice visible qui
+    // distingue une dentale d'une autre consonne.
     val langue = Path().apply {
         moveTo((-b * 0.83).toFloat(), (d + 0.1).toFloat())
-        quad(this, -b * 0.32, d - 0.68 - 0.4 * tongue, 0.19, d - 0.42 - 0.79 * tongue)
-        quad(this, b * 0.49, d - 0.58 - 0.3 * tongue, b * 0.83, d + 0.1)
+        quad(this, -b * 0.32, d - 0.78 - 0.9 * tongue, 0.19, d - 0.5 - 1.55 * tongue)
+        quad(this, b * 0.49, d - 0.66 - 0.8 * tongue, b * 0.83, d + 0.1)
         lineTo((b * 0.83).toFloat(), (d + 2).toFloat())
         lineTo((-b * 0.83).toFloat(), (d + 2).toFloat())
         close()
@@ -150,9 +156,15 @@ fun DrawScope.dessinerBouche(
         quad(this, 0.0, d + 1.26 * press, b * 0.24, d + 0.91 * press)
     }
 
-    verser(cavite, document, "cavite", 0.6 + 0.4 * smooth(0.01, 0.32, o))
-    verser(dents, document, "dents", bound(smooth(0.18, 1.17, o) * (0.72 - 0.28 * round) + 0.68 * bite, 0.0, 1.0))
-    verser(langue, document, "langue", bound(smooth(0.98, 2.83, o) * 0.62 + 0.52 * tongue, 0.0, 1.0))
+    // Cavité : le fond sombre de la bouche ouverte. Sans lui, une bouche
+    // entrouverte se lit comme un trait, pas comme une ouverture.
+    verser(cavite, document, "cavite", 0.78 + 0.22 * smooth(0.01, 0.32, o))
+    // Dents : visibles dès que la bouche s'ouvre un peu, franchement
+    // marquées sur les sifflantes (bite) — deux rangées lisibles.
+    verser(dents, document, "dents", bound(0.32 + 0.52 * smooth(0.12, 1.05, o) * (0.72 - 0.28 * round) + 0.72 * bite, 0.0, 1.0))
+    // Langue : elle existe dès qu'il y a une ouverture, et la pointe
+    // monte sur les dentales (« l, n, d, t ») — tongue est alors proche de 1.
+    verser(langue, document, "langue", bound(0.30 * smooth(0.45, 1.6, o) + 0.74 * tongue, 0.0, 1.0))
     verser(levreHaute, document, "levre-haute")
     verser(levreBasse, document, "levre-basse")
     verser(reflet, document, "reflet-levre")

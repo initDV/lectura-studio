@@ -31,8 +31,14 @@ expect fun DessinPersonnage(
     modifier: Modifier = Modifier,
     /** null = animation en direct (boucle de frames) ; une valeur = instant figé. */
     tMs: Long? = null,
-    /** Niveau de la parole0..1 : pilote la bouche synchronisée. */
+    /** Niveau de la parole0..1 : ouverture de la bouche par défaut. */
     niveauVoix: Float = 0f,
+    /**
+     * Visème courant (six champs du moteur : largeur, ouverture, rond,
+     * menton, dents, langue) — l'articulation lue sur le texte
+     * ([PartitionVisemes]). Null : la bouche suit [niveauVoix].
+     */
+    viseme: DoubleArray? = null,
     /** Texte de la scène : source des gestes. */
     texteScene: String = "",
     /** Durée de l'audio importé (0 = estimation du texte). */
