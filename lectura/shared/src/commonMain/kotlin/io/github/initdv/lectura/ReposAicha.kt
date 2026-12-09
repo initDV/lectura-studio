@@ -90,6 +90,15 @@ internal data class PoseRepos(
     /** Catégorie3 : sourcils de l'émotion (0..1) et sourire (−1..1). */
     val sourcilsEmotion: Double,
     val sourire: Double,
+    /**
+     * Sourcils de l'expression de l'ancien (`character.js`) : hauteur en px
+     * (négatif = levé) et inclinaison (positif = triste, négatif = fâché).
+     * Nuls au repos — les références du banc restent exactes.
+     */
+    val sourcilsHaut: Double = 0.0,
+    val sourcilsInclinaison: Double = 0.0,
+    /** Papillons de cils : `lid` de l'ancien (1 = ouvert). */
+    val paupieres: Double = 1.0,
     val hancheR: Double,
 )
 
@@ -120,6 +129,8 @@ internal fun poseRepos(
      * change (références du banc intactes).
      */
     attente: Double = 0.0,
+    /** Expression vivante : seuls ses sourcils et ses paupières entrent ici. */
+    vivant: ExpressionVivante = ExpressionVivante.VIDE,
 ): PoseRepos {
     val t = tMs / 1000.0
     // L'attente est portée sur le temps de la VIE, pas sur celui de la
@@ -229,6 +240,11 @@ internal fun poseRepos(
         sourcilsEmotion = e.sourcils,
         sourire = e.sourire,
         hancheR = hancheR,
+        // Sourcils et paupières de l'expression vivante : nuls/ouverts au
+        // repos, donc sans effet tant qu'aucune expression n'est posée.
+        sourcilsHaut = vivant.pose.browL,
+        sourcilsInclinaison = vivant.pose.rot,
+        paupieres = vivant.pose.lid,
     )
 }
 
@@ -304,7 +320,7 @@ fun rigAicha(
     // ce sont des deltas additives, exactement comme la vie autonome. À
     // [ExpressionVivante.VIDE], `p` et les gestes ne changent pas d'un
     // bit — les références du banc restent intactes.
-    val p0 = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente)
+    val p0 = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente, vivant)
     val p = p0.avecVivant(vivant)
     val vivantActif = vivant != ExpressionVivante.VIDE
     // Balancement des bras pendant la parole : l'ancien prenait
@@ -391,10 +407,26 @@ fun rigAicha(
     // reste celle du moteur, octet pour octet.
     // Catégorie3 : les sourcils de l'émotion s'ajoutent à ceux de l'intention.
     val sourcilsTotal = (a.sourcils + p.sourcilsEmotion).coerceAtMost(1.0)
-    if (sourcilsTotal > 0.0) {
+    // Expression vivante : `browL`/`browR` de l'ancien sont des hauteurs en
+    // px (négatif = levé) et `rot` une inclinaison (+ triste, − fâché). Le
+    // moteur n'avait que le demi-pixel des traits d'intention ; on ajoute
+    // la vraie course et l'axe de rotation, aux pivots des sourcils.
+    val sourcilHaut = p.sourcilsHaut
+    val sourcilRotation = p.sourcilsInclinaison
+    if (sourcilsTotal > 0.0 || sourcilHaut != 0.0 || sourcilRotation != 0.0) {
         val monte = (-0.8 * sourcilsTotal).toFloat()
-        ops["sourcil-l"] = listOf(TransfertSvg.Deplacer(0f, monte))
-        ops["sourcil-r"] = listOf(TransfertSvg.Deplacer(0f, monte))
+        // `browL` et `browR` peuvent différer (sceptique, jaloux, malicieux) :
+        // c'est ce désaccord qui fait l'expression.
+        val hautL = monte + 0.16f * vivant.pose.browL.toFloat()
+        val hautR = monte + 0.16f * vivant.pose.browR.toFloat()
+        // Inclinaison symétrique autour du sourcil : l'ancien tournait
+        // chacun en sens opposé, d'où l'asymétrie lisible (fâché / triste).
+        val rotL = if (sourcilRotation != 0.0) -sourcilRotation.toFloat() else 0f
+        val rotR = if (sourcilRotation != 0.0) sourcilRotation.toFloat() else 0f
+        ops["sourcil-l"] = listOf(TransfertSvg.Deplacer(0f, hautL)) +
+            if (rotL != 0f) listOf(TransfertSvg.Tourner(rotL, 0f, -9f)) else emptyList()
+        ops["sourcil-r"] = listOf(TransfertSvg.Deplacer(0f, hautR)) +
+            if (rotR != 0f) listOf(TransfertSvg.Tourner(rotR, 0f, -9f)) else emptyList()
     }
 
     ops["plan-visage"] = listOf(
@@ -435,8 +467,16 @@ fun rigAicha(
 
     // Clignement : aplatissement vertical de l'œil autour de son centre
     // (écart assumé au redessin exact des paupières — voir l'en-tête).
-    ops["oeil-l"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkL).toFloat()))
-    ops["oeil-r"] = listOf(TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkR).toFloat()))
+    // `lid` de l'ancien (1 = ouvert) ferme l'œil en continu (demi-paupière
+    // des expressions « sceptique », « fatigue », « rire »), en plus du
+    // clignement déjà calculé par le moteur.
+    val fermetureLid = (1 - p.paupieres).coerceIn(0.0, 0.85)
+    ops["oeil-l"] = listOf(
+        TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkL).toFloat() * (1 - fermetureLid).toFloat()),
+    )
+    ops["oeil-r"] = listOf(
+        TransfertSvg.Etirer(1f, (1 - 0.92 * p.blinkR).toFloat() * (1 - fermetureLid).toFloat()),
+    )
 
     // Catégorie1 — pieds qui s'agitent : le talon se lève et la chaussure
     // bascule sur son orteil (le SVG n'a que la chaussure, pas la jambe :
