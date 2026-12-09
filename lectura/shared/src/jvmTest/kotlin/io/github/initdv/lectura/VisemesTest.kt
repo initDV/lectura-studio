@@ -126,9 +126,13 @@ class VisemesTest {
         // « de » — chacune avec sa forme.
         val lues = parole.syllabesLues()
         assertTrue(lues.size >= 5, "syllabes : $lues")
-        assertTrue(lues.any { it.startsWith("BILABIALE") }, "le b de bonjour : $lues")
         assertTrue(lues.any { it.startsWith("OU") }, "le ou de bonjour/tout : $lues")
         assertTrue(lues.any { it.startsWith("O") }, "le on de bonjour/monde : $lues")
+        // La première syllabe de « bonjour » ouvre sur un « b » : la bouche
+        // se ferme (bilabiale) avant de dire le « on ».
+        assertEquals(Viseme.BILABIALE, ParoleDite.attaqueDe("bonj"), "l'attaque du b")
+        assertEquals(Viseme.LABIODENTALE, ParoleDite.attaqueDe("voi"), "l'attaque du v")
+        assertEquals(null, ParoleDite.attaqueDe("jour"), "le j ne ferme pas les lèvres")
 
         // Et dans le temps : plusieurs formes différentes se succèdent.
         val vus = mutableSetOf<Viseme>()
@@ -174,7 +178,7 @@ class VisemesTest {
             t += 5
         }
         assertTrue(formes.max() > 1.5, "une voyelle ouverte doit s'ouvrir : ${formes.max()}")
-        assertTrue(formes.min() < 0.6, "la bouche doit se refermer entre les syllabes : ${formes.min()}")
+        assertTrue(formes.min() < 0.15, "la bouche doit se refermer entre les syllabes : ${formes.min()}")
     }
 
     @Test

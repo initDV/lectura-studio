@@ -40,6 +40,12 @@ class ParoleDite(private val texte: String) {
         val viseme: Viseme,
         /** Texte de la syllabe (« bon », « jour ») — pour le diagnostic. */
         val texte: String,
+        /**
+         * Visème de l'attaque consonantique, quand le mot en a une : la
+         * bouche se ferme sur le « b » de « bonjour » avant d'ouvrir le
+         * « on ». C'est un des rares endroits où une consonne se voit.
+         */
+        val attaque: Viseme?,
     )
 
     private val syllabes: List<Syllabe>
@@ -77,7 +83,10 @@ class ParoleDite(private val texte: String) {
                 val d = t
                 val f = if (i == parts.size - 1) fin else (t + (span * poids[i] / total).toLong()).coerceAtMost(fin)
                 val vraiFin = f.coerceAtLeast(d + 1)
-                liste += Syllabe(d, vraiFin, part.first, part.second)
+                // Attaque : la première lettre de la syllabe, si c'est une
+                // consonne qui a une forme à elle (b, m, p, f, v…).
+                val attaque = attaqueDe(part.second)
+                liste += Syllabe(d, vraiFin, part.first, part.second, attaque)
                 t = vraiFin
             }
         }
@@ -100,9 +109,11 @@ class ParoleDite(private val texte: String) {
         val span = (s.finMs - s.debutMs).toDouble().coerceAtLeast(1.0)
         val u = ((tMs - s.debutMs) / span).coerceIn(0.0, 1.0)
 
-        // Enveloppe d'ouverture de la syllabe : fermée aux deux bords,
-        // pleine au milieu (courbe du modèle de parole, en cloche).
-        val enveloppe = (0.5 - 0.5 * kotlin.math.cos(2.0 * kotlin.math.PI * u))
+        // Enveloppe d'ouverture de la syllabe : FERMÉE aux deux bords,
+        // pleine au milieu. Elle doit vraiment partir de zéro, sinon la
+        // bouche ne se referme jamais entre deux syllabes et tout le mot
+        // se lit bouche ouverte (constaté : ouverture plancher de 1,27).
+        val enveloppe = (0.5 - 0.5 * kotlin.math.cos(2.0 * kotlin.math.PI * u)).let { it * it }
 
         // Forme de base : celle du visème de la syllabe.
         val base = s.viseme.forme()
@@ -116,10 +127,18 @@ class ParoleDite(private val texte: String) {
         } else {
             0.0
         }
-        val forme = melangeVisemes(s.viseme, suivante, 0.5 * versSuivante * versSuivante)
+        var forme = melangeVisemes(s.viseme, suivante, 0.5 * versSuivante * versSuivante)
+        // Début de syllabe : si le mot ouvre sur une consonne visible
+        // (b, m, p, f, v), la bouche prend sa forme sur les premiers
+        // instants — puis rejoint la voyelle.
+        val attaque = s.attaque
+        if (attaque != null && u < 0.25 && attaque != s.viseme) {
+            val k = (u / 0.25).coerceIn(0.0, 1.0)
+            forme = melangeVisemes(attaque, s.viseme, k * k * (3 - 2 * k))
+        }
         // L'ouverture suit l'enveloppe ; la largeur et l'arrondi restent
         // ceux de la voyelle (un « i » s'étire même dit doucement).
-        val ouv = 0.55 + 0.45 * enveloppe
+        val ouv = enveloppe
         return doubleArrayOf(
             forme[0],
             forme[1] * ouv,
@@ -195,6 +214,21 @@ class ParoleDite(private val texte: String) {
                 out[0] = v to (m.substring(0, m.indexOfFirst { it in VOYELLES }) + t)
             }
             return out
+        }
+
+        /**
+         * Visème de la consonne qui ouvre une syllabe, si elle a une forme
+         * lisible sur les lèvres. Les occlusives (b, p, m) ferment la
+         * bouche, les labiodentales (f, v) montrent les dents — le reste
+         * ne se voit pas et vaut mieux que rien (null).
+         */
+        internal fun attaqueDe(syllabe: String): Viseme? {
+            val c = syllabe.firstOrNull { it.isLetter() }?.lowercaseChar() ?: return null
+            return when (c) {
+                'b', 'p', 'm' -> Viseme.BILABIALE
+                'f', 'v' -> Viseme.LABIODENTALE
+                else -> null
+            }
         }
 
         /**
