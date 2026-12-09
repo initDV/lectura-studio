@@ -102,6 +102,18 @@ class ParoleDite(private val texte: String) {
      * derniers instants (bord droit), pour rejoindre la forme de la
      * syllabe suivante. C'est ce qui rend chaque voyelle lisible à l'œil.
      */
+    /**
+     * Forme de la bouche quand la parole réelle dure [dureeReelleMs] et non
+     * l'estimation des syllabes : une piste audio importée peut être deux
+     * fois plus lente que la lecture estimée. On étire alors le découpage
+     * sur la durée réelle — sans quoi la bouche se tairait à mi-voix.
+     */
+    fun formeAEchelle(tMs: Long, dureeReelleMs: Long): DoubleArray {
+        if (dureeReelleMs <= 0L || dureeMs <= 0L) return formeA(tMs)
+        val t = (tMs.toDouble() * dureeMs / dureeReelleMs).toLong()
+        return formeA(t)
+    }
+
     fun formeA(tMs: Long): DoubleArray {
         if (tMs < 0L || tMs >= dureeMs) return Viseme.REPOS.forme()
         val i = indiceSyllabe(tMs) ?: return Viseme.REPOS.forme()

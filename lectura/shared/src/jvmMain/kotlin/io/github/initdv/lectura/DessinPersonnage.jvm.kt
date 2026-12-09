@@ -59,7 +59,7 @@ actual fun DessinPersonnage(
     // Lectura, qui garantissait que la bouche suive le texte.
     val formeSyllabe = remember(tPlan, parole) {
         if (parole.dureeMs > 0L && tPlan < parole.dureeMs && !cycle.enRespiration(tempsBase)) {
-            parole.formeA(tPlan)
+            parole.formeAEchelle(tPlan, dureeScene)
         } else {
             null
         }

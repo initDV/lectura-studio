@@ -132,7 +132,7 @@ actual fun DessinPersonnage(
                 // tenue, comme l'ancien Lectura — pas un lissage). Pendant
                 // la respiration et avant la première syllable : repos.
                 viseme ?: if (dansLaParole(cycle, temps, parole)) {
-                    parole.formeA(tPlan)
+                    parole.formeAEchelle(tPlan, dureeScene)
                 } else {
                     boucheAuNiveau(niveauVoix.toDouble())
                 },

@@ -183,6 +183,25 @@ class VisemesTest {
     }
 
     @Test
+    fun unePisteAudioPlusLenteEtireLaBouche() {
+        // Une voix deux fois plus lente que l'estimation : la bouche doit
+        // encore parler à mi-piste, sinon elle se tairait à mi-voix.
+        val parole = ParoleDite("Bonjour tout le monde.")
+        val moitie = parole.dureeMs
+        val double = parole.dureeMs * 2
+        val forme = parole.formeAEchelle(moitie, double)
+        assertFalse(estRepos(forme), "la bouche doit encore parler à mi-piste : $forme")
+        // Et à la fin de l'estimation, elle ne l'est pas encore (la piste
+        // continue) : c'est l'échelle qui le permet.
+        assertFalse(estRepos(parole.formeAEchelle(parole.dureeMs - 20, double)))
+        // Sans piste, rien ne change.
+        assertEquals(
+            parole.formeA(400).toList(),
+            parole.formeAEchelle(400, 0L).toList(),
+        )
+    }
+
+    @Test
     fun horsDeLaParoleLaBoucheEstFermee() {
         val parole = ParoleDite("Bonjour.")
         assertTrue(estRepos(parole.formeA(parole.dureeMs + 1)))
