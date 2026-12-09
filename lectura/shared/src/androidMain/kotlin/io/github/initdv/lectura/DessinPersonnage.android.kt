@@ -104,7 +104,7 @@ actual fun DessinPersonnage(
     // gardait dans l'objet Character.
     val niveauVivant = remember(id, texteScene) {
         PersonnageVivant(
-            style = StylesMouvement.de(personnage.styleMouvement),
+            style = StylesMouvement.de(CataloguePersonnages.fiches[id]?.styleMouvement ?: "fluide"),
             graine = (id?.hashCode() ?: 0) and 0x7fffffff,
         )
     }

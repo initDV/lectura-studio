@@ -137,6 +137,14 @@ object GestesParasites {
         )
     }
 
+    /** Micro-mouvements en cours, en degrés (parasites d'épaule et de coude). */
+    data class Micro(
+        val epauleG: Double = 0.0,
+        val epauleD: Double = 0.0,
+        val coudeG: Double = 0.0,
+        val coudeD: Double = 0.0,
+    )
+
     /** Un parasite : micro-mouvement sur une articulation, [amp] degrés. */
     enum class Articulation { Bras, EpauleG, EpauleD, CoudeG, CoudeD }
 
@@ -214,14 +222,6 @@ object GestesParasites {
                 }
             }
         }
-
-        /** Micro-mouvements en cours, en degrés (parasites). */
-        data class Micro(
-            val epauleG: Double = 0.0,
-            val epauleD: Double = 0.0,
-            val coudeG: Double = 0.0,
-            val coudeD: Double = 0.0,
-        )
 
         /** Valeur courante des parasites à [tMs] (0 si aucun). */
         fun micro(tMs: Long, k: Double): Micro {
