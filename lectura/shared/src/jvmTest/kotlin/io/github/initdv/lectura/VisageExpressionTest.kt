@@ -22,16 +22,16 @@ class VisageExpressionTest {
 
     /** Les dix canaux de `expressions.json`, recopiés du fichier des assets. */
     private val attendus: Map<String, DoubleArray> = mapOf(
-        "neutre" to doubleArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        "content" to doubleArrayOf(0.89, 0.2, 0.48, -0.13, 0, 0.07, 0, -0.12, -1.25, -1.8),
-        "surpris" to doubleArrayOf(0.05, 0.91, 1.12, 1, 0.07, 0.02, 0, -0.25, 3.35, -4.9),
-        "triste" to doubleArrayOf(-0.97, 1.06, -0.85, -0.65, 0.15, -0.08, -0.27, 1.12, 0, 5.4),
-        "jaloux" to doubleArrayOf(-0.32, -0.38, 0.03, -0.33, 0.68, 0.68, -1.16, 0.08, 0, 1.1),
-        "colere" to doubleArrayOf(-0.36, -1.04, 0.42, -0.37, 1, 0.04, 0, 0.18, 0, 2.3),
+        "neutre" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        "content" to doubleArrayOf(0.89, 0.2, 0.48, -0.13, 0.0, 0.07, 0.0, -0.12, -1.25, -1.8),
+        "surpris" to doubleArrayOf(0.05, 0.91, 1.12, 1.0, 0.07, 0.02, 0.0, -0.25, 3.35, -4.9),
+        "triste" to doubleArrayOf(-0.97, 1.06, -0.85, -0.65, 0.15, -0.08, -0.27, 1.12, 0.0, 5.4),
+        "jaloux" to doubleArrayOf(-0.32, -0.38, 0.03, -0.33, 0.68, 0.68, -1.16, 0.08, 0.0, 1.1),
+        "colere" to doubleArrayOf(-0.36, -1.04, 0.42, -0.37, 1.0, 0.04, 0.0, 0.18, 0.0, 2.3),
         "peur" to doubleArrayOf(-0.37, 1.01, 0.12, 0.93, 0.44, -0.13, -0.62, -0.29, -1.83, 1.4),
         "contemplatif" to doubleArrayOf(0.21, 0.29, 0.1, -0.57, 0.02, 0.15, 0.47, -0.68, 0.31, -3.4),
         "amuse" to doubleArrayOf(0.78, 0.36, 0.68, -0.49, 0.1, 0.45, 0.33, -0.32, -1.62, -2.4),
-        "pensif" to doubleArrayOf(-0.02, 0.27, -0.04, -0.33, 0.37, 0.39, -0.78, -0.65, 0, -1.3),
+        "pensif" to doubleArrayOf(-0.02, 0.27, -0.04, -0.33, 0.37, 0.39, -0.78, -0.65, 0.0, -1.3),
     )
 
     @Test
