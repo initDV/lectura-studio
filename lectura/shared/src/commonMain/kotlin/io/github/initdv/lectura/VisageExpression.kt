@@ -78,14 +78,14 @@ data class VisageExpression(
         private val TABLE_VISAGES: Map<String, VisageExpression> = mapOf(
             "neutre" to NEUTRE,
             "content" to deNombres(doubleArrayOf(0.89, 0.2, 0.48, -0.13, 0.0, 0.07, 0.0, -0.12, -1.25, -1.8)),
-            "surpris" to deNombres(doubleArrayOf(-0.31, -0.62, 0.11, -0.86, 0.22, 0.05, 0.0, 0.34, 2.15, -2.9)),
+            "surpris" to deNombres(doubleArrayOf(0.05, 0.91, 1.12, 1.0, 0.07, 0.02, 0.0, -0.25, 3.35, -4.9)),
             "triste" to deNombres(doubleArrayOf(-0.97, 1.06, -0.85, -0.65, 0.15, -0.08, -0.27, 1.12, 0.0, 5.4)),
             "jaloux" to deNombres(doubleArrayOf(-0.32, -0.38, 0.03, -0.33, 0.68, 0.68, -1.16, 0.08, 0.0, 1.1)),
-            "colere" to deNombres(doubleArrayOf(-0.88, 0.92, 0.74, 0.24, 1.0, -0.26, 0.0, 0.42, 0.35, 6.2)),
-            "peur" to deNombres(doubleArrayOf(-0.58, -0.74, 0.58, -0.92, 0.34, -0.12, -0.85, 0.55, 1.65, -3.4)),
+            "colere" to deNombres(doubleArrayOf(-0.36, -1.04, 0.42, -0.37, 1.0, 0.04, 0.0, 0.18, 0.0, 2.3)),
+            "peur" to deNombres(doubleArrayOf(-0.37, 1.01, 0.12, 0.93, 0.44, -0.13, -0.62, -0.29, -1.83, 1.4)),
             "contemplatif" to deNombres(doubleArrayOf(0.21, 0.29, 0.1, -0.57, 0.02, 0.15, 0.47, -0.68, 0.31, -3.4)),
-            "amuse" to deNombres(doubleArrayOf(0.72, 0.14, 0.31, -0.28, 0.0, 0.29, 0.0, -0.19, -0.95, -1.4)),
-            "pensif" to deNombres(doubleArrayOf(0.12, 0.21, 0.08, -0.41, 0.44, -0.09, -0.38, 0.24, 0.0, 1.6)),
+            "amuse" to deNombres(doubleArrayOf(0.78, 0.36, 0.68, -0.49, 0.1, 0.45, 0.33, -0.32, -1.62, -2.4)),
+            "pensif" to deNombres(doubleArrayOf(-0.02, 0.27, -0.04, -0.33, 0.37, 0.39, -0.78, -0.65, 0.0, -1.3)),
         )
 
         /** Visage de l'expression [nom] si le moteur en a un, sinon null. */

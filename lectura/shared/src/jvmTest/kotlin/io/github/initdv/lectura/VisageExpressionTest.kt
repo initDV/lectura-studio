@@ -86,7 +86,8 @@ class VisageExpressionTest {
 
     @Test
     fun unSourireSeLitSurLesLevresEtLesYeux() {
-        // « content » : smile positif, paupières fermées (yeux rieurs).
+        // « content » : smile 0,89 (le plus franc du catalogue), paupières
+        // −0,13 — soit des yeux rieurs, dans les valeurs du fichier.
         val content = VisageExpression.de("content")!!
         assertTrue(content.smile > 0.5, "content sourit")
         assertTrue(content.lid < 0.0, "et plisse les yeux")
