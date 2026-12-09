@@ -38,7 +38,8 @@ class ParoleDite(private val texte: String) {
         val debutMs: Long,
         val finMs: Long,
         val viseme: Viseme,
-        val voyelle: Char,
+        /** Texte de la syllabe (« bon », « jour ») — pour le diagnostic. */
+        val texte: String,
     )
 
     private val syllabes: List<Syllabe>
@@ -52,7 +53,7 @@ class ParoleDite(private val texte: String) {
 
     /** Découpage lisible pour le diagnostic (une syllabe = une forme). */
     fun syllabesLues(): List<String> =
-        syllabes.map { "${it.viseme.name}(${it.voyelle})" }
+        syllabes.map { "${it.viseme.name}(${it.texte})" }
 
     init {
         val modele = SimulateurParole(texte)
