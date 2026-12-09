@@ -19,10 +19,23 @@ actual object StockageReglages {
 
     private const val LIGNE_VIDE = "lectura.valeur.absente"
 
-    /** Surchargeable pour les tests : évite d'écrire dans le vrai dossier. */
-    var fichier: File by lazy {
+    private var fichierImpose: File? = null
+
+    /**
+     * Où lire et écrire. Surchargeable (tests, poste partagé) ; par défaut
+     * `~/.lectura-studio/reglages.txt`, ou `$LECTURA_REGLAGES` s'il est
+     * défini. Un `var` et non un `lazy` : les tests doivent pouvoir le
+     * déplacer.
+     */
+    var fichier: File
+        get() = fichierImpose ?: fichierParDefaut()
+        set(valeur) {
+            fichierImpose = valeur
+        }
+
+    private fun fichierParDefaut(): File {
         val impose = System.getenv("LECTURA_REGLAGES")
-        if (!impose.isNullOrBlank()) {
+        return if (!impose.isNullOrBlank()) {
             File(impose)
         } else {
             File(System.getProperty("user.home"), ".lectura-studio/reglages.txt")
