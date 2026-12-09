@@ -97,7 +97,7 @@ class VieVivanteTest : TestDeBase() {
         val vivant = rig(1_000L, ExpressionVivante.VIDE.copy(regardX = 4.5))
         assertTrue(
             vivant["iris-l"].toString() != repos["iris-l"].toString(),
-            "le coup d'œil ne déplace pas l'iris",
+            "le coup d'œil ne déplace pas l'iris (ops : ${vivant["iris-l"]} / repos : ${repos["iris-l"]})",
         )
         // L'iris droit est dans le repère miroir : il doit aller à l'opposé.
         assertTrue(
@@ -137,10 +137,14 @@ class VieVivanteTest : TestDeBase() {
     @Test
     fun lExpressionSeFondAuLieuDeSauter() {
         val niveau = PersonnageVivant(graine = 1)
+        // Première image sans expression : l'ancien fait `snap()` (la pose
+        // prend la cible d'un coup), c'est voulu.
+        niveau.avancer(0, 0.0)
+        // Puis on change d'expression : la pose doit GLISSER vers la
+        // nouvelle, pas sauter.
         niveau.setExpression("triste")
-        // Première image : on est encore au repos (la pose part de zéro).
-        val premiere = niveau.avancer(0, 0.0)
-        assertTrue(premiere.pose.headY < 3.0, "au premier instant, la pose n'a pas sauté : ${premiere.pose.headY}")
+        val premiere = niveau.avancer(16, 0.0)
+        assertTrue(premiere.pose.headY < 3.0, "un changement d'expression doit se fondre : ${premiere.pose.headY}")
         // Après 0,5 s d'images, elle a rejoint la cible (9 px de tête tombée).
         var t = 0L
         var derniere = premiere
