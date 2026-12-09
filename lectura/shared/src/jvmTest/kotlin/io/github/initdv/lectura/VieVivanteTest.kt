@@ -95,15 +95,27 @@ class VieVivanteTest : TestDeBase() {
     fun leCoupDOeilBougeLIris() {
         val repos = rig(1_000L, ExpressionVivante.VIDE)
         val vivant = rig(1_000L, ExpressionVivante.VIDE.copy(regardX = 4.5))
+        // `TransfertSvg.Deplacer` est une classe, pas un data class : deux
+        // valeurs identiques ont le même `toString`. On lit donc le
+        // déplacement réel de l'iris.
+        val iris = deplacer(vivant["iris-l"])
+        val irisRepos = deplacer(repos["iris-l"])
         assertTrue(
-            vivant["iris-l"].toString() != repos["iris-l"].toString(),
-            "le coup d'œil ne déplace pas l'iris (ops : ${vivant["iris-l"]} / repos : ${repos["iris-l"]})",
+            iris.first > irisRepos.first + 0.5,
+            "le coup d'œil ne déplace pas l'iris : $iris contre $irisRepos",
         )
         // L'iris droit est dans le repère miroir : il doit aller à l'opposé.
+        val irisDroit = deplacer(vivant["iris-r"])
         assertTrue(
-            vivant["iris-r"].toString() != repos["iris-r"].toString(),
-            "l'iris droit doit suivre en miroir",
+            irisDroit.first < iris.first,
+            "l'iris droit doit suivre en miroir : $irisDroit contre $iris",
         )
+    }
+
+    /** Le déplacement (x, y) d'une pièce, lu sur ses opérations. */
+    private fun deplacer(ops: List<TransfertSvg>?): Pair<Double, Double> {
+        val d = ops?.filterIsInstance<TransfertSvg.Deplacer>()?.firstOrNull() ?: return 0.0 to 0.0
+        return d.x.toDouble() to d.y.toDouble()
     }
 
     @Test

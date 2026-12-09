@@ -93,6 +93,13 @@ class PersonnageVivant(
         private set
 
     private var dernierMs: Long = 0L
+    /**
+     * Vrai tant qu'aucune image n'a été calculée. C'est un drapeau, pas
+     * `dernierMs == 0` : au premier appel, t vaut souvent 0, et le test
+     * restait vrai à la deuxième image — la pose sautait à chaque fois
+     * au lieu de se fondre (bug trouvé par [VieVivanteTest]).
+     */
+    private var premiereImage = true
     private var phase = 0.0
     private var blinkFinMs = 0L
     private var prochainBlinkMs = 2000L
@@ -148,7 +155,7 @@ class PersonnageVivant(
     fun phaseA(tMs: Long): Double = phase
 
     private fun dt(tMs: Long): Long =
-        if (dernierMs == 0L) 0L else (tMs - dernierMs).coerceIn(0L, 100L)
+        if (premiereImage) 0L else (tMs - dernierMs).coerceIn(0L, 100L)
 
     /**
      * Avance l'état jusqu'à [tMs] et rend les couches à poser sur la pose
@@ -165,7 +172,14 @@ class PersonnageVivant(
         val k = (if (reduced) 0.25 else 1.0) * (kBase ?: gain)
         setParle(parleCible)
         val dt = dt(tMs)
-        if (dernierMs == 0L) pose = cible else pose = approcher(pose, cible, 1 - kotlin.math.exp(-dt / 110.0), 1 - kotlin.math.exp(-dt / 190.0))
+        // L'ancien fait `snap()` à la première image (la pose prend la
+        // cible d'un coup), puis `approcher` à chaque image suivante.
+        pose = if (premiereImage) {
+            cible
+        } else {
+            approcher(pose, cible, 1 - kotlin.math.exp(-dt / 110.0), 1 - kotlin.math.exp(-dt / 190.0))
+        }
+        premiereImage = false
         dernierMs = tMs
 
         // Le rythme suit l'humeur (tempo de l'expression) sans à-coup.
