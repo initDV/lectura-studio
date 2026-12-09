@@ -23,6 +23,8 @@ actual fun DessinPersonnage(
     tAudio: Long?,
     vie: VieAutonome,
     affect: EtatAffectif,
+    /** Expression directe de l'ancien catalogue ('' = l'humeur seule). */
+    expression: String = "",
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
@@ -91,8 +93,10 @@ actual fun DessinPersonnage(
     val etat = etatVivant(
         tMs = tempsBase,
         niveau = niveauVivant,
-        expression = expressionDeFond(affect),
-        force = affect.forceVisage,
+        // L'expression choisie dans le menu l'emporte (c'est ce que faisait
+        // `setExpression`) ; sinon c'est l'humeur qui parle.
+        expression = if (expression.isNotEmpty()) expression else expressionDeFond(affect),
+        force = if (expression.isNotEmpty()) 1.0 else affect.forceVisage,
         parle = parleNiveau,
         reactions = reactions,
     )

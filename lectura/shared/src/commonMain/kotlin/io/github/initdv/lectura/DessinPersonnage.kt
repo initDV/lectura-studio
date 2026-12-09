@@ -55,6 +55,12 @@ expect fun DessinPersonnage(
      * (détendue, sans émotion) = pose de référence inchangée.
      */
     affect: EtatAffectif = EtatAffectif.NEUTRE,
+    /**
+     * Expression directe de l'ancien catalogue (`expressions.js`), posée
+     * par-dessus l'humeur. Vide = l'humeur seule décide (comportement
+     * historique : pose de référence intacte).
+     */
+    expression: String = "",
 )
 
 /**

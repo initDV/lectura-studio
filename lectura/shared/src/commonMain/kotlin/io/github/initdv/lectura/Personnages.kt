@@ -72,6 +72,9 @@ fun ContenuPersonnages(
     onFatigue: (Float) -> Unit = {},
     humeur: HumeurDeFond = HumeurDeFond.Detendu,
     onHumeur: (HumeurDeFond) -> Unit = {},
+    /** Expression directe de l'ancien ('' = aucune, c'est l'humeur qui parle). */
+    expression: String = "",
+    onExpression: (String) -> Unit = {},
 ) {
     Text(
         text = "PERSONNAGES",
@@ -258,6 +261,76 @@ fun ContenuPersonnages(
 
     Spacer(Modifier.height(16.dp))
     Text(
+        text = "EXPRESSIONS DE L'ANCIEN",
+        color = Sourdine,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "Les 38 expressions du catalogue d'origine, recopiées valeur " +
+            "pour valeur. Posée ici, l'expression joue sur le visage, les " +
+            "sourcils, la tête et les bras — l'humeur de fond se combine " +
+            "avec elle.",
+        color = Sourdine,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+    Spacer(Modifier.height(6.dp))
+    // Grille de vignettes : chaque case montre le visage de l'expression,
+    // dessiné par le rig (yeux, sourcils, bouche), pas une icône à part.
+    for (ligne in EXPRESSIONS_MENU.chunked(2)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (nom in ligne) {
+                val actif = nom == expression
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (actif) Violet.copy(alpha = 0.16f) else Carte,
+                            RoundedCornerShape(10.dp),
+                        )
+                        .border(
+                            1.dp,
+                            if (actif) Violet else Bord,
+                            RoundedCornerShape(10.dp),
+                        )
+                        .clickable { onExpression(if (actif) "" else nom) }
+                        .padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 34.dp, height = 44.dp)
+                            .background(Panneau, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // La vignette du visage : le personnage choisi, à
+                        // l'instant figé, avec l'expression posée.
+                        DessinPersonnage(
+                            personnage = choisi,
+                            modifier = Modifier.size(width = 30.dp, height = 42.dp),
+                            tMs = 1_000L,
+                            expression = nom,
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = libelleExpression(nom),
+                        color = if (actif) Violet else Texte,
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = if (actif) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+            if (ligne.size == 1) Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
         text = "Les sept personnages de l'ancien Lectura sont importés, " +
             "Robot Lectura compris (validé le 6 décembre). Le dessin à la " +
             "main reste en réserve dans le dépôt.",
@@ -275,6 +348,20 @@ private val HUMEURS = listOf(
     HumeurDeFond.BonneHumeur,
     HumeurDeFond.Concentre,
 )
+
+/**
+ * Les 38 expressions de l'ancien `expressions.js`, offertes aussi au menu.
+ *
+ * L'ancien laissait l'auteur choisir n'importe quel sentiment du catalogue
+ * (`neutre`, `content`, `jaloux`, `contemplatif`…) ; le portage n'en
+ * proposait que cinq. Elles sont posées comme expression directe — c'est
+ * exactement ce que faisait `setExpression` dans `character.js`.
+ */
+private val EXPRESSIONS_MENU = Expressions.noms.filter { it != "neutre" }
+
+/** Nom lisible d'une expression : « malicieu » → « Malicieux ». */
+private fun libelleExpression(nom: String): String =
+    nom.replaceFirstChar { it.uppercase() }.replace('-', ' ')
 
 /** Niveaux proposés au menu Personnages (état de fond, catégorie1.3). */
 private val NIVEAUX_FATIGUE = listOf(

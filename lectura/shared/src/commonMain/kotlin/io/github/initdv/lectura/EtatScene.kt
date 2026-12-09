@@ -41,6 +41,11 @@ data class EtatScene(
      * texte (3.2) — jamais l'une à la place de l'autre.
      */
     val humeur: HumeurDeFond = HumeurDeFond.Detendu,
+    /**
+     * Expression directe du catalogue de l'ancien (`expressions.js`),
+     * choisie dans le menu Personnages. Vide = l'humeur seule décide.
+     */
+    val expression: String = "",
     val camera: Camera = Camera(),
     val son: Son = Son(),
     val scenes: List<SceneChrono> = SceneChrono.DEPART,

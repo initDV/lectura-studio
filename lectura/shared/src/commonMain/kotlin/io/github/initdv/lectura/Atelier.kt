@@ -382,6 +382,7 @@ fun Scene(
                         // Catégorie3 : humeur de fond + émotion ponctuelle,
                         // combinées (aucune des deux n'annule l'autre).
                         affect = affect,
+                        expression = etat.expression,
                     )
                 }
             }
@@ -562,6 +563,8 @@ private fun ContenuDuMenu(
             onFatigue = { onEtat(etat.copy(fatigue = it)) },
             humeur = etat.humeur,
             onHumeur = { onEtat(etat.copy(humeur = it)) },
+            expression = etat.expression,
+            onExpression = { onEtat(etat.copy(expression = it)) },
         )
         Menu.Decors -> ContenuDecors(
             choisi = etat.decor,
