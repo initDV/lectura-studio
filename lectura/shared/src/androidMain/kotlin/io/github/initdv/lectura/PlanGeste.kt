@@ -30,17 +30,18 @@ internal fun planDepuisTexte(
     // du sous-titre — les gestes ne peuvent donc pas se désaligner de la
     // voix. Avant, le plan était étalé sur une durée arbitraire (estimée
     // au nombre de caractères, plancher 6 s) pendant que la bouche parlait
-    // sur le temps des syllabes : les deux ne se rencontraient jamais.
-    val dureeParole = SimulateurParole(texte).dureeMs
-    val dureePlan = if (dureeParole > 0L) dureeParole else dureeMs
-    val cues = planGestes(texte, dureePlan)
+    // sur le temps des syllabes (3,5 s) : les deux ne se rencontraient
+    // jamais.
+    //
     // `AichaMotion.Plan(double ms)` attend des MILLISECONDES et divise par
-    // 1000 pour obtenir sa durée en secondes. Lui passer des secondes —
-    // ce que faisait ce code — donnait un plan de 0,008 s : toutes les
-    // cues tombaient hors de la durée, `at()` ne trouvait jamais rien et
-    // le personnage restait au repos, immobile. C'était le gel.
-    val dureeMsPlan = if (cues.isEmpty()) 0.0 else maxOf(dureePlan, 1_000L).toDouble()
-    val plan = AichaMotion.Plan(dureeMsPlan)
+    // 1000. Lui passer des secondes donnait un plan de 0,008 s : toutes les
+    // cues tombaient hors de sa durée, `at()` ne trouvait jamais rien et
+    // le personnage restait au repos, immobile. C'était le gel du 8
+    // décembre — la conversion est désormais isolée et testée
+    // ([TempsPlan]).
+    val dureeDite = if (dureeMs > 0L) dureeMs else TempsPlan.dureeDiteMs(texte)
+    val cues = planGestes(texte, dureeDite)
+    val plan = AichaMotion.Plan(TempsPlan.millisecondesPourLeMoteur(texte, dureeDite))
 
     for (c in cues) {
         val cue = AichaMotion.Cue(

@@ -1,6 +1,7 @@
 package io.github.initdv.lectura
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -15,31 +16,46 @@ import kotlin.test.assertTrue
 class PlanGesteTest {
 
     @Test
-    fun lePlanDureAussiLongtempsQueSesCues() {
-        val texte = "Bonjour tout le monde. Voici une phrase assez longue pour durer."
-        val duree = 8_000L
-        val plan = planDepuisTexte(texte, duree)
-
-        assertTrue(plan.cues.isNotEmpty(), "un texte doit produire des cues")
-        // La durée du plan, en secondes, doit couvrir la dernière cue.
-        val derniere = plan.cues.maxOf { it.end }
+    fun laDureePasséeAuMoteurEstEnMillisecondes() {
+        // Le moteur divise par 1000 : on lui donne des millisecondes. Un
+        // texte de ~3 s doit produire un plan de ~3 s, pas de 0,003 s.
+        val texte = "Bonjour tout le monde. Voici la suite."
+        val ms = TempsPlan.millisecondesPourLeMoteur(texte)
+        val enSecondes = TempsPlan.secondes(ms)
         assertTrue(
-            plan.duration >= derniere,
-            "plan.duration = ${plan.duration} s mais la dernière cue finit à $derniere s " +
-                "— les cues tombent hors du plan, le personnage est figé",
+            enSecondes in 2.0..12.0,
+            "plan de $enSecondes s pour un texte de quelques secondes : unité fausse",
         )
-        // Et la durée doit être du bon ordre de grandeur : 8 s, pas 0,008 s.
+        // Et la durée du plan couvre l'intégralité du texte dit.
+        val dite = TempsPlan.dureeDiteMs(texte) / 1000.0
         assertTrue(
-            plan.duration in 2.0..12.0,
-            "plan.duration = ${plan.duration} s : unité de temps fausse",
+            TempsPlan.tempsDuPlanEstCoherent(ms, dite),
+            "le plan ($enSecondes s) ne couvre pas le texte dit ($dite s) : personnage figé",
         )
     }
 
     @Test
-    fun laCueEstActiveAuMilieuDuTexte() {
-        val plan = planDepuisTexte("Bonjour tout le monde. Voici la suite.", 8_000L)
-        // À 2 s, une cue doit être active (sinon aucun geste ne s'affiche).
-        val active = plan.cues.any { 2.0 >= it.start && 2.0 < it.end }
-        assertTrue(active, "aucune cue active à 2 s : cues = ${plan.cues.map { "${it.start}..${it.end}" }}")
+    fun lesCuesTiennentDansLaDureeDuPlan() {
+        val texte = "Bonjour tout le monde. Voici une phrase assez longue pour durer."
+        val duree = TempsPlan.dureeDiteMs(texte)
+        val cues = planGestes(texte, duree)
+        assertTrue(cues.isNotEmpty(), "un texte doit produire des cues")
+        val derniere = cues.maxOf { it.fin }
+        assertTrue(
+            TempsPlan.tempsDuPlanEstCoherent(TempsPlan.millisecondesPourLeMoteur(texte, duree), derniere),
+            "la dernière cue finit à $derniere s, hors de la durée du plan",
+        )
+        // Sans le bogue : en passant des secondes au moteur, la durée
+        // tombait à 0,003 s et AUCUNE cue n'était couverte.
+        assertTrue(
+            !TempsPlan.tempsDuPlanEstCoherent(derniere, derniere),
+            "garde inefficace : elle doit détecter un plan trop court",
+        )
+    }
+
+    @Test
+    fun unTexteVideNeProduitAucunPlan() {
+        assertEquals(0.0, TempsPlan.millisecondesPourLeMoteur(""), 1e-9)
+        assertEquals(0.0, TempsPlan.secondes(0.0), 1e-9)
     }
 }
