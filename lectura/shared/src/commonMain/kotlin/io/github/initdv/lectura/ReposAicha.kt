@@ -99,6 +99,14 @@ internal data class PoseRepos(
     val sourcilsInclinaison: Double = 0.0,
     /** Papillons de cils : `lid` de l'ancien (1 = ouvert). */
     val paupieres: Double = 1.0,
+    /**
+     * Hauteur propre à chaque sourcil (px, négatif = levé) : c'est le
+     * désaccord des deux qui fait « sceptique » ou « jaloux ».
+     */
+    val sourcilsGauche: Double = 0.0,
+    val sourcilsDroit: Double = 0.0,
+    /** Ouverture des lèvres 0..1 (canal `levres` du moteur). */
+    val levres: Double = 0.0,
     val hancheR: Double,
 )
 
@@ -245,6 +253,8 @@ internal fun poseRepos(
         sourcilsHaut = vivant.pose.browL,
         sourcilsInclinaison = vivant.pose.rot,
         paupieres = vivant.pose.lid,
+        sourcilsGauche = 0.16 * vivant.pose.browL,
+        sourcilsDroit = 0.16 * vivant.pose.browR,
     )
 }
 
@@ -321,7 +331,7 @@ fun rigAicha(
     // [ExpressionVivante.VIDE], `p` et les gestes ne changent pas d'un
     // bit — les références du banc restent intactes.
     val p0 = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente, vivant)
-    val p = p0.avecVivant(vivant)
+    val p = p0.avecVivant(vivant).appliquerVisage(vivant.visage)
     val vivantActif = vivant != ExpressionVivante.VIDE
     // Balancement des bras pendant la parole : l'ancien prenait
     // 7 × talkLissé × amplitude × swing (12 pour les humains, sinusoïdes
@@ -417,8 +427,11 @@ fun rigAicha(
         val monte = (-0.8 * sourcilsTotal).toFloat()
         // `browL` et `browR` peuvent différer (sceptique, jaloux, malicieux) :
         // c'est ce désaccord qui fait l'expression.
-        val hautL = monte + 0.16f * vivant.pose.browL.toFloat()
-        val hautR = monte + 0.16f * vivant.pose.browR.toFloat()
+        // `sourcilsGauche`/`sourcilsDroit` viennent des canaux du visage du
+        // moteur (asymétrie) ; `browL`/`browR` de la description de
+        // l'ancien. Les deux s'additionnent : même nom, deux dessins.
+        val hautL = monte + p.sourcilsGauche.toFloat()
+        val hautR = monte + p.sourcilsDroit.toFloat()
         // Inclinaison symétrique autour du sourcil : l'ancien tournait
         // chacun en sens opposé, d'où l'asymétrie lisible (fâché / triste).
         val rotL = if (sourcilRotation != 0.0) -sourcilRotation.toFloat() else 0f

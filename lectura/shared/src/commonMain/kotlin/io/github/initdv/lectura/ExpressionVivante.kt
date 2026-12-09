@@ -29,6 +29,12 @@ data class ExpressionVivante(
     val regardY: Double = 0.0,
     /** Niveau de parole lissé (250 ms) : dose le balancement des bras. */
     val parleLisse: Double = 0.0,
+    /**
+     * Les canaux du visage du moteur pour l'expression posée
+     * ([VisageExpression]) : c'est ce qui fait parler les deux systèmes
+     * d'un même visage — mêmes 38 noms, même table.
+     */
+    val visage: VisageExpression? = null,
 ) {
     /** Vrai si rien ne s'ajoute à la pose du moteur. */
     val estVide: Boolean
@@ -36,7 +42,7 @@ data class ExpressionVivante(
             !impulsion.actif &&
             scene == GestesParasites.ScenePose() &&
             micro == GestesParasites.Micro() &&
-            reaction.estNul && regardX == 0.0 && regardY == 0.0
+            reaction.estNul && regardX == 0.0 && regardY == 0.0 && visage == null
 
     companion object {
         /** Rien : la pose du moteur sort inchangée. */
@@ -224,6 +230,9 @@ class PersonnageVivant(
             regardX = rx,
             regardY = ry,
             parleLisse = parleLisse,
+            // Le visage du moteur pour l'expression courante : un seul nom,
+            // deux façons de le dessiner (bureau et téléphone).
+            visage = expression.takeIf { it.isNotEmpty() }?.let { VisageExpression.de(it) },
         )
     }
 
