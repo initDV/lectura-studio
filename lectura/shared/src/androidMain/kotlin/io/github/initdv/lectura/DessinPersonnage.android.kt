@@ -97,6 +97,21 @@ actual fun DessinPersonnage(
     // et les comportements autonomes restaient invisibles.
     val cycle = remember(dureeScene) { CycleScene(dureeScene) }
 
+    // -------------------------------------------------------------- vivant
+    // Les couches de l'ancien `character.js` : expression posée, geste
+    // ponctuel, scène (gratter, lunettes), parasite, ponctuation, coup
+    // d'œil. Une instance par scène : elle porte l'état que `tick()`
+    // gardait dans l'objet Character.
+    val niveauVivant = remember(id, texteScene) {
+        PersonnageVivant(
+            style = StylesMouvement.de(personnage.styleMouvement),
+            graine = (id?.hashCode() ?: 0) and 0x7fffffff,
+        )
+    }
+    val reactions = remember(texteScene, dureeScene) {
+        Reactions.plan(texteScene, dureeScene)
+    }
+
     Canvas(modifier) {
         drawIntoCanvas { cval ->
             val rig = moteur.rig
@@ -151,6 +166,25 @@ actual fun DessinPersonnage(
             pose.appliquerTraits(plan, tPlan / 1000.0)
             // Catégorie3 : humeur de fond + émotion du texte (corps).
             pose.appliquerAffect(affect)
+            // Couche vivante de l'ancien : expression, geste, scène,
+            // parasite, ponctuation, coup d'œil — les deltas additives que
+            // `Character.tick()` écrivait dans son SVG. Tant qu'aucune
+            // expression n'est posée et qu'aucune fenêtre n'est ouverte,
+            // l'état est vide et `pose` sort inchangée (banc à zéro pixel).
+            pose.appliquerVivant(
+                etatVivant(
+                    tMs = temps,
+                    niveau = niveauVivant,
+                    expression = expressionDeFond(affect),
+                    force = affect.forceVisage,
+                    parle = if (dansLaParole(cycle, temps, parole)) {
+                        parole.niveauAu(tPlan)
+                    } else {
+                        niveauVoix.toDouble()
+                    },
+                    reactions = reactions,
+                ),
+            )
             rig.draw(pose, temps / 1000.0)
             moteur.svg.fit(cval.nativeCanvas, 0f, 0f, size.width, size.height, false)
         }

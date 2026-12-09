@@ -65,8 +65,39 @@ actual fun DessinPersonnage(
         }
     }
     val attente = cycle.attente(tempsBase)
-    val overrides = remember(id, temps, document, cue, vie, affect, attente) {
-        rigDuPersonnage(personnage, temps, document, cue, vie, affect, attente / 1000.0)
+    // -------------------------------------------------------------- vivant
+    // Les couches de l'ancien `character.js` : expression posée, geste
+    // ponctuel, scène (gratter, lunettes), parasite, ponctuation, coup
+    // d'œil. Une instance par scène : elle porte l'état que `tick()`
+    // gardait dans l'objet Character (phase, clignements, fenêtres).
+    //
+    // L'expression de fond vient de l'humeur (Humeur.kt) ; sans texte et
+    // sans humeur elle est vide, et la pose de référence du banc reste
+    // exacte (0 % de pixels divergents).
+    val niveauVivant = remember(id, texteScene) {
+        PersonnageVivant(
+            style = StylesMouvement.de(personnage.styleMouvement),
+            graine = (id?.hashCode() ?: 0) and 0x7fffffff,
+        )
+    }
+    val reactions = remember(texteScene, dureeScene) {
+        Reactions.plan(texteScene, dureeScene)
+    }
+    val parleNiveau = if (parole.dureeMs > 0L && tPlan < parole.dureeMs) {
+        parole.niveauAu(tPlan)
+    } else {
+        niveauVoix.toDouble()
+    }
+    val etat = etatVivant(
+        tMs = tempsBase,
+        niveau = niveauVivant,
+        expression = expressionDeFond(affect),
+        force = affect.forceVisage,
+        parle = parleNiveau,
+        reactions = reactions,
+    )
+    val overrides = remember(id, temps, document, cue, vie, affect, attente, etat) {
+        rigDuPersonnage(personnage, temps, document, cue, vie, affect, attente / 1000.0, etat)
     }
 
     if (document == null) {

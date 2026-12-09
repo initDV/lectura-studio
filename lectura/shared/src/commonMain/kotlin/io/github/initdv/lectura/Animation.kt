@@ -86,10 +86,16 @@ fun rigDuPersonnage(
      * avancer la vie sans ré-échelonner le repos ; 0 = rien ne change.
      */
     attente: Double = 0.0,
+    /**
+     * Couches vivantes de l'ancien (expression, geste, scène, parasite,
+     * ponctuation, coup d'œil). Vide par défaut : le repos de référence
+     * reste intact.
+     */
+    vivant: ExpressionVivante = ExpressionVivante.VIDE,
 ): Map<String, List<TransfertSvg>> =
     when (personnage) {
         // Les robots suivent le repos : leurs pièces n'ont pas le
         // maillage de gestes des lectrices (voir Gestes.kt).
         Personnage.RobotLectura, Personnage.RobotRouge -> rigRobot(tMs)
-        else -> rigAicha(tMs, lunettesDuDocument(document), cue, vie, affect, attente)
+        else -> rigAicha(tMs, lunettesDuDocument(document), cue, vie, affect, attente, vivant)
     }

@@ -238,3 +238,23 @@ data class DeltaEmotion(
         get() = chest == 0.0 && tilt == 0.0 && pitch == 0.0 &&
             gazeY == 0.0 && sourire == 0.0 && sourcils == 0.0
 }
+
+/**
+ * Nom d'expression du catalogue de l'ancien à poser pour un état affectif
+ * — le pont entre la catégorie 3 (`Humeur.kt`) et les 38 expressions
+ * recopiées de `expressions.js`.
+ *
+ * L'émotion du texte l'emporte sur l'humeur de fond (règle d'[EtatAffectif] :
+ * le sentiment présent domine la teinte de fond). L'état [EtatAffectif.NEUTRE]
+ * ne pose **aucune** expression : la pose de référence du banc reste exacte.
+ */
+fun expressionDeFond(etat: EtatAffectif): String {
+    val emotion = etat.emotion ?: return if (etat.humeur == HumeurDeFond.Detendu) "" else etat.humeur.visage
+    // Les visages du catalogue de l'ancien : « gene » (sans accent) est
+    // l'orthographe de expressions.js.
+    return when (emotion.visage) {
+        "gene", "triste", "content", "surpris", "curieux",
+        "pensif", "tendre", "enthousiaste" -> emotion.visage
+        else -> etat.humeur.visage
+    }
+}

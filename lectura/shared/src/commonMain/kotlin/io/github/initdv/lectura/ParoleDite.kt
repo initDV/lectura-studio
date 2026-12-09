@@ -53,6 +53,19 @@ class ParoleDite(private val texte: String) {
     /** Durée de la parole (dernière syllabe), en millisecondes. */
     val dureeMs: Long
 
+    /**
+     * Niveau d'ouverture de la bouche (0..1) à un instant — la même
+     * enveloppe de syllabe que [formeA], ramenée à une échelle de voix.
+     * L'ancien dosait le balancement des bras avec `talk` lissé ; c'est
+     * cette source-là qu'on lui donne (et non la forme elle-même).
+     */
+    fun niveauAu(tMs: Long): Double {
+        val ouv = formeA(tMs)[1]
+        // L'ouverture d'un « a » (~3,4 en unités de visème) correspond à
+        // une bouche grande ouverte, soit le niveau 1.
+        return (ouv / 3.42).coerceIn(0.0, 1.0)
+    }
+
     /** Vrai si le texte n'a rien à dire (aucune syllabe). */
     val vide: Boolean
         get() = syllabes.isEmpty()

@@ -288,13 +288,29 @@ fun rigAicha(
     vie: VieAutonome = VieAutonome.NEUTRE,
     affect: EtatAffectif = EtatAffectif.NEUTRE,
     attente: Double = 0.0,
+    /**
+     * Couches vivantes de l'ancien `character.js` (expression, geste
+     * ponctuel, scène, parasite, ponctuation, coup d'œil). Vide par
+     * défaut : la pose de référence du banc sort strictement inchangée.
+     */
+    vivant: ExpressionVivante = ExpressionVivante.VIDE,
 ): Map<String, List<TransfertSvg>> {
     // Cue par défaut du plan vide (v1.1.6) : écoute pendant les2,4 s.
     val cueEff = cue ?: if (tMs < 2400) CueGeste(0.0, 2.4, "ecoute", 1) else null
     val t = tMs / 1000.0
     val a = actingGeste(cueEff, t)
     val aPrecedent = actingGeste(cueEff, t - 0.158)
-    val p = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente)
+    // Les couches vivantes de l'ancien arrivent APRÈS le repos du moteur :
+    // ce sont des deltas additives, exactement comme la vie autonome. À
+    // [ExpressionVivante.VIDE], `p` et les gestes ne changent pas d'un
+    // bit — les références du banc restent intactes.
+    val p0 = poseRepos(tMs, portLunettes, a, aPrecedent, vie, affect, attente)
+    val p = p0.avecVivant(vivant)
+    val vivantActif = vivant != ExpressionVivante.VIDE
+    // Balancement des bras pendant la parole : l'ancien prenait
+    // 7 × talkLissé × amplitude × swing (12 pour les humains, sinusoïdes
+    // lentes). Ici, la source est le niveau de voix lissé.
+    val balancement = if (vivantActif) 12.0 * vivant.parleLisse * 0.6 * vivant.pose.swing else 0.0
     val (mainL, mainR) = handsGeste(cueEff, t)
     // Côté qui mène : celui de la cue (même convention que `c.hand`).
     val coteMene = cueEff?.cote ?: 0
@@ -306,8 +322,14 @@ fun rigAicha(
     // l'ancien, aux deux points de calibration.
     // Épaules : la fatigue les fait tomber (brasLourd), même sens des deux
     // côtés — le poids du corps, pas un geste.
-    val armL = 0.55 + mainL[0] - 0.16 * p.weight - p.brasLourd
-    val armR = 0.25 + mainR[0] + 0.16 * p.weight - p.brasLourd
+    // `armL`/`armR` comptent l'angle d'épaule ; l'expression de l'ancien y
+    // ajoutait ses `armL`/`armR` (degrés) et le geste scénarisé, le
+    // parasite ses micro-degrés. Signe du côté droit : l'ancien posait
+    // `-o.armR` (le repère de son SVG est inversé).
+    val armL = 0.55 + mainL[0] - 0.16 * p.weight - p.brasLourd +
+        vivant.pose.armL + vivant.micro.epauleG + balancement
+    val armR = 0.25 + mainR[0] + 0.16 * p.weight - p.brasLourd -
+        vivant.pose.armR - vivant.micro.epauleD - vivant.scene.armR - balancement
 
     // Tête (AichaGeometry.Head) — origin, angle, échelles.
     val yawRad = p.yawDeg * PI / 180.0
@@ -475,12 +497,18 @@ fun rigAicha(
     // −.16·weight existe aussi au repos). La rotation est donc toujours
     // posée sur la cage (0° à t=0, weight nul) ; seuls les poignets
     // restent liés au geste.
+    // Coudes : l'expression de l'ancien ajoutait `foreL`/`foreR` (degrés),
+    // le parasite ses micro-degrés, la scène son `foreR`. C'est le même
+    // axe tourné que l'épaule, appliqué ici pour que la main suive — sans
+    // cette ligne, une expression à bras levés ne bougeait que l'épaule.
+    val coudeL = vivant.pose.foreL + vivant.micro.coudeG
+    val coudeR = vivant.pose.foreR + vivant.micro.coudeD + vivant.scene.foreR
     ops["bras-l"] = suiviBuste + TransfertSvg.Tourner(
         (armL - 0.55).toFloat(), -22.5f, 35f,
-    )
+    ) + if (coudeL != 0.0) listOf(TransfertSvg.Tourner(coudeL.toFloat(), -22.5f, 35f)) else emptyList()
     ops["bras-r"] = suiviBuste + TransfertSvg.Tourner(
         (-(armR - 0.25)).toFloat(), 22.5f, 35f,
-    )
+    ) + if (coudeR != 0.0) listOf(TransfertSvg.Tourner((-coudeR).toFloat(), 22.5f, 35f)) else emptyList()
     // ------------------------------------------------------------ poignet
     // rig.js v1.1.6 drawHand : le transform DU FICHIER était réécrit à
     // CHAQUE frame — `move(arm.main) + turn(rot + wrist)` — là où le
