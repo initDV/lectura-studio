@@ -77,7 +77,28 @@ fun Atelier(
     // Etat de la scene. Il vit ici, pas dans un menu : la scene l'affiche, et
     // plusieurs menus le modifient. Le hisser evite qu'un choix se perde en
     // changeant d'onglet.
-    var etat by remember { mutableStateOf(EtatScene()) }
+    //
+    // Persistance : les réglages qui représentent l'utilisateur (personnage,
+    // voix, expression) sont relus au démarrage et réécrits dès qu'ils
+    // changent — sinon quitter l'application effaçait tout (retour du
+    // 9 décembre). Le magasin est commun aux trois plateformes ; seule
+    // l'écriture diffère ([StockageReglages]).
+    val magasin = remember { MagasinReglages() }
+    var etat by remember {
+        mutableStateOf(etatDepuisReglages(magasin.relire()))
+    }
+    // Validation des voix : le catalogue se lit sur le disque (moteur
+    // absent = liste vide). On ne valide que s'il est lisible, pour ne pas
+    // effacer un choix pendant un chargement lent.
+    LaunchedEffect(Unit) {
+        val vivantes = runCatching { VoixMoteur.lister().map { it.id }.toSet() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+        if (vivantes != null) {
+            val relus = magasin.relire(voixVivantes = vivantes)
+            if (relus.voix != etat.voix) etat = etat.copy(voix = relus.voix)
+        }
+    }
 
     // Audio importé (menu Son) : piste, lecture, niveau — hors EtatScene,
     // la position avance en dehors des réglages.
@@ -119,7 +140,12 @@ fun Atelier(
                 modifier = Modifier.widthIn(min = 260.dp, max = 360.dp).fillMaxHeight(),
                 menu = ouvert,
                 etat = etat,
-                onEtat = { etat = it },
+                onEtat = {
+                    etat = it
+                    // Chaque réglage retenu est écrit dès qu'il change :
+                    // pas de « Enregistrer », pas de perte à la fermeture.
+                    magasin.ecrireSiChange(reglagesDe(it))
+                },
                 audio = audio,
                 export = export,
                 onDemarrerExport = { export = ExportEtat.EnCours(0f) },

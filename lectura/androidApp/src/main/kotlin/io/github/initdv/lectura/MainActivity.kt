@@ -34,6 +34,11 @@ class MainActivity : ComponentActivity() {
         // Contexte pour l'export vidéo (dossier cache + publication
         // MediaStore) — posé avant la première composition.
         Contextes.application = applicationContext
+        // Réglages retenus d'une session à l'autre (personnage, voix,
+        // expression) : les préférences doivent être prêtes AVANT la
+        // première composition, sinon l'atelier démarre sur les défauts et
+        // réécrit ces défauts par-dessus les vrais réglages.
+        StockageReglages.preparer(this)
 
         // Dessiner sous les barres système, puis se protéger avec les marges :
         // c'est ainsi qu'on évite qu'un bord de l'interface passe sous l'encoche
