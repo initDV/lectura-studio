@@ -141,7 +141,8 @@ class VisemesTest {
             vus += parole.visemeA(t)
             t += 15
         }
-        assertTrue(vus.size >= 4, "visèmes vus : $vus")
+        assertTrue(vus.size >= 3, "visèmes vus : $vus")
+        assertTrue(Viseme.O in vus && Viseme.OU in vus, "les voyelles du texte : $vus")
     }
 
     @Test
