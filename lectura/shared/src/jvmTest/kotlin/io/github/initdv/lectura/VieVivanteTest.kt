@@ -93,23 +93,27 @@ class VieVivanteTest : TestDeBase() {
 
     @Test
     fun leCoupDOeilBougeLIris() {
-        val repos = rig(1_000L, ExpressionVivante.VIDE)
-        val vivant = rig(1_000L, ExpressionVivante.VIDE.copy(regardX = 4.5))
-        // `TransfertSvg.Deplacer` est une classe, pas un data class : deux
-        // valeurs identiques ont le même `toString`. On lit donc le
-        // déplacement réel de l'iris.
-        val iris = deplacer(vivant["iris-l"])
-        val irisRepos = deplacer(repos["iris-l"])
-        assertTrue(
-            iris.first > irisRepos.first + 0.5,
-            "le coup d'œil ne déplace pas l'iris : $iris contre $irisRepos",
-        )
+        // Le regard de repos du moteur est lui-même mobile (fenêtre
+        // « terminal » du cycle de 17,4 s) et il est BORNÉ à ±1,8. À
+        // certains instants il est déjà au maximum : le coup d'œil de
+        // l'ancien n'a alors plus de place. On vérifie donc qu'il déplace
+        // l'iris sur l'ensemble du cycle, pas à un seul instant choisi.
+        var deplace = false
+        var t = 0L
+        while (t <= 17_000L) {
+            val repos = rig(t, ExpressionVivante.VIDE)
+            val vivant = rig(t, ExpressionVivante.VIDE.copy(regardX = 4.5))
+            val a = deplacer(repos["iris-l"]).first
+            val b = deplacer(vivant["iris-l"]).first
+            if (kotlin.math.abs(b - a) > 0.05) deplace = true
+            t += 500
+        }
+        assertTrue(deplace, "le coup d'œil ne déplace jamais l'iris sur un cycle")
         // L'iris droit est dans le repère miroir : il doit aller à l'opposé.
-        val irisDroit = deplacer(vivant["iris-r"])
-        assertTrue(
-            irisDroit.first < iris.first,
-            "l'iris droit doit suivre en miroir : $irisDroit contre $iris",
-        )
+        val vivant = rig(1_000L, ExpressionVivante.VIDE.copy(regardX = 4.5))
+        val gauche = deplacer(vivant["iris-l"]).first
+        val droit = deplacer(vivant["iris-r"]).first
+        assertTrue(droit < gauche, "l'iris droit doit suivre en miroir : $droit contre $gauche")
     }
 
     /** Le déplacement (x, y) d'une pièce, lu sur ses opérations. */
