@@ -89,25 +89,29 @@ class VisemesTest {
     }
 
     @Test
-    fun leMotSeDecoupeEnVisemesLisibles() {
-        // « bonjour » : b – õ (nasal, le n est absorbé) – ʒ – u – r
-        val bonjour = VisemesMot.de("bonjour")
-        assertTrue(bonjour.first() == Viseme.BILABIALE, "attaque : $bonjour")
-        assertTrue(Viseme.O in bonjour, "voyelle nasale du bonjour : $bonjour")
-        assertTrue(Viseme.OU in bonjour || Viseme.U in bonjour, "le ou de bonjour : $bonjour")
-        assertEquals(Viseme.R, bonjour.last(), "coda : $bonjour")
+    fun lesMotsSeDecoupentEnSyllabesLisibles() {
+        // « bonjour » : deux syllabes, « bon » (nasale o) et « jour » (ou).
+        val bonjour = ParoleDite.decouperEnSyllabes("bonjour")
+        assertEquals(2, bonjour.size, "syllabes de bonjour : $bonjour")
+        assertEquals(Viseme.O, bonjour[0].first, "le on de bonjour : $bonjour")
+        assertEquals(Viseme.OU, bonjour[1].first, "le ou de bonjour : $bonjour")
 
-        // « maison » : m – ɛzɔ̃ – s… : la nasale de fin est entendue.
-        val maison = VisemesMot.de("maison")
-        assertTrue(Viseme.BILABIALE in maison, "le m de maison : $maison")
+        // « oui » : une seule syllabe, la voyelle ronde.
+        val oui = ParoleDite.decouperEnSyllabes("oui")
+        assertEquals(1, oui.size, "syllabes de oui : $oui")
+        assertEquals(Viseme.OU, oui[0].first, "le ou de oui : $oui")
 
-        // « oui » : une seule voyelle ronde, pas « o-u-i » étiré.
-        assertTrue(Viseme.OU in VisemesMot.de("oui"), "le ou de oui")
-    }
+        // « maison » : deux syllabes, la nasale de fin est entendue.
+        val maison = ParoleDite.decouperEnSyllabes("maison")
+        assertEquals(2, maison.size, "syllabes de maison : $maison")
+        assertEquals(Viseme.E_OUVERT, maison[0].first, "le ai de maison : $maison")
+        assertEquals(Viseme.O, maison[1].first, "le on de maison : $maison")
 
-    @Test
-    fun deuxMotsIdentiquesDonnentLaMemeArticulation() {
-        assertEquals(VisemesMot.de("chocolat"), VisemesMot.de("chocolat"))
+        // Une voyelle étirée et une ronde ne mènent pas à la même bouche.
+        assertTrue(
+            ParoleDite.decouperEnSyllabes("lit")[0].first != ParoleDite.decouperEnSyllabes("loup")[0].first,
+            "« lit » et « loup » ne doivent pas faire la même bouche",
+        )
     }
 
     @Test
