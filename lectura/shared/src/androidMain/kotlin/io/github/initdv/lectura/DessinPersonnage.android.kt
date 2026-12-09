@@ -55,7 +55,7 @@ actual fun DessinPersonnage(
     vie: VieAutonome,
     affect: EtatAffectif,
     /** Expression directe de l'ancien catalogue ('' = l'humeur seule). */
-    expression: String = "",
+    expression: String,
 ) {
     val id = personnage.id
     val temps = tMs ?: tempsAnime()
