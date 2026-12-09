@@ -33,7 +33,9 @@ class GestesParasitesTest {
         val fin = GestesParasites.impulsion("hoche", 0.999, 1.0, 1.0)
         assertEquals(0.0, debut.gy, 1e-9)
         assertTrue(abs(fin.gy) < 0.05, "le geste retombe : ${fin.gy}")
-        assertTrue(abs(milieu.gy) > 0.1, "et passe par un maximum")
+        // 4π sur la fenêtre : u = 0,125 donne sin(π/2) = 1, soit le maximum.
+        val pic = GestesParasites.impulsion("hoche", 0.125, 1.0, 1.0)
+        assertTrue(abs(pic.gy) > 0.1, "le hochement passe par un maximum : ${pic.gy}")
         // Hors fenêtre : rien du tout.
         assertTrue(!GestesParasites.impulsion("hoche", 1.2, 1.0, 1.0).actif)
     }
@@ -60,9 +62,12 @@ class GestesParasitesTest {
     fun lesDeuxScenesOntLesKeyframesDeLAncien() {
         assertEquals(2000L, GestesParasites.Scene.Gratter.dureeMs)
         assertEquals(1500L, GestesParasites.Scene.Lunettes.dureeMs)
-        // Au début et à la fin, la main revient au corps.
+        // Au début et à la fin, la main revient au corps. (À 0,999 on est
+        // encore dans la dernière interpolation : la fin exacte est 1,0,
+        // où l'ancien sortait de la scène.)
         assertEquals(GestesParasites.ScenePose(), GestesParasites.scene(GestesParasites.Scene.Gratter, 0.0))
-        assertEquals(GestesParasites.ScenePose(), GestesParasites.scene(GestesParasites.Scene.Lunettes, 0.999))
+        assertEquals(GestesParasites.ScenePose(), GestesParasites.scene(GestesParasites.Scene.Lunettes, 1.0))
+        assertTrue(GestesParasites.scene(GestesParasites.Scene.Lunettes, 1.2) == GestesParasites.ScenePose())
         // Au milieu, la main est à la tête.
         val milieu = GestesParasites.scene(GestesParasites.Scene.Gratter, 0.5)
         assertTrue(milieu.armR < -100, "le bras monte vers la tête : ${milieu.armR}")
